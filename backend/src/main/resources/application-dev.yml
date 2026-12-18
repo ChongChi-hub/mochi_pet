@@ -4,3 +4,7 @@ app:
   admin:
     email: ${APP_ADMIN_EMAIL:admin@petcare.local}
     password: ${APP_ADMIN_PASSWORD:Admin@123456}
+  cloudinary:
+    cloud-name: ${CLOUDINARY_CLOUD_NAME:demo-cloud}
+    api-key: ${CLOUDINARY_API_KEY:demo-api-key}
+    api-secret: ${CLOUDINARY_API_SECRET:demo-api-secret}

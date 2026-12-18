@@ -27,7 +27,7 @@ Sao chép file mẫu sang `.env` và chỉnh lại giá trị nếu cần (mặc
 cp .env.example .env
 ```
 
-> **Lưu ý bảo mật:** Khi triển khai ngoài môi trường `dev`/`test`, bắt buộc phải cấu hình `JWT_SECRET` (tối thiểu 32 bytes cho HS256) và `APP_ADMIN_PASSWORD`; file `application.yml` gốc không chứa sẵn khóa bí mật hay mật khẩu mặc định.
+> **Lưu ý bảo mật:** Khi triển khai ngoài môi trường `dev`/`test`, bắt buộc phải cấu hình `JWT_SECRET` (tối thiểu 32 bytes cho HS256), `APP_ADMIN_PASSWORD`, và bộ biến Cloudinary (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`; có thể cấu hình thêm `CLOUDINARY_FOLDER_PREFIX`, mặc định `mochi-pet`); file `application.yml` gốc không chứa sẵn khóa bí mật hay mật khẩu mặc định.
 
 ### 2. Khởi động hạ tầng Docker
 
