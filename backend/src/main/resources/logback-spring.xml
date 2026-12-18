@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <springProperty scope="context" name="appName" source="spring.application.name" defaultValue="petcare-backend"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [${appName},%X{requestId:-}] --- [%15.15t] %-40.40logger{39} : %replace(%m){'(?i)(Authorization\s*[:=]\s*(?:Bearer\s+)?|Bearer\s+|"?[a-z0-9_]*password"?\s*[:=]\s*"?|"?[a-z0-9_]*token"?\s*[:=]\s*"?)([^\s",;\x7D\]]+)','$1***REDACTED***'}%n%wEx</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

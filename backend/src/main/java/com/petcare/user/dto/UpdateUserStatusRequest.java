@@ -1,0 +1,13 @@
+package com.petcare.user.dto;
+
+import com.petcare.user.domain.UserStatus;
+import jakarta.validation.constraints.NotNull;
+
+/**
+ * Admin payload for activating or locking a user account.
+ */
+public record UpdateUserStatusRequest(
+        @NotNull(message = "Status is required")
+        UserStatus status
+) {
+}

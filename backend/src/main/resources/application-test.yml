@@ -1,0 +1,13 @@
+spring:
+  jpa:
+    show-sql: false
+  flyway:
+    enabled: true
+    fail-on-missing-locations: true
+
+app:
+  jwt:
+    secret: test-only-secret-key-with-at-least-64-bytes-length-for-hs256-algorithm
+  admin:
+    email: admin@petcare.local
+    password: Admin@123456

@@ -1,0 +1,330 @@
+import { useEffect } from 'react'
+import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import {
+  Bot,
+  CalendarClock,
+  CheckCircle2,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  UserCheck,
+} from 'lucide-react'
+import { userApi } from '../lib/api'
+import { useAuthStore } from '../stores/authStore'
+import { useSeasonalTheme } from '../themes/SeasonalContext'
+
+const UPCOMING_MODULES = [
+  {
+    sprint: 'Sprint 2',
+    title: 'Cửa hàng & Dinh dưỡng an toàn',
+    description:
+      'Danh mục thức ăn và phụ kiện gắn nhãn thành phần dị ứng, tự động lọc theo hồ sơ thú cưng và thanh toán VNPay.',
+    icon: ShoppingBag,
+    accentClass: 'bg-[var(--color-surface)] text-[var(--color-primary)]',
+  },
+  {
+    sprint: 'Sprint 3',
+    title: 'Đặt lịch Spa chống trùng giờ',
+    description:
+      'Khóa ca trực tiếp theo từng Groomer bằng Exclusion Constraint trên PostgreSQL, báo giá theo cân nặng và cập nhật tiến trình realtime.',
+    icon: CalendarClock,
+    accentClass: 'bg-[#FFF0EB] text-[var(--color-accent)]',
+  },
+  {
+    sprint: 'Sprint 4 – 5',
+    title: 'Hồ sơ thú cưng & Trợ lý AI RAG',
+    description:
+      'Lưu lịch sử tiêm phòng, nhắc lịch tự động qua Email/WebSocket và tư vấn dinh dưỡng trích nguồn từ kho tri thức đã kiểm duyệt.',
+    icon: Bot,
+    accentClass: 'bg-[#FFF7E0] text-[#9A6B00]',
+  },
+]
+
+export function HomePage() {
+  const { theme } = useSeasonalTheme()
+  const accessToken = useAuthStore((state) => state.accessToken)
+  const storedUser = useAuthStore((state) => state.user)
+  const setUser = useAuthStore((state) => state.setUser)
+  const isAuthenticated = Boolean(accessToken && storedUser)
+
+  const meQuery = useQuery({
+    queryKey: ['users', 'me'],
+    queryFn: userApi.getMe,
+    enabled: isAuthenticated,
+    retry: false,
+  })
+
+  useEffect(() => {
+    if (meQuery.data) {
+      setUser(meQuery.data)
+    }
+  }, [meQuery.data, setUser])
+
+  const liveUser = meQuery.data ?? storedUser
+
+  return (
+    <div id="top" className="bg-white text-[var(--color-ink)]">
+      {theme.announcement && (
+        <div className="relative z-20 bg-[#12303A] px-4 py-2.5 text-white">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-center text-sm">
+            <span className="inline-flex items-center rounded-full bg-[var(--color-badge)] px-2.5 py-0.5 text-xs font-bold text-[#12303A]">
+              {theme.announcement.pill}
+            </span>
+            <p className="text-white/95">{theme.announcement.message}</p>
+            <a
+              href={theme.announcement.targetSection}
+              className="font-semibold text-[var(--color-badge)] underline decoration-2 underline-offset-4 hover:text-white"
+            >
+              {theme.announcement.ctaLabel}
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* Live Authenticated Status Banner from /api/v1/users/me */}
+      {isAuthenticated && liveUser && (
+        <section className="border-b border-[var(--color-primary)]/20 bg-[var(--color-surface)]/75 px-4 py-4 sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3 sm:items-center">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary)] text-white">
+                <UserCheck className="h-5 w-5" />
+              </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-bold text-[#12303A]">
+                    Xin chào, {liveUser.fullName}
+                  </p>
+                  <span className="rounded-full bg-[var(--color-badge)] px-2.5 py-0.5 text-xs font-bold text-[#12303A]">
+                    {liveUser.role}
+                  </span>
+                  <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/25">
+                    {liveUser.status}
+                  </span>
+                  {meQuery.isFetching && (
+                    <span className="text-xs text-[#4A636C]">Đang đồng bộ...</span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-xs text-[#4A636C]">
+                  Tài khoản đang hoạt động ({liveUser.email}) · Dữ liệu xác thực trực tiếp từ{' '}
+                  <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[11px]">
+                    /api/v1/users/me
+                  </code>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                to="/profile"
+                className="btn-press inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
+              >
+                Quản lý hồ sơ
+              </Link>
+              {liveUser.role === 'ADMIN' && (
+                <Link
+                  to="/admin/users"
+                  className="btn-press inline-flex h-10 items-center justify-center rounded-xl border border-[#12303A]/15 bg-white px-4 text-xs font-semibold text-[#12303A] hover:bg-white/80"
+                >
+                  Cổng Admin
+                </Link>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* CHRISTMAS HERO SECTION */}
+      <section
+        className="relative overflow-hidden border-b border-[#12303A]/8 py-12 sm:py-16 lg:py-20"
+        style={{ backgroundColor: 'var(--color-hero-bg)' }}
+      >
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+          <div className="lg:col-span-7">
+            <div className="inline-flex items-center gap-2 rounded-full bg-[var(--color-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/20">
+              <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+              <span>{theme.hero.badge}</span>
+            </div>
+
+            <h1 className="mt-5 text-3xl leading-[1.14] font-bold text-[#12303A] sm:text-5xl">
+              {theme.hero.headline}
+            </h1>
+
+            <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#46616A] sm:text-lg">
+              {theme.hero.subline}
+            </p>
+
+            <p className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#12303A]">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+              <span>{theme.hero.fact}</span>
+            </p>
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+              {isAuthenticated ? (
+                <Link
+                  to="/profile"
+                  className="btn-press inline-flex h-12 items-center justify-center rounded-xl bg-[var(--color-accent)] px-6 text-base font-semibold text-white shadow-sm"
+                >
+                  Mở hồ sơ tài khoản
+                </Link>
+              ) : (
+                <Link
+                  to="/register"
+                  className="btn-press inline-flex h-12 items-center justify-center rounded-xl bg-[var(--color-accent)] px-6 text-base font-semibold text-white shadow-sm"
+                >
+                  {theme.hero.primaryCta}
+                </Link>
+              )}
+              <a
+                href="#modules"
+                className="btn-press inline-flex h-12 items-center justify-center rounded-xl border border-[#12303A]/20 bg-white px-6 text-base font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+              >
+                {theme.hero.secondaryCta}
+              </a>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5">
+            <div className="group relative overflow-hidden rounded-3xl bg-[var(--color-surface)] p-3 ring-1 ring-[#12303A]/10">
+              <div className="overflow-hidden rounded-2xl">
+                <img
+                  src="/images/photo-f59315584-1280.jpg"
+                  alt="Chuyên viên Spa đang sấy và chăm sóc lông cho cún cưng tại cửa hàng đầy ánh sáng"
+                  className="photo-zoom aspect-[4/3] w-full object-cover"
+                />
+              </div>
+              <div className="mt-3 flex items-center justify-between px-2 pb-1">
+                <span className="text-sm font-semibold text-[#12303A]">
+                  {theme.hero.frameTag}
+                </span>
+                <span className="rounded-full bg-[var(--color-badge)] px-3 py-1 text-xs font-bold text-[#12303A]">
+                  Mùa Giáng Sinh 2026
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* UPCOMING MODULES OVERVIEW (ZERO STATIC MOCKS) */}
+      <section id="modules" className="py-14 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Nền tảng Foundation &amp; Auth đã sẵn sàng
+              </span>
+              <h2 className="mt-3 text-2xl font-bold text-[#12303A] sm:text-4xl">
+                Các phân hệ đang phát triển trên PetCare Hub
+              </h2>
+              <p className="mt-2 max-w-2xl text-base text-[#46616A]">
+                Toàn bộ dữ liệu được kết nối thật với Spring Boot + PostgreSQL. Đăng ký tài khoản ngay hôm nay để sẵn sàng sử dụng khi các phân hệ tiếp theo ra mắt.
+              </p>
+            </div>
+
+            {!isAuthenticated && (
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  to="/login"
+                  className="btn-press inline-flex h-11 items-center justify-center rounded-xl border border-[#12303A]/15 bg-white px-5 text-sm font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+                >
+                  Đăng nhập
+                </Link>
+                <Link
+                  to="/register"
+                  className="btn-press inline-flex h-11 items-center justify-center rounded-xl bg-[var(--color-primary)] px-5 text-sm font-semibold text-white"
+                >
+                  Tạo tài khoản khách hàng
+                </Link>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            {UPCOMING_MODULES.map((mod) => {
+              const Icon = mod.icon
+              return (
+                <article
+                  key={mod.title}
+                  className="card-lift flex flex-col rounded-3xl border border-[#12303A]/10 bg-white p-6"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl ${mod.accentClass}`}>
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="rounded-full bg-[#F3F6F7] px-3 py-1 text-xs font-bold text-[#12303A]">
+                      {mod.sprint}
+                    </span>
+                  </div>
+                  <h3 className="mt-5 text-lg font-bold text-[#12303A]">{mod.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#4A636C]">{mod.description}</p>
+                </article>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* FOOTER */}
+      <footer className="bg-[#12303A] py-12 text-white">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-8 md:grid-cols-12">
+            <div className="md:col-span-5">
+              <div className="inline-flex items-center gap-3 rounded-2xl bg-white px-3.5 py-2">
+                <img src="/logo.png" alt="Logo PetCare Hub" className="h-9 w-9 object-contain" />
+                <span className="text-base font-bold text-[#12303A]">PetCare Hub</span>
+              </div>
+              <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/80">
+                Phiên bản Giáng Sinh 2026 — Hệ thống tài khoản, bảo mật JWT và quản trị phân quyền RBAC kết nối trực tiếp PostgreSQL.
+              </p>
+            </div>
+
+            <div className="space-y-2 text-sm text-white/80 md:col-span-3">
+              <p className="font-bold text-white">Liên kết nhanh</p>
+              <p>
+                <Link to="/login" className="hover:text-[#FFC857]">
+                  Đăng nhập
+                </Link>
+              </p>
+              <p>
+                <Link to="/register" className="hover:text-[#FFC857]">
+                  Đăng ký tài khoản
+                </Link>
+              </p>
+              <p>
+                <Link to="/profile" className="hover:text-[#FFC857]">
+                  Hồ sơ &amp; Địa chỉ
+                </Link>
+              </p>
+            </div>
+
+            <div className="space-y-2 text-sm text-white/80 md:col-span-4">
+              <p className="font-bold text-white">Bảng màu Giáng Sinh</p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {[
+                  ['#0E7C7B', 'Lagoon Teal'],
+                  ['#FF7A59', 'Peach Coral'],
+                  ['#FFC857', 'Sunny Honey'],
+                  ['#DDF1EE', 'Mint Mist'],
+                ].map(([hex, name]) => (
+                  <span
+                    key={hex}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs"
+                  >
+                    <span className="h-3 w-3 rounded-full" style={{ backgroundColor: hex }} />
+                    {name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-10 border-t border-white/15 pt-6 text-xs text-white/65">
+            Ảnh minh họa từ Wikimedia Commons (CC0 / CC BY / CC BY-SA: japanese_craft_construction, daveynin, Sendai Blog, AdinaVoicu, Tomasz Baranowski). PetCare Hub.
+          </div>
+        </div>
+      </footer>
+    </div>
+  )
+}

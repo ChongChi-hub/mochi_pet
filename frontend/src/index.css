@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+:root {
+  --color-primary: #0e7c7b;
+  --color-primary-hover: #0a6463;
+  --color-accent: #ff7a59;
+  --color-accent-hover: #ec6442;
+  --color-badge: #ffc857;
+  --color-surface: #ddf1ee;
+  --color-surface-alt: #f3faf9;
+  --color-ink: #12303a;
+  --color-ink-muted: #4a636c;
+  --color-hero-bg: #f6fafa;
+  --header-accent-border: rgba(18, 48, 58, 0.1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color: var(--color-ink);
+    font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+    background-color: #ffffff;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  .font-display {
+    font-family: 'Fraunces', 'Be Vietnam Pro', Georgia, serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Micro-interactions nhất quán & nhẹ nhàng */
+.btn-press {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.btn-press:hover {
+  transform: translateY(-1px);
+}
+
+.btn-press:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+.card-lift {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
+    border-color 200ms ease;
+}
+
+.card-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -12px rgba(18, 48, 58, 0.14);
+}
+
+.photo-zoom {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .photo-zoom {
+  transform: scale(1.03);
+}
+
+@keyframes bulb-twinkle {
+  0%,
+  100% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.86);
+  }
+}
+
+.animate-bulb {
+  animation: bulb-twinkle 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .btn-press,
+  .card-lift,
+  .photo-zoom,
+  .animate-bulb {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
