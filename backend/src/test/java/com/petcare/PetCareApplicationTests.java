@@ -143,7 +143,7 @@ class PetCareApplicationTests extends AbstractIntegrationTest {
     void openApiDocsEndpointExposesTitleAndBearerScheme() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.info.title").value("PetCare Hub API"))
+                .andExpect(jsonPath("$.info.title").value("Mochi Pet API"))
                 .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"));
     }
 

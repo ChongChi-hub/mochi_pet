@@ -5,6 +5,11 @@ spring:
     enabled: true
     fail-on-missing-locations: true
 
+management:
+  health:
+    mail:
+      enabled: false
+
 app:
   jwt:
     secret: test-only-secret-key-with-at-least-64-bytes-length-for-hs256-algorithm

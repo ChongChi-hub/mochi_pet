@@ -40,9 +40,9 @@ public class AuthEmailService {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(fromAddress);
         message.setTo(toEmail);
-        message.setSubject("PetCare Hub - Password Reset Request");
+        message.setSubject("Mochi Pet - Đặt lại mật khẩu");
         message.setText("""
-                You requested a password reset for your PetCare Hub account.
+                You requested a password reset for your Mochi Pet account.
                 Click the link below to reset your password (valid for 30 minutes):
 
                 %s

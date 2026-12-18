@@ -216,7 +216,7 @@ export function HomePage() {
                 Nền tảng Foundation &amp; Auth đã sẵn sàng
               </span>
               <h2 className="mt-3 text-2xl font-bold text-[#12303A] sm:text-4xl">
-                Các phân hệ đang phát triển trên PetCare Hub
+                Các phân hệ đang phát triển trên Mochi Pet
               </h2>
               <p className="mt-2 max-w-2xl text-base text-[#46616A]">
                 Toàn bộ dữ liệu được kết nối thật với Spring Boot + PostgreSQL. Đăng ký tài khoản ngay hôm nay để sẵn sàng sử dụng khi các phân hệ tiếp theo ra mắt.
@@ -272,8 +272,8 @@ export function HomePage() {
           <div className="grid gap-8 md:grid-cols-12">
             <div className="md:col-span-5">
               <div className="inline-flex items-center gap-3 rounded-2xl bg-white px-3.5 py-2">
-                <img src="/logo.png" alt="Logo PetCare Hub" className="h-9 w-9 object-contain" />
-                <span className="text-base font-bold text-[#12303A]">PetCare Hub</span>
+                <img src="/logo.png" alt="Logo Mochi Pet" className="h-9 w-9 object-contain" />
+                <span className="text-base font-bold text-[#12303A]">Mochi Pet</span>
               </div>
               <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/80">
                 Phiên bản Giáng Sinh 2026 — Hệ thống tài khoản, bảo mật JWT và quản trị phân quyền RBAC kết nối trực tiếp PostgreSQL.
@@ -321,7 +321,7 @@ export function HomePage() {
           </div>
 
           <div className="mt-10 border-t border-white/15 pt-6 text-xs text-white/65">
-            Ảnh minh họa từ Wikimedia Commons (CC0 / CC BY / CC BY-SA: japanese_craft_construction, daveynin, Sendai Blog, AdinaVoicu, Tomasz Baranowski). PetCare Hub.
+            Ảnh minh họa từ Wikimedia Commons (CC0 / CC BY / CC BY-SA: japanese_craft_construction, daveynin, Sendai Blog, AdinaVoicu, Tomasz Baranowski). Mochi Pet.
           </div>
         </div>
       </footer>

@@ -10,12 +10,12 @@ export const christmasTheme: SeasonalThemeConfig = {
   logoAccessory: 'santa-hat',
   announcement: {
     pill: 'Giáng Sinh 2026',
-    message: 'Chào mừng mùa Giáng Sinh cùng PetCare Hub — Đăng ký tài khoản để sẵn sàng đặt lịch Spa & quản lý thú cưng.',
+    message: 'Chào mừng mùa Giáng Sinh cùng Mochi Pet — Đăng ký tài khoản để sẵn sàng đặt lịch Spa & quản lý thú cưng.',
     ctaLabel: 'Khám phá lộ trình',
     targetSection: '#modules',
   },
   hero: {
-    badge: 'Mùa Giáng Sinh · PetCare Hub',
+    badge: 'Mùa Giáng Sinh · Mochi Pet',
     headline: 'Chăm sóc và làm đẹp cho bé đón mùa Giáng Sinh',
     subline:
       'Nền tảng tích hợp mua sắm dinh dưỡng an toàn dị ứng, đặt lịch Spa chống trùng ca và hồ sơ sức khỏe thú cưng.',

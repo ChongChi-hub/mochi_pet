@@ -67,7 +67,7 @@ export function RegisterPage() {
           </span>
           <div>
             <h1 className="text-2xl font-bold text-[#12303A]">Đăng ký tài khoản</h1>
-            <p className="text-xs text-[#4A636C]">Dành cho khách hàng PetCare Hub</p>
+            <p className="text-xs text-[#4A636C]">Dành cho khách hàng Mochi Pet</p>
           </div>
         </div>
 

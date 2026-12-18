@@ -20,9 +20,9 @@ public class OpenApiConfig {
     public OpenAPI petCareOpenApi() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("PetCare Hub API")
+                        .title("Mochi Pet API")
                         .version("v1")
-                        .description("PetCare Hub Modular Monolith REST API"))
+                        .description("Mochi Pet Modular Monolith REST API"))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_SCHEME_NAME))
                 .components(new Components().addSecuritySchemes(
                         BEARER_SCHEME_NAME,

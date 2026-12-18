@@ -57,13 +57,13 @@ export function LoginPage() {
           <div className="h-11 w-11 shrink-0 rounded-2xl bg-[var(--color-surface)] p-1 ring-1 ring-[#12303A]/10">
             <img
               src="/logo.png"
-              alt="Logo PetCare Hub"
+              alt="Logo Mochi Pet"
               className="h-full w-full object-contain"
             />
           </div>
           <div>
             <h1 className="text-2xl font-bold text-[#12303A]">Đăng nhập</h1>
-            <p className="text-xs text-[#4A636C]">Chào mừng bạn quay lại PetCare Hub</p>
+            <p className="text-xs text-[#4A636C]">Chào mừng bạn quay lại Mochi Pet</p>
           </div>
         </div>
 

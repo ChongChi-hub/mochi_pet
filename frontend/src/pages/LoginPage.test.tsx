@@ -37,7 +37,7 @@ describe('LoginPage', () => {
       state: { statusMessage: 'Đổi mật khẩu thành công. Vui lòng đăng nhập lại.' },
     })
 
-    const logo = screen.getByAltText('Logo PetCare Hub') as HTMLImageElement
+    const logo = screen.getByAltText('Logo Mochi Pet') as HTMLImageElement
     expect(logo.getAttribute('src')).toBe('/logo.png')
     expect(screen.getByRole('status').textContent).toContain('Đổi mật khẩu thành công')
   })
