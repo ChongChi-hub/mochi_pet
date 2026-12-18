@@ -12,5 +12,7 @@ public interface PetVaccinationRepository extends JpaRepository<PetVaccination, 
 
     List<PetVaccination> findByPetIdOrderByVaccinatedAtDescIdDesc(Long petId);
 
+    List<PetVaccination> findByPetIdAndNextDueAtIsNotNullOrderByNextDueAtAscIdAsc(Long petId);
+
     Optional<PetVaccination> findByIdAndPetId(Long id, Long petId);
 }

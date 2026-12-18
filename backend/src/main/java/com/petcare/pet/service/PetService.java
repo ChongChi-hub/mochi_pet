@@ -12,7 +12,6 @@ import com.petcare.pet.repository.PetRepository;
 import com.petcare.user.domain.User;
 import com.petcare.user.repository.UserRepository;
 import java.math.BigDecimal;
-import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -101,7 +100,7 @@ public class PetService {
     @Transactional
     public PetResponse updateAvatar(Long petId, AuthPrincipal principal, PetAvatarRequest request) {
         Pet pet = petAccessPolicy.requireOwnedPet(petId, principal);
-        String validatedUrl = validateHttpUrl(request.avatarUrl());
+        String validatedUrl = PetValidationSupport.validateHttpUrl(request.avatarUrl(), "Avatar URL");
         pet.setAvatarUrl(validatedUrl);
         return PetResponse.from(petRepository.save(pet));
     }
@@ -157,39 +156,13 @@ public class PetService {
     private void applyFields(Pet pet, PetRequest request, List<String> normalizedTags) {
         pet.setName(request.name().trim());
         pet.setSpecies(request.species());
-        pet.setBreed(normalizeOptionalText(request.breed()));
+        pet.setBreed(PetValidationSupport.normalizeOptionalText(request.breed()));
         pet.setGender(request.gender());
         pet.setBirthDate(request.birthDate());
         pet.setWeightKg(request.weightKg());
         pet.setCoatType(request.coatType());
         pet.setAllergenTags(normalizedTags);
-        pet.setAllergies(normalizeOptionalText(request.allergies()));
-        pet.setHealthNotes(normalizeOptionalText(request.healthNotes()));
-    }
-
-    private String normalizeOptionalText(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private String validateHttpUrl(String rawUrl) {
-        String trimmed = rawUrl.trim();
-        URI uri;
-        try {
-            uri = URI.create(trimmed);
-        } catch (IllegalArgumentException ex) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Avatar URL must be a valid HTTP or HTTPS URL");
-        }
-
-        String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.ROOT) : "";
-        if ((!"http".equals(scheme) && !"https".equals(scheme))
-                || uri.getHost() == null
-                || uri.getHost().isBlank()) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Avatar URL must be a valid HTTP or HTTPS URL");
-        }
-        return trimmed;
+        pet.setAllergies(PetValidationSupport.normalizeOptionalText(request.allergies()));
+        pet.setHealthNotes(PetValidationSupport.normalizeOptionalText(request.healthNotes()));
     }
 }
