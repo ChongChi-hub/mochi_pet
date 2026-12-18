@@ -245,4 +245,29 @@ describe('PetDetailPage', () => {
       )
     })
   })
+
+  it('shows visible error alert when deleteVaccination fails while vaccination form is closed', async () => {
+    vi.spyOn(petApi, 'getPet').mockResolvedValueOnce(SAMPLE_PET)
+    vi.spyOn(petApi, 'listVaccinations').mockResolvedValueOnce(SAMPLE_VACCINATIONS)
+    vi.spyOn(petApi, 'listReminders').mockResolvedValueOnce(SAMPLE_REMINDERS)
+    vi.spyOn(petApi, 'deleteVaccination').mockRejectedValueOnce(
+      new Error('Không thể xóa bản ghi tiêm phòng lúc này'),
+    )
+
+    renderPetDetail()
+
+    await screen.findByRole('heading', { name: 'Mochi' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Không thể xóa bản ghi tiêm phòng lúc này',
+      )
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /Đóng thông báo lỗi/i }))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
 })

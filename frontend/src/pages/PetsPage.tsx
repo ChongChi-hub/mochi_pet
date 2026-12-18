@@ -111,6 +111,7 @@ export function PetsPage() {
   const [editingPetId, setEditingPetId] = useState<number | null>(null)
   const [form, setForm] = useState<PetFormState>(EMPTY_PET_FORM)
   const [formError, setFormError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
 
@@ -140,13 +141,18 @@ export function PetsPage() {
 
   const deletePetMutation = useMutation({
     mutationFn: (id: number) => petApi.deletePet(id),
+    onMutate: () => {
+      setDeleteError(null)
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pets'] })
       setConfirmDeleteId(null)
+      setDeleteError(null)
       setStatusMessage('Đã xóa hồ sơ thú cưng khỏi danh sách.')
     },
     onError: (err) => {
-      setFormError(getApiErrorMessage(err, 'Không thể xóa hồ sơ thú cưng.'))
+      setStatusMessage(null)
+      setDeleteError(getApiErrorMessage(err, 'Không thể xóa hồ sơ thú cưng.'))
     },
   })
 
@@ -154,6 +160,7 @@ export function PetsPage() {
     setEditingPetId(null)
     setForm(EMPTY_PET_FORM)
     setFormError(null)
+    setDeleteError(null)
     setStatusMessage(null)
     setFormOpen(true)
   }
@@ -162,6 +169,7 @@ export function PetsPage() {
     setEditingPetId(pet.id)
     setForm(toFormState(pet))
     setFormError(null)
+    setDeleteError(null)
     setStatusMessage(null)
     setFormOpen(true)
   }
@@ -239,6 +247,23 @@ export function PetsPage() {
           className="mt-5 rounded-2xl border border-[#0E7C7B]/25 bg-[var(--color-surface)] px-4 py-3 text-sm font-medium text-[#12303A]"
         >
           {statusMessage}
+        </div>
+      )}
+
+      {deleteError && (
+        <div
+          role="alert"
+          className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF7A59]/35 bg-[#FFF2EE] px-4 py-3 text-sm font-medium text-[#9D2E14]"
+        >
+          <span>{deleteError}</span>
+          <button
+            type="button"
+            aria-label="Đóng thông báo lỗi"
+            onClick={() => setDeleteError(null)}
+            className="rounded-lg border border-[#9D2E14]/25 bg-white px-3 py-1 text-xs font-semibold text-[#9D2E14]"
+          >
+            Đóng
+          </button>
         </div>
       )}
 

@@ -182,4 +182,25 @@ describe('PetsPage', () => {
       expect(deleteSpy).toHaveBeenCalledWith(11)
     })
   })
+
+  it('shows visible error alert when deletePet fails while create/edit form is closed', async () => {
+    vi.spyOn(petApi, 'listPets').mockResolvedValueOnce(SAMPLE_PETS)
+    vi.spyOn(petApi, 'deletePet').mockRejectedValueOnce(new Error('Không thể xóa hồ sơ thú cưng lúc này'))
+
+    renderPetsPage()
+
+    await screen.findByText('Mochi')
+
+    const deleteButtons = screen.getAllByRole('button', { name: /Xóa/i })
+    fireEvent.click(deleteButtons[0])
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận xóa/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('Không thể xóa hồ sơ thú cưng lúc này')
+    })
+
+    // Error clears when user dismisses/cancels confirmation or opens form
+    fireEvent.click(screen.getByRole('button', { name: /Đóng thông báo lỗi/i }))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
 })

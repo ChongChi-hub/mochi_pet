@@ -194,6 +194,7 @@ export function PetDetailPage() {
   const [vaxForm, setVaxForm] = useState<VaccinationFormState>(EMPTY_VACCINATION_FORM)
   const [vaxImageUploading, setVaxImageUploading] = useState(false)
   const [vaxFormErr, setVaxFormErr] = useState<string | null>(null)
+  const [vaxDeleteErr, setVaxDeleteErr] = useState<string | null>(null)
   const [vaxStatusMsg, setVaxStatusMsg] = useState<string | null>(null)
   const [confirmDeleteVaxId, setConfirmDeleteVaxId] = useState<number | null>(null)
 
@@ -224,14 +225,19 @@ export function PetDetailPage() {
 
   const deleteVaxMutation = useMutation({
     mutationFn: (vid: number) => petApi.deleteVaccination(petId, vid),
+    onMutate: () => {
+      setVaxDeleteErr(null)
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pets', petId, 'vaccinations'] })
       queryClient.invalidateQueries({ queryKey: ['pets', petId, 'reminders'] })
       setConfirmDeleteVaxId(null)
+      setVaxDeleteErr(null)
       setVaxStatusMsg('Đã xóa bản ghi tiêm phòng.')
     },
     onError: (err) => {
-      setVaxFormErr(getApiErrorMessage(err, 'Không thể xóa bản ghi tiêm phòng.'))
+      setVaxStatusMsg(null)
+      setVaxDeleteErr(getApiErrorMessage(err, 'Không thể xóa bản ghi tiêm phòng.'))
     },
   })
 
@@ -287,6 +293,7 @@ export function PetDetailPage() {
     setEditingVaxId(null)
     setVaxForm(EMPTY_VACCINATION_FORM)
     setVaxFormErr(null)
+    setVaxDeleteErr(null)
     setVaxStatusMsg(null)
     setVaxFormOpen(true)
   }
@@ -295,6 +302,7 @@ export function PetDetailPage() {
     setEditingVaxId(item.id)
     setVaxForm(toVaccinationFormState(item))
     setVaxFormErr(null)
+    setVaxDeleteErr(null)
     setVaxStatusMsg(null)
     setVaxFormOpen(true)
   }
@@ -602,6 +610,23 @@ export function PetDetailPage() {
             className="mt-4 rounded-xl border border-[#0E7C7B]/25 bg-[var(--color-surface)] px-4 py-3 text-xs font-semibold text-[#12303A]"
           >
             {vaxStatusMsg}
+          </div>
+        )}
+
+        {vaxDeleteErr && (
+          <div
+            role="alert"
+            className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FF7A59]/35 bg-[#FFF2EE] px-4 py-3 text-xs font-medium text-[#9D2E14]"
+          >
+            <span>{vaxDeleteErr}</span>
+            <button
+              type="button"
+              aria-label="Đóng thông báo lỗi"
+              onClick={() => setVaxDeleteErr(null)}
+              className="rounded-lg border border-[#9D2E14]/25 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#9D2E14]"
+            >
+              Đóng
+            </button>
           </div>
         )}
 
