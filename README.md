@@ -1,6 +1,6 @@
-# PetCare Hub
+# Mochi Pet
 
-Kho mã nguồn cho **PetCare Hub** — Nền tảng Pet Shop kết hợp **Thương mại điện tử** (thức ăn lọc thành phần dị ứng & phụ kiện thú cưng), **Đặt lịch Spa/Grooming chống trùng giờ**, **Hồ sơ thú cưng & nhắc lịch tiêm chủng**, và **Trợ lý AI (RAG)** tư vấn có trích nguồn.
+Kho mã nguồn cho **Mochi Pet** — Nền tảng Pet Shop kết hợp **Thương mại điện tử** (thức ăn lọc thành phần dị ứng & phụ kiện thú cưng), **Đặt lịch Spa/Grooming chống trùng giờ**, **Hồ sơ thú cưng & nhắc lịch tiêm chủng**, và **Trợ lý AI (RAG)** tư vấn có trích nguồn.
 
 ## Kiến trúc tổng quan
 
