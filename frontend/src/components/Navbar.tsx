@@ -64,6 +64,11 @@ export function Navbar() {
               Hồ sơ cá nhân
             </NavLink>
           )}
+          {isAuthenticated && user?.role === 'CUSTOMER' && (
+            <NavLink to="/pets" className={navLinkClass}>
+              Thú cưng của tôi
+            </NavLink>
+          )}
           {isAuthenticated && user?.role === 'ADMIN' && (
             <NavLink to="/admin/users" className={navLinkClass}>
               Quản trị người dùng
@@ -156,6 +161,11 @@ export function Navbar() {
             {isAuthenticated && (
               <NavLink to="/profile" className={navLinkClass} onClick={() => setMobileOpen(false)}>
                 Hồ sơ cá nhân
+              </NavLink>
+            )}
+            {isAuthenticated && user?.role === 'CUSTOMER' && (
+              <NavLink to="/pets" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                Thú cưng của tôi
               </NavLink>
             )}
             {isAuthenticated && user?.role === 'ADMIN' && (

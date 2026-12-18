@@ -6,6 +6,8 @@ import { AdminUsersPage } from './pages/AdminUsersPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
+import { PetDetailPage } from './pages/PetDetailPage'
+import { PetsPage } from './pages/PetsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
@@ -38,6 +40,22 @@ export function AppShell() {
             element={
               <ProtectedRoute>
                 <ProfilePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/pets"
+            element={
+              <ProtectedRoute allowedRoles={['CUSTOMER']}>
+                <PetsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/pets/:id"
+            element={
+              <ProtectedRoute allowedRoles={['CUSTOMER']}>
+                <PetDetailPage />
               </ProtectedRoute>
             }
           />
