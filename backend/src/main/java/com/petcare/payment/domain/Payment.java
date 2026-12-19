@@ -1,5 +1,6 @@
 package com.petcare.payment.domain;
 
+import com.petcare.booking.domain.Booking;
 import com.petcare.order.domain.Order;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -18,7 +19,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * Payment transaction ledger linked exclusively to either an {@link Order} or a future booking.
+ * Payment transaction ledger linked exclusively to either an {@link Order} or a {@link Booking}.
  */
 @Entity
 @Table(name = "payments")
@@ -32,8 +33,9 @@ public class Payment {
     @JoinColumn(name = "order_id")
     private Order order;
 
-    @Column(name = "booking_id")
-    private Long bookingId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "booking_id")
+    private Booking booking;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_type", nullable = false, length = 30)
@@ -82,12 +84,12 @@ public class Payment {
         this.order = order;
     }
 
-    public Long getBookingId() {
-        return bookingId;
+    public Booking getBooking() {
+        return booking;
     }
 
-    public void setBookingId(Long bookingId) {
-        this.bookingId = bookingId;
+    public void setBooking(Booking booking) {
+        this.booking = booking;
     }
 
     public PaymentType getPaymentType() {

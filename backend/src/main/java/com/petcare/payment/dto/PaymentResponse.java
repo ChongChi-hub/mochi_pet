@@ -1,5 +1,6 @@
 package com.petcare.payment.dto;
 
+import com.petcare.booking.domain.Booking;
 import com.petcare.order.domain.Order;
 import com.petcare.payment.domain.Payment;
 import com.petcare.payment.domain.PaymentProvider;
@@ -14,6 +15,8 @@ public record PaymentResponse(
         Long id,
         Long orderId,
         String orderCode,
+        Long bookingId,
+        String bookingCode,
         PaymentType paymentType,
         PaymentProvider provider,
         String txnRef,
@@ -24,10 +27,13 @@ public record PaymentResponse(
 ) {
     public static PaymentResponse from(Payment payment) {
         Order order = payment.getOrder();
+        Booking booking = payment.getBooking();
         return new PaymentResponse(
                 payment.getId(),
                 order != null ? order.getId() : null,
                 order != null ? order.getCode() : null,
+                booking != null ? booking.getId() : null,
+                booking != null ? booking.getCode() : null,
                 payment.getPaymentType(),
                 payment.getProvider(),
                 payment.getTxnRef(),
