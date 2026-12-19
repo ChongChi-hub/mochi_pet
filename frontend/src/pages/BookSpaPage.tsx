@@ -54,15 +54,17 @@ export function BookSpaPage() {
   const [redirecting, setRedirecting] = useState(false)
 
   useEffect(() => {
-    if (services.length === 0) return
-    if (requestedServiceId && services.some((s) => s.id === requestedServiceId)) {
+    if (requestedServiceId) {
       setSelectedServiceId(requestedServiceId)
-      return
     }
+  }, [requestedServiceId])
+
+  useEffect(() => {
+    if (services.length === 0) return
     if (!selectedServiceId || !services.some((s) => s.id === selectedServiceId)) {
       setSelectedServiceId(services[0].id)
     }
-  }, [services, requestedServiceId, selectedServiceId])
+  }, [services, selectedServiceId])
 
   useEffect(() => {
     if (pets.length === 0) return
@@ -77,10 +79,14 @@ export function BookSpaPage() {
   )
   const petHasValidWeight = Boolean(selectedPet && selectedPet.weightKg != null && selectedPet.weightKg > 0)
 
+  const hasValidService = Boolean(
+    selectedServiceId && services.some((s) => s.id === selectedServiceId),
+  )
+
   const quoteQuery = useQuery({
     queryKey: ['services', selectedServiceId, 'quote', selectedPetId],
     queryFn: () => bookingApi.quoteService(selectedServiceId!, selectedPetId!),
-    enabled: Boolean(selectedServiceId && selectedPetId && petHasValidWeight),
+    enabled: Boolean(hasValidService && selectedPetId && petHasValidWeight),
   })
 
   const availabilityQuery = useQuery({
@@ -101,7 +107,7 @@ export function BookSpaPage() {
         petId: selectedPetId || undefined,
         groomerId: filterGroomerId ? Number(filterGroomerId) : undefined,
       }),
-    enabled: Boolean(selectedServiceId && date && (!selectedPet || petHasValidWeight)),
+    enabled: Boolean(hasValidService && date && (!selectedPet || petHasValidWeight)),
   })
 
   const slots = availabilityQuery.data?.slots ?? []
@@ -124,10 +130,34 @@ export function BookSpaPage() {
   useEffect(() => {
     setSelectedSlotStart('')
     setChosenGroomerId('')
+    setCreatedFallbackCode(null)
+    setSubmitError(null)
   }, [selectedServiceId, selectedPetId, date, filterGroomerId])
+
+  const redirectToVnpay = async (bookingCode: string) => {
+    try {
+      setRedirecting(true)
+      const vnpay = await paymentApi.createVnpayUrl({ bookingCode })
+      browserNavigation.assign(vnpay.paymentUrl)
+    } catch (vnpayErr) {
+      setRedirecting(false)
+      setCreatedFallbackCode(bookingCode)
+      setSubmitError(
+        getBookingErrorMessage(
+          vnpayErr,
+          'Không thể tạo liên kết thanh toán VNPay. Vui lòng thử lại.',
+        ),
+      )
+    }
+  }
 
   const createMutation = useMutation({
     mutationFn: async () => {
+      if (createdFallbackCode) {
+        await redirectToVnpay(createdFallbackCode)
+        return
+      }
+
       if (!selectedServiceId || !selectedPetId || !selectedSlot) {
         throw new Error('Vui lòng chọn dịch vụ, thú cưng và khung giờ phù hợp.')
       }
@@ -148,15 +178,7 @@ export function BookSpaPage() {
 
       queryClient.invalidateQueries({ queryKey: ['bookings'] })
 
-      try {
-        setRedirecting(true)
-        const vnpay = await paymentApi.createVnpayUrl({ bookingCode: created.code })
-        browserNavigation.assign(vnpay.paymentUrl)
-      } catch (vnpayErr) {
-        setRedirecting(false)
-        setCreatedFallbackCode(created.code)
-        throw vnpayErr
-      }
+      await redirectToVnpay(created.code)
     },
     onError: (err) => {
       setRedirecting(false)
@@ -224,7 +246,6 @@ export function BookSpaPage() {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     setSubmitError(null)
-    setCreatedFallbackCode(null)
     createMutation.mutate()
   }
 
@@ -436,6 +457,8 @@ export function BookSpaPage() {
                         onClick={() => {
                           setSelectedSlotStart(slot.startTime)
                           setChosenGroomerId('')
+                          setCreatedFallbackCode(null)
+                          setSubmitError(null)
                         }}
                         className={`rounded-2xl border px-3 py-2.5 text-left text-xs transition-colors ${
                           active
@@ -563,17 +586,19 @@ export function BookSpaPage() {
             <button
               type="submit"
               disabled={
-                !quote ||
-                !selectedSlot ||
-                !petHasValidWeight ||
                 createMutation.isPending ||
-                redirecting
+                redirecting ||
+                (!createdFallbackCode && (!quote || !selectedSlot || !petHasValidWeight))
               }
               className="btn-press inline-flex h-11 w-full items-center justify-center rounded-xl bg-[var(--color-primary)] px-6 text-sm font-semibold text-white disabled:opacity-50"
             >
               {createMutation.isPending || redirecting
-                ? 'Đang giữ chỗ & chuyển hướng VNPay...'
-                : 'Đặt lịch & Thanh toán cọc VNPay (30%)'}
+                ? createdFallbackCode
+                  ? 'Đang mở cổng thanh toán VNPay...'
+                  : 'Đang giữ chỗ & chuyển hướng VNPay...'
+                : createdFallbackCode
+                  ? 'Thử lại thanh toán cọc VNPay'
+                  : 'Đặt lịch & Thanh toán cọc VNPay (30%)'}
             </button>
           </div>
         </aside>

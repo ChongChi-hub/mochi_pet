@@ -262,4 +262,155 @@ describe('BookSpaPage', () => {
     const detailLink = await screen.findByRole('link', { name: /Xem chi tiết lịch hẹn/i })
     expect(detailLink.getAttribute('href')).toBe('/bookings/BK-20261220-001')
   })
+
+  it('keeps newly selected service when ?serviceId is in URL and resets slot and fallback state', async () => {
+    const secondService: ServiceSummary = {
+      id: 11,
+      name: 'Cắt Tỉa Tạo Kiểu',
+      type: 'GROOMING',
+      description: 'Cắt tỉa lông tạo kiểu theo giống',
+      active: true,
+      minPrice: 400000,
+      maxPrice: 650000,
+      minDurationMinutes: 90,
+      priceRulesCount: 2,
+    }
+    const secondQuote: ServiceQuote = {
+      serviceId: 11,
+      serviceName: 'Cắt Tỉa Tạo Kiểu',
+      serviceType: 'GROOMING',
+      petId: 21,
+      petName: 'Mochi',
+      petSpecies: 'DOG',
+      petWeightKg: 6.5,
+      price: 450000,
+      depositAmount: 135000,
+      balanceAmount: 315000,
+      durationMinutes: 90,
+    }
+    const secondAvailability: AvailabilityResponse = {
+      date: '2026-12-20',
+      serviceId: 11,
+      durationMinutes: 90,
+      slots: [
+        {
+          startTime: '2026-12-20T07:00:00Z',
+          endTime: '2026-12-20T08:30:00Z',
+          label: '14:00 - 15:30',
+          availableGroomers: [
+            { id: 32, fullName: 'Quốc Bảo', email: 'quocbao@petcare.local' },
+          ],
+        },
+      ],
+    }
+
+    vi.spyOn(bookingApi, 'listServices').mockResolvedValue([SAMPLE_SERVICES[0], secondService])
+    vi.spyOn(petApi, 'listPets').mockResolvedValue([SAMPLE_PETS[0]])
+    const quoteSpy = vi.spyOn(bookingApi, 'quoteService').mockImplementation(async (serviceId) => {
+      return serviceId === 11 ? secondQuote : SAMPLE_QUOTE
+    })
+    const availSpy = vi
+      .spyOn(bookingApi, 'getAvailability')
+      .mockImplementation(async (params) => {
+        return params.serviceId === 11 ? secondAvailability : SAMPLE_AVAILABILITY
+      })
+
+    renderBookSpaPage('/bookings/new?serviceId=10')
+
+    expect(await screen.findByText('300.000 ₫')).toBeTruthy()
+    const serviceSelect = screen.getByLabelText(/Dịch vụ Spa/i) as HTMLSelectElement
+    expect(serviceSelect.value).toBe('10')
+
+    fireEvent.click(await screen.findByRole('button', { name: /09:00 - 10:00/i }))
+    const submitBtn = screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc VNPay/i }) as HTMLButtonElement
+    expect(submitBtn.disabled).toBe(false)
+
+    fireEvent.change(serviceSelect, { target: { value: '11' } })
+
+    await waitFor(() => {
+      expect(serviceSelect.value).toBe('11')
+      expect(quoteSpy).toHaveBeenCalledWith(11, 21)
+      expect(availSpy).toHaveBeenCalledWith(expect.objectContaining({ serviceId: 11 }))
+    })
+    expect(await screen.findByText('450.000 ₫')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /14:00 - 15:30/i })).toBeTruthy()
+    expect(serviceSelect.value).toBe('11')
+    expect(submitBtn.disabled).toBe(true)
+  })
+
+  it('retries VNPay URL creation using createdFallbackCode without creating a duplicate booking', async () => {
+    vi.spyOn(bookingApi, 'listServices').mockResolvedValue(SAMPLE_SERVICES)
+    vi.spyOn(petApi, 'listPets').mockResolvedValue([SAMPLE_PETS[0]])
+    vi.spyOn(bookingApi, 'quoteService').mockResolvedValue(SAMPLE_QUOTE)
+    vi.spyOn(bookingApi, 'getAvailability').mockResolvedValue(SAMPLE_AVAILABILITY)
+    const createSpy = vi.spyOn(bookingApi, 'createBooking').mockResolvedValue(SAMPLE_BOOKING_DETAIL)
+    const vnpaySpy = vi
+      .spyOn(paymentApi, 'createVnpayUrl')
+      .mockRejectedValueOnce(new Error('VNPay timeout'))
+      .mockResolvedValueOnce({
+        paymentUrl: 'https://sandbox.vnpayment.vn/retry-pay',
+        txnRef: 'VNP-BK-2',
+        amount: 90000,
+        bookingCode: 'BK-20261220-001',
+      })
+    const assignSpy = vi.spyOn(browserNavigation, 'assign').mockImplementation(() => {})
+
+    renderBookSpaPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: /09:00 - 10:00/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc VNPay/i }))
+
+    expect(await screen.findByRole('link', { name: /Xem chi tiết lịch hẹn/i })).toBeTruthy()
+    const retryBtn = await screen.findByRole('button', { name: /Thử lại thanh toán cọc VNPay/i })
+    expect((retryBtn as HTMLButtonElement).disabled).toBe(false)
+    expect(createSpy).toHaveBeenCalledTimes(1)
+    expect(vnpaySpy).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(retryBtn)
+
+    await waitFor(() => {
+      expect(vnpaySpy).toHaveBeenCalledTimes(2)
+      expect(vnpaySpy).toHaveBeenLastCalledWith({ bookingCode: 'BK-20261220-001' })
+      expect(assignSpy).toHaveBeenCalledWith('https://sandbox.vnpayment.vn/retry-pay')
+    })
+    expect(createSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('resets createdFallbackCode when switching to a different service after VNPay failure', async () => {
+    const secondService: ServiceSummary = {
+      id: 11,
+      name: 'Cắt Tỉa Tạo Kiểu',
+      type: 'GROOMING',
+      description: 'Cắt tỉa lông tạo kiểu theo giống',
+      active: true,
+      minPrice: 400000,
+      maxPrice: 650000,
+      minDurationMinutes: 90,
+      priceRulesCount: 2,
+    }
+
+    vi.spyOn(bookingApi, 'listServices').mockResolvedValue([SAMPLE_SERVICES[0], secondService])
+    vi.spyOn(petApi, 'listPets').mockResolvedValue([SAMPLE_PETS[0]])
+    vi.spyOn(bookingApi, 'quoteService').mockResolvedValue(SAMPLE_QUOTE)
+    vi.spyOn(bookingApi, 'getAvailability').mockResolvedValue(SAMPLE_AVAILABILITY)
+    vi.spyOn(bookingApi, 'createBooking').mockResolvedValue(SAMPLE_BOOKING_DETAIL)
+    vi.spyOn(paymentApi, 'createVnpayUrl').mockRejectedValueOnce(new Error('VNPay timeout'))
+
+    renderBookSpaPage('/bookings/new?serviceId=10')
+
+    fireEvent.click(await screen.findByRole('button', { name: /09:00 - 10:00/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc VNPay/i }))
+
+    expect(await screen.findByRole('button', { name: /Thử lại thanh toán cọc VNPay/i })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Xem chi tiết lịch hẹn/i })).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText(/Dịch vụ Spa/i), { target: { value: '11' } })
+
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: /Xem chi tiết lịch hẹn/i })).toBeNull()
+      expect(
+        screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc VNPay \(30%\)/i }),
+      ).toBeTruthy()
+    })
+  })
 })
