@@ -23,7 +23,11 @@ export function Navbar() {
 
   const isAuthenticated = Boolean(accessToken && user)
   const isCustomer = Boolean(isAuthenticated && user?.role === 'CUSTOMER')
-  const isAdminRoute = pathname.startsWith('/admin')
+  const isAdmin = Boolean(isAuthenticated && user?.role === 'ADMIN')
+  const isGroomerOrAdmin = Boolean(
+    isAuthenticated && (user?.role === 'GROOMER' || user?.role === 'ADMIN'),
+  )
+  const isAdminRoute = pathname.startsWith('/admin') || pathname.startsWith('/staff')
   const isCatalogStaff = Boolean(
     isAuthenticated && (user?.role === 'ADMIN' || user?.role === 'SALES'),
   )
@@ -74,6 +78,9 @@ export function Navbar() {
           <NavLink to="/products" className={navLinkClass}>
             Cửa hàng
           </NavLink>
+          <NavLink to="/services" className={navLinkClass}>
+            Dịch vụ Spa
+          </NavLink>
           {isAuthenticated && (
             <NavLink to="/profile" className={navLinkClass}>
               Hồ sơ cá nhân
@@ -83,6 +90,9 @@ export function Navbar() {
             <>
               <NavLink to="/pets" className={navLinkClass}>
                 Thú cưng của tôi
+              </NavLink>
+              <NavLink to="/bookings" className={navLinkClass}>
+                Lịch Spa
               </NavLink>
               <NavLink to="/orders" className={navLinkClass}>
                 Đơn hàng
@@ -100,12 +110,25 @@ export function Navbar() {
               <NavLink to="/admin/orders" className={navLinkClass}>
                 Đơn hàng
               </NavLink>
+              <NavLink to="/admin/bookings" className={navLinkClass}>
+                Lịch đặt Spa
+              </NavLink>
             </>
           )}
-          {isAuthenticated && user?.role === 'ADMIN' && (
-            <NavLink to="/admin/users" className={navLinkClass}>
-              Quản trị người dùng
+          {isGroomerOrAdmin && (
+            <NavLink to="/staff/bookings" className={navLinkClass}>
+              Lịch Groomer
             </NavLink>
+          )}
+          {isAdmin && (
+            <>
+              <NavLink to="/admin/services" className={navLinkClass}>
+                Dịch vụ &amp; Ca
+              </NavLink>
+              <NavLink to="/admin/users" className={navLinkClass}>
+                Quản trị người dùng
+              </NavLink>
+            </>
           )}
         </nav>
 
@@ -207,6 +230,9 @@ export function Navbar() {
             <NavLink to="/products" className={navLinkClass} onClick={() => setMobileOpen(false)}>
               Cửa hàng
             </NavLink>
+            <NavLink to="/services" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+              Dịch vụ Spa
+            </NavLink>
             {isAuthenticated && (
               <NavLink to="/profile" className={navLinkClass} onClick={() => setMobileOpen(false)}>
                 Hồ sơ cá nhân
@@ -216,6 +242,9 @@ export function Navbar() {
               <>
                 <NavLink to="/pets" className={navLinkClass} onClick={() => setMobileOpen(false)}>
                   Thú cưng của tôi
+                </NavLink>
+                <NavLink to="/bookings" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                  Lịch Spa
                 </NavLink>
                 <NavLink to="/cart" className={navLinkClass} onClick={() => setMobileOpen(false)}>
                   Giỏ hàng ({cartTotalQty})
@@ -248,16 +277,41 @@ export function Navbar() {
                 >
                   Đơn hàng
                 </NavLink>
+                <NavLink
+                  to="/admin/bookings"
+                  className={navLinkClass}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Lịch đặt Spa
+                </NavLink>
               </>
             )}
-            {isAuthenticated && user?.role === 'ADMIN' && (
+            {isGroomerOrAdmin && (
               <NavLink
-                to="/admin/users"
+                to="/staff/bookings"
                 className={navLinkClass}
                 onClick={() => setMobileOpen(false)}
               >
-                Quản trị người dùng
+                Lịch Groomer
               </NavLink>
+            )}
+            {isAdmin && (
+              <>
+                <NavLink
+                  to="/admin/services"
+                  className={navLinkClass}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Dịch vụ &amp; Ca
+                </NavLink>
+                <NavLink
+                  to="/admin/users"
+                  className={navLinkClass}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Quản trị người dùng
+                </NavLink>
+              </>
             )}
             {!isAdminRoute && (
               <button

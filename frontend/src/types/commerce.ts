@@ -173,13 +173,15 @@ export interface VnpayCreateResponse {
   paymentUrl: string
   txnRef: string
   amount: number
-  orderCode: string
+  orderCode?: string | null
+  bookingCode?: string | null
 }
 
 export interface VnpayReturnResponse {
   verified: boolean
   success: boolean
   orderCode: string | null
+  bookingCode?: string | null
   txnRef: string | null
   amount: number | null
   responseCode: string | null
@@ -190,6 +192,8 @@ export interface PaymentResponse {
   id: number
   orderId: number | null
   orderCode: string | null
+  bookingId?: number | null
+  bookingCode?: string | null
   paymentType: PaymentType
   provider: PaymentProvider
   txnRef: string

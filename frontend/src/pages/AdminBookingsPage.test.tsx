@@ -1,0 +1,273 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { bookingApi } from '../lib/bookingApi'
+import { paymentApi } from '../lib/paymentApi'
+import { useAuthStore } from '../stores/authStore'
+import type { BookingDetail, BookingSummary, GroomerOption } from '../types/booking'
+import { AdminBookingsPage } from './AdminBookingsPage'
+
+const SAMPLE_GROOMERS: GroomerOption[] = [
+  { id: 31, fullName: 'Minh Anh', email: 'minhanh@petcare.local' },
+  { id: 32, fullName: 'Quốc Bảo', email: 'quocbao@petcare.local' },
+]
+
+const SAMPLE_ADMIN_BOOKINGS: BookingSummary[] = [
+  {
+    id: 501,
+    code: 'BK-20261220-001',
+    status: 'CONFIRMED',
+    serviceId: 10,
+    serviceName: 'Tắm Spa Thư Giãn',
+    serviceType: 'SPA',
+    petId: 21,
+    petName: 'Mochi',
+    groomerId: 31,
+    groomerName: 'Minh Anh',
+    startTime: '2026-12-20T02:00:00Z',
+    endTime: '2026-12-20T03:00:00Z',
+    totalAmount: 300000,
+    depositAmount: 90000,
+    paidAmount: 90000,
+    holdExpiresAt: null,
+    createdAt: '2026-12-19T10:00:00Z',
+  },
+  {
+    id: 502,
+    code: 'BK-20261220-REF',
+    status: 'CANCELLED',
+    serviceId: 10,
+    serviceName: 'Tắm Spa Thư Giãn',
+    serviceType: 'SPA',
+    petId: 22,
+    petName: 'Bơ',
+    groomerId: 31,
+    groomerName: 'Minh Anh',
+    startTime: '2026-12-22T02:00:00Z',
+    endTime: '2026-12-22T03:00:00Z',
+    totalAmount: 300000,
+    depositAmount: 90000,
+    paidAmount: 90000,
+    holdExpiresAt: null,
+    createdAt: '2026-12-19T11:00:00Z',
+  },
+]
+
+const DETAIL_CONFIRMED: BookingDetail = {
+  id: 501,
+  code: 'BK-20261220-001',
+  status: 'CONFIRMED',
+  customerId: 10,
+  customerName: 'Nguyễn Văn An',
+  serviceId: 10,
+  serviceName: 'Tắm Spa Thư Giãn',
+  serviceType: 'SPA',
+  petId: 21,
+  petName: 'Mochi',
+  groomerId: 31,
+  groomerName: 'Minh Anh',
+  startTime: '2026-12-20T02:00:00Z',
+  endTime: '2026-12-20T03:00:00Z',
+  totalAmount: 300000,
+  depositAmount: 90000,
+  paidAmount: 90000,
+  remainingAmount: 210000,
+  holdExpiresAt: null,
+  note: null,
+  canCancel: true,
+  canReschedule: true,
+  payments: [
+    {
+      id: 901,
+      paymentType: 'BOOKING_DEPOSIT',
+      provider: 'VNPAY',
+      txnRef: 'BK-20261220-001-DEP',
+      amount: 90000,
+      status: 'SUCCESS',
+      paidAt: '2026-12-19T10:05:00Z',
+      createdAt: '2026-12-19T10:00:00Z',
+    },
+  ],
+  createdAt: '2026-12-19T10:00:00Z',
+  updatedAt: '2026-12-19T10:05:00Z',
+}
+
+const DETAIL_REFUND_PENDING: BookingDetail = {
+  ...DETAIL_CONFIRMED,
+  id: 502,
+  code: 'BK-20261220-REF',
+  status: 'CANCELLED',
+  canCancel: false,
+  canReschedule: false,
+  payments: [
+    {
+      id: 902,
+      paymentType: 'BOOKING_DEPOSIT',
+      provider: 'VNPAY',
+      txnRef: 'BK-20261220-REF-DEP',
+      amount: 90000,
+      status: 'REFUND_PENDING',
+      paidAt: '2026-12-19T11:05:00Z',
+      createdAt: '2026-12-19T11:00:00Z',
+    },
+  ],
+}
+
+function setRole(role: 'ADMIN' | 'SALES') {
+  useAuthStore.getState().setAuth({
+    accessToken: `jwt-${role}`,
+    refreshToken: `rt-${role}`,
+    expiresInSeconds: 900,
+    user: {
+      id: role === 'ADMIN' ? 1 : 3,
+      email: `${role.toLowerCase()}@petcare.local`,
+      fullName: role === 'ADMIN' ? 'Quản trị viên' : 'Nhân viên Sales',
+      phone: '0901112233',
+      avatarUrl: null,
+      role,
+      status: 'ACTIVE',
+    },
+  })
+}
+
+function renderAdminBookingsPage() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <AdminBookingsPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('AdminBookingsPage', () => {
+  afterEach(() => {
+    cleanup()
+    useAuthStore.getState().clearAuth()
+    vi.restoreAllMocks()
+  })
+
+  it('allows SALES to check-in/no-show and collect 70% balance without fetching groomers or seeing assign/refund', async () => {
+    setRole('SALES')
+    vi.spyOn(bookingApi, 'listAdminBookings').mockResolvedValue({
+      items: SAMPLE_ADMIN_BOOKINGS,
+      meta: { page: 0, size: 20, total: 2 },
+    })
+    const groomersSpy = vi.spyOn(bookingApi, 'listGroomers').mockResolvedValue(SAMPLE_GROOMERS)
+    vi.spyOn(bookingApi, 'getAdminBooking').mockImplementation(async (code) =>
+      code === 'BK-20261220-001' ? DETAIL_CONFIRMED : DETAIL_REFUND_PENDING,
+    )
+    const statusSpy = vi
+      .spyOn(bookingApi, 'updateAdminBookingStatus')
+      .mockResolvedValueOnce({ ...DETAIL_CONFIRMED, status: 'CHECKED_IN' })
+    const balanceSpy = vi
+      .spyOn(paymentApi, 'recordBookingBalancePayment')
+      .mockResolvedValueOnce({
+        payment: {
+          id: 905,
+          orderId: null,
+          orderCode: null,
+          bookingId: 501,
+          bookingCode: 'BK-20261220-001',
+          paymentType: 'BOOKING_BALANCE',
+          provider: 'VNPAY',
+          txnRef: 'BK-20261220-001-BAL',
+          amount: 210000,
+          status: 'PENDING',
+          paidAt: null,
+          createdAt: '2026-12-20T02:30:00Z',
+        },
+        paymentUrl: 'https://sandbox.vnpayment.vn/balance-70',
+      })
+
+    renderAdminBookingsPage()
+    expect(await screen.findByText('BK-20261220-001')).toBeTruthy()
+    expect(groomersSpy).not.toHaveBeenCalled()
+
+    const detailBtns = await screen.findAllByRole('button', { name: /Chi tiết/i })
+    fireEvent.click(detailBtns[0])
+
+    expect(await screen.findByText('Nguyễn Văn An')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Đổi Groomer/i })).toBeNull()
+    expect(screen.getByRole('button', { name: /Check-in/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /No-show/i })).toBeTruthy()
+
+    // Collect 70% via VNPay link
+    fireEvent.click(screen.getByRole('button', { name: /Thu nốt 70% \(VNPay\)/i }))
+    await waitFor(() => {
+      expect(balanceSpy).toHaveBeenCalledWith('BK-20261220-001', 'VNPAY')
+    })
+    const vnpayLink = await screen.findByRole('link', { name: /Mở link thanh toán VNPay/i })
+    expect(vnpayLink.getAttribute('href')).toBe('https://sandbox.vnpayment.vn/balance-70')
+
+    // Check-in
+    fireEvent.click(screen.getByRole('button', { name: /Check-in/i }))
+    await waitFor(() => {
+      expect(statusSpy).toHaveBeenCalledWith('BK-20261220-001', 'CHECKED_IN')
+    })
+
+    // Refund button MUST NOT appear for SALES
+    fireEvent.click(detailBtns[1])
+    await screen.findByText('BK-20261220-REF-DEP')
+    expect(screen.queryByRole('button', { name: /Xác nhận đã hoàn tiền/i })).toBeNull()
+  })
+
+  it('allows ADMIN to fetch groomers, assign groomer, and confirm manual refund', async () => {
+    setRole('ADMIN')
+    vi.spyOn(bookingApi, 'listAdminBookings').mockResolvedValue({
+      items: SAMPLE_ADMIN_BOOKINGS,
+      meta: { page: 0, size: 20, total: 2 },
+    })
+    const groomersSpy = vi.spyOn(bookingApi, 'listGroomers').mockResolvedValue(SAMPLE_GROOMERS)
+    vi.spyOn(bookingApi, 'getAdminBooking').mockImplementation(async (code) =>
+      code === 'BK-20261220-001' ? DETAIL_CONFIRMED : DETAIL_REFUND_PENDING,
+    )
+    const assignSpy = vi.spyOn(bookingApi, 'assignGroomer').mockResolvedValueOnce({
+      ...DETAIL_CONFIRMED,
+      groomerId: 32,
+      groomerName: 'Quốc Bảo',
+    })
+    const refundSpy = vi.spyOn(paymentApi, 'confirmManualRefund').mockResolvedValueOnce({
+      id: 902,
+      orderId: null,
+      orderCode: null,
+      bookingId: 502,
+      bookingCode: 'BK-20261220-REF',
+      paymentType: 'BOOKING_DEPOSIT',
+      provider: 'VNPAY',
+      txnRef: 'BK-20261220-REF-DEP',
+      amount: 90000,
+      status: 'REFUNDED',
+      paidAt: '2026-12-19T11:05:00Z',
+      createdAt: '2026-12-19T11:00:00Z',
+    })
+
+    renderAdminBookingsPage()
+    await waitFor(() => {
+      expect(groomersSpy).toHaveBeenCalledTimes(1)
+    })
+
+    const detailBtns = await screen.findAllByRole('button', { name: /Chi tiết/i })
+    fireEvent.click(detailBtns[0])
+
+    const groomerSelect = await screen.findByLabelText(/Phân công Groomer/i)
+    fireEvent.change(groomerSelect, { target: { value: '32' } })
+    fireEvent.click(screen.getByRole('button', { name: /Đổi Groomer/i }))
+
+    await waitFor(() => {
+      expect(assignSpy).toHaveBeenCalledWith('BK-20261220-001', 32)
+    })
+
+    fireEvent.click(detailBtns[1])
+    const refundBtn = await screen.findByRole('button', { name: /Xác nhận đã hoàn tiền/i })
+    fireEvent.click(refundBtn)
+
+    await waitFor(() => {
+      expect(refundSpy).toHaveBeenCalledWith(902)
+    })
+  })
+})

@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, Info, PackageCheck, XCircle } from 'lucide-react'
+import { AlertTriangle, CalendarCheck2, CheckCircle2, Info, PackageCheck, XCircle } from 'lucide-react'
 import { paymentApi } from '../lib/paymentApi'
 import { formatVnd } from '../types/catalog'
 import { getCommerceErrorMessage, type VnpayReturnResponse } from '../types/commerce'
@@ -60,6 +60,7 @@ export function VnpayReturnPage() {
 
   const data = verifyQuery.data
   const isPaidSuccess = data.verified && data.success
+  const isBookingReturn = Boolean(data.bookingCode && !data.orderCode)
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-12 sm:px-6 lg:px-8">
@@ -92,8 +93,12 @@ export function VnpayReturnPage() {
 
         <div className="grid gap-3 rounded-2xl border border-[#12303A]/10 bg-[#FAFCFC] p-4 text-sm sm:grid-cols-2">
           <div>
-            <span className="text-xs text-[#4A636C]">Mã đơn hàng</span>
-            <p className="font-mono font-bold text-[#12303A]">{data.orderCode ?? '—'}</p>
+            <span className="text-xs text-[#4A636C]">
+              {isBookingReturn ? 'Mã lịch hẹn' : 'Mã đơn hàng'}
+            </span>
+            <p className="font-mono font-bold text-[#12303A]">
+              {isBookingReturn ? data.bookingCode : (data.orderCode ?? data.bookingCode ?? '—')}
+            </p>
           </div>
           <div>
             <span className="text-xs text-[#4A636C]">Mã tham chiếu giao dịch</span>
@@ -119,8 +124,8 @@ export function VnpayReturnPage() {
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-primary)]" />
           <span>
             <strong>Lưu ý chỉ hiển thị (Display-only):</strong> Kết quả trên trang này chỉ dùng để
-            hiển thị phản hồi từ trình duyệt. Trạng thái thanh toán chính thức của đơn hàng được
-            máy chủ Mochi Pet cập nhật tự động qua thông báo <strong>IPN</strong> từ VNPay.
+            hiển thị phản hồi từ trình duyệt. Trạng thái thanh toán chính thức được máy chủ Mochi
+            Pet cập nhật tự động qua thông báo <strong>IPN</strong> từ VNPay.
           </span>
         </div>
 
@@ -134,12 +139,30 @@ export function VnpayReturnPage() {
               <span>Xem chi tiết đơn hàng</span>
             </Link>
           )}
-          <Link
-            to="/orders"
-            className="inline-flex h-10 items-center rounded-xl border border-[#12303A]/15 bg-white px-5 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
-          >
-            Danh sách đơn hàng
-          </Link>
+          {data.bookingCode && (
+            <Link
+              to={`/bookings/${data.bookingCode}`}
+              className="btn-press inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 text-xs font-semibold text-white"
+            >
+              <CalendarCheck2 className="h-4 w-4" />
+              <span>Xem chi tiết lịch hẹn</span>
+            </Link>
+          )}
+          {isBookingReturn ? (
+            <Link
+              to="/bookings"
+              className="inline-flex h-10 items-center rounded-xl border border-[#12303A]/15 bg-white px-5 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+            >
+              Danh sách lịch Spa
+            </Link>
+          ) : (
+            <Link
+              to="/orders"
+              className="inline-flex h-10 items-center rounded-xl border border-[#12303A]/15 bg-white px-5 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+            >
+              Danh sách đơn hàng
+            </Link>
+          )}
         </div>
       </div>
     </div>
