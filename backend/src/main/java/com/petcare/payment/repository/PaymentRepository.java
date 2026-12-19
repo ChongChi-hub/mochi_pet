@@ -18,6 +18,12 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     Optional<Payment> findByTxnRef(String txnRef);
 
+    @Query("SELECT p.order.id FROM Payment p WHERE p.txnRef = :txnRef")
+    Optional<Long> findOrderIdByTxnRef(@Param("txnRef") String txnRef);
+
+    @Query("SELECT p.order.id FROM Payment p WHERE p.id = :id")
+    Optional<Long> findOrderIdById(@Param("id") Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Payment p WHERE p.id = :id")
     Optional<Payment> findByIdForUpdate(@Param("id") Long id);

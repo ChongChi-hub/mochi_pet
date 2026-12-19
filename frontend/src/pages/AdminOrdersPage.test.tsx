@@ -76,6 +76,10 @@ const DETAIL_REFUND_PENDING: OrderDetailResponse = {
   status: 'CANCELLED',
   paymentMethod: 'VNPAY',
   paymentStatus: 'PAID',
+  subtotal: 600000,
+  shippingFee: 0,
+  discount: 40000,
+  total: 560000,
   canCancel: false,
   latestPaymentId: 777,
   latestPaymentTxnRef: 'MP20261219REF02-1',
@@ -161,15 +165,19 @@ describe('AdminOrdersPage', () => {
       expect(getDetailSpy).toHaveBeenCalledWith('MP20261219ADM01')
     })
     expect(await screen.findByText(/12 Nguyễn Huệ, Quận 1, TP.HCM/)).toBeTruthy()
+    expect(screen.getByText('Phí vận chuyển')).toBeTruthy()
+    expect(screen.queryByText(/\bShip\b/)).toBeNull()
+    expect(screen.queryByText('Giảm giá')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /Chuẩn bị hàng/i }))
     await waitFor(() => {
       expect(updateStatusSpy).toHaveBeenCalledWith('MP20261219ADM01', 'PROCESSING')
     })
 
-    // Open detail of REFUND_PENDING order as SALES -> confirmManualRefund MUST NOT appear
+    // Open detail of REFUND_PENDING order as SALES -> confirmManualRefund MUST NOT appear & discount shows
     fireEvent.click(detailBtns[1])
     await screen.findByText('MP20261219REF02-1')
+    expect(screen.getByText('Giảm giá')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Xác nhận đã hoàn tiền/i })).toBeNull()
   })
 

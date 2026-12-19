@@ -437,11 +437,12 @@ public class OrderService {
                 continue;
             }
 
-            restoreStockForOrder(order, null, "Expired pending VNPay order " + order.getCode());
             markPendingPaymentsFailed(orderId);
             order.setStatus(OrderStatus.CANCELLED);
             order.setPaymentStatus(OrderPaymentStatus.FAILED);
-            orderRepository.saveAndFlush(order);
+            // Flush Order and Payment before restoreStockForOrder invokes clearAutomatically=true bulk stock update.
+            Order savedOrder = orderRepository.saveAndFlush(order);
+            restoreStockForOrder(savedOrder, null, "Expired pending VNPay order " + savedOrder.getCode());
             expiredCount++;
         }
         return expiredCount;
@@ -450,8 +451,6 @@ public class OrderService {
     private OrderDetailResponse cancelOrderInternal(Order order, User actor, String note) {
         Long orderId = order.getId();
         OrderPaymentStatus currentPaymentStatus = order.getPaymentStatus();
-
-        restoreStockForOrder(order, actor, note);
 
         if (currentPaymentStatus == OrderPaymentStatus.PAID) {
             List<Payment> payments = paymentRepository.findByOrderIdOrderByCreatedAtDesc(orderId);
@@ -471,7 +470,10 @@ public class OrderService {
         }
 
         order.setStatus(OrderStatus.CANCELLED);
+        // Flush Order and Payment before restoreStockForOrder invokes clearAutomatically=true bulk stock update.
         Order savedOrder = orderRepository.saveAndFlush(order);
+
+        restoreStockForOrder(savedOrder, actor, note);
         return buildOrderDetailResponse(savedOrder);
     }
 

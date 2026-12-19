@@ -24,12 +24,16 @@ import com.petcare.common.security.JwtService;
 import com.petcare.order.domain.Order;
 import com.petcare.order.domain.OrderPaymentStatus;
 import com.petcare.order.domain.OrderStatus;
+import com.petcare.order.dto.OrderDetailResponse;
 import com.petcare.order.repository.OrderRepository;
+import com.petcare.order.service.OrderService;
 import com.petcare.payment.domain.Payment;
 import com.petcare.payment.domain.PaymentProvider;
 import com.petcare.payment.domain.PaymentStatus;
 import com.petcare.payment.domain.PaymentType;
+import com.petcare.payment.dto.VnpayIpnResponse;
 import com.petcare.payment.repository.PaymentRepository;
+import com.petcare.payment.service.PaymentService;
 import com.petcare.payment.service.VnpayService;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
@@ -46,6 +50,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -98,6 +107,12 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private PaymentRepository paymentRepository;
+
+    @Autowired
+    private PaymentService paymentService;
+
+    @Autowired
+    private OrderService orderService;
 
     @Autowired
     private VnpayService vnpayService;
@@ -520,6 +535,83 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(post(ADMIN_PAYMENTS_ENDPOINT + "/999999999/refund")
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void concurrentIpnAndCustomerCancel_noDeadlockAndConsistentState() throws Exception {
+        TestUser owner = createTestUser("vnpay.race", UserRole.CUSTOMER);
+        Product product = createTestProduct("Mochi Race Toy", ProductStatus.ACTIVE, null);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 5; round++) {
+                ProductVariant variant = createVariant(product, "Round-" + round, 300_000L, 10);
+                addCartItem(owner, variant.getId(), 2); // 600k -> free shipping, stock becomes 8
+                String orderCode = checkoutAndReturnCode(owner, "VNPAY");
+                String txnRef = createVnpayTxnRef(owner, orderCode);
+
+                Map<String, String> validSuccess = vnpayService.signParams(Map.of(
+                        "vnp_TmnCode", "TESTTMN1",
+                        "vnp_TxnRef", txnRef,
+                        "vnp_Amount", "60000000",
+                        "vnp_ResponseCode", "00",
+                        "vnp_TransactionStatus", "00",
+                        "vnp_TransactionNo", "RACE-" + round
+                ));
+
+                CountDownLatch ready = new CountDownLatch(2);
+                CountDownLatch start = new CountDownLatch(1);
+
+                Future<VnpayIpnResponse> ipnFuture = pool.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    return paymentService.handleIpn(validSuccess);
+                });
+                Future<OrderDetailResponse> cancelFuture = pool.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    return orderService.cancelCustomerOrder(owner.user().getId(), orderCode);
+                });
+
+                assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+                start.countDown();
+
+                VnpayIpnResponse ipnResponse = ipnFuture.get(15, TimeUnit.SECONDS);
+                OrderDetailResponse cancelResponse = cancelFuture.get(15, TimeUnit.SECONDS);
+
+                assertThat(cancelResponse.status()).isEqualTo(OrderStatus.CANCELLED);
+
+                Order finalOrder = orderRepository.findByCode(orderCode).orElseThrow();
+                Payment finalPayment = paymentRepository.findByTxnRef(txnRef).orElseThrow();
+
+                assertThat(finalOrder.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+                assertThat(productVariantRepository.findById(variant.getId()).orElseThrow().getStockQty())
+                        .isEqualTo(10);
+
+                List<InventoryMovement> cancelMovements = inventoryMovementRepository
+                        .findByVariantIdOrderByCreatedAtDescIdDesc(variant.getId()).stream()
+                        .filter(m -> m.getReason() == InventoryMovementReason.CANCEL)
+                        .toList();
+                assertThat(cancelMovements).hasSize(1);
+                assertThat(cancelMovements.get(0).getDelta()).isEqualTo(2);
+                assertThat(cancelMovements.get(0).getRefId()).isEqualTo(finalOrder.getId());
+
+                if ("00".equals(ipnResponse.rspCode())) {
+                    // IPN settled CONFIRMED/PAID first, then cancel moved SUCCESS -> REFUND_PENDING
+                    assertThat(finalOrder.getPaymentStatus()).isEqualTo(OrderPaymentStatus.PAID);
+                    assertThat(finalPayment.getStatus()).isEqualTo(PaymentStatus.REFUND_PENDING);
+                    assertThat(finalPayment.getPaidAt()).isNotNull();
+                } else {
+                    // Cancel settled PENDING_PAYMENT -> CANCELLED/FAILED first, then IPN saw non-PENDING -> 02
+                    assertThat(ipnResponse.rspCode()).isEqualTo("02");
+                    assertThat(finalOrder.getPaymentStatus()).isEqualTo(OrderPaymentStatus.FAILED);
+                    assertThat(finalPayment.getStatus()).isEqualTo(PaymentStatus.FAILED);
+                    assertThat(finalPayment.getPaidAt()).isNull();
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     private String createVnpayTxnRef(TestUser customer, String orderCode) throws Exception {

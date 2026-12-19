@@ -157,6 +157,17 @@ public class PaymentService {
             return new VnpayIpnResponse("01", "Order not Found");
         }
 
+        // Resolve scalar orderId before locking so canonical lock order (orders -> payments) prevents 40P01 deadlocks.
+        Long orderId = paymentRepository.findOrderIdByTxnRef(txnRef).orElse(null);
+        if (orderId == null) {
+            return new VnpayIpnResponse("01", "Order not Found");
+        }
+
+        Order order = orderRepository.findByIdForUpdate(orderId).orElse(null);
+        if (order == null) {
+            return new VnpayIpnResponse("01", "Order not Found");
+        }
+
         Payment payment = paymentRepository.findByTxnRefForUpdate(txnRef).orElse(null);
         if (payment == null) {
             return new VnpayIpnResponse("01", "Order not Found");
@@ -167,19 +178,7 @@ public class PaymentService {
             return new VnpayIpnResponse("04", "Invalid Amount");
         }
 
-        if (payment.getStatus() != PaymentStatus.PENDING) {
-            return new VnpayIpnResponse("02", "Order already confirmed");
-        }
-
-        if (payment.getOrder() == null) {
-            return new VnpayIpnResponse("01", "Order not Found");
-        }
-
-        Order order = orderRepository.findByIdForUpdate(payment.getOrder().getId()).orElse(null);
-        if (order == null) {
-            return new VnpayIpnResponse("01", "Order not Found");
-        }
-        if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+        if (payment.getStatus() != PaymentStatus.PENDING || order.getStatus() != OrderStatus.PENDING_PAYMENT) {
             return new VnpayIpnResponse("02", "Order already confirmed");
         }
 
@@ -239,6 +238,18 @@ public class PaymentService {
      */
     @Transactional
     public PaymentResponse confirmRefund(Long paymentId) {
+        if (paymentId == null) {
+            throw new AppException(ErrorCode.NOT_FOUND, "Payment not found");
+        }
+
+        // Lock Order before Payment to enforce canonical lock order (orders -> payments).
+        Long orderId = paymentRepository.findOrderIdById(paymentId).orElse(null);
+        Order order = null;
+        if (orderId != null) {
+            order = orderRepository.findByIdForUpdate(orderId)
+                    .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Order not found"));
+        }
+
         Payment payment = paymentRepository.findByIdForUpdate(paymentId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Payment not found"));
 
@@ -250,9 +261,7 @@ public class PaymentService {
         }
 
         payment.setStatus(PaymentStatus.REFUNDED);
-        if (payment.getOrder() != null) {
-            Order order = orderRepository.findByIdForUpdate(payment.getOrder().getId())
-                    .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Order not found"));
+        if (order != null) {
             order.setPaymentStatus(OrderPaymentStatus.REFUNDED);
             orderRepository.saveAndFlush(order);
         }

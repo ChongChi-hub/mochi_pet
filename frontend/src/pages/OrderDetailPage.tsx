@@ -60,6 +60,8 @@ export function OrderDetailPage() {
     onError: (err) => {
       setActionMsg(null)
       setActionErr(getCommerceErrorMessage(err, 'Không thể khởi tạo lại thanh toán VNPay.'))
+      queryClient.invalidateQueries({ queryKey: ['order', code] })
+      queryClient.invalidateQueries({ queryKey: ['orders'] })
     },
   })
 

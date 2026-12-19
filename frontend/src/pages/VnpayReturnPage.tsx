@@ -3,7 +3,17 @@ import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, Info, PackageCheck, XCircle } from 'lucide-react'
 import { paymentApi } from '../lib/paymentApi'
 import { formatVnd } from '../types/catalog'
-import { getCommerceErrorMessage } from '../types/commerce'
+import { getCommerceErrorMessage, type VnpayReturnResponse } from '../types/commerce'
+
+function getVnpayStatusDescription(data: VnpayReturnResponse): string {
+  if (!data.verified) {
+    return 'Không thể xác thực chữ ký phản hồi từ VNPay.'
+  }
+  if (data.success) {
+    return 'Chữ ký giao dịch hợp lệ. Hệ thống đang đối chiếu kết quả cuối cùng qua IPN từ VNPay.'
+  }
+  return `Giao dịch chưa hoàn tất hoặc đã bị hủy tại cổng VNPay (mã: ${data.responseCode ?? 'không xác định'}).`
+}
 
 export function VnpayReturnPage() {
   const { search } = useLocation()
@@ -76,7 +86,7 @@ export function VnpayReturnPage() {
                   ? 'Giao dịch VNPay chưa thành công'
                   : 'Chữ ký VNPay không hợp lệ'}
             </h1>
-            <p className="mt-1 text-sm text-[#4A636C]">{data.message}</p>
+            <p className="mt-1 text-sm text-[#4A636C]">{getVnpayStatusDescription(data)}</p>
           </div>
         </div>
 

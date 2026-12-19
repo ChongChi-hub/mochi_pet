@@ -167,4 +167,29 @@ describe('OrdersPage & OrderDetailPage', () => {
     expect(screen.queryByRole('button', { name: /Hủy đơn hàng/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /Thanh toán lại qua VNPay/i })).toBeNull()
   })
+
+  it('refreshes order detail when VNPay retry fails with conflict', async () => {
+    const getOrderSpy = vi
+      .spyOn(orderApi, 'getOrder')
+      .mockResolvedValueOnce(SAMPLE_VNPAY_ORDER_DETAIL)
+      .mockResolvedValueOnce({
+        ...SAMPLE_VNPAY_ORDER_DETAIL,
+        status: 'CONFIRMED',
+        paymentStatus: 'PAID',
+        latestPaymentStatus: 'SUCCESS',
+      })
+    vi.spyOn(paymentApi, 'createVnpayUrl').mockRejectedValueOnce(
+      new Error('Order is not eligible for VNPay payment'),
+    )
+
+    renderOrdersRoute('/orders/MP20261219VNP02')
+    const retryBtn = await screen.findByRole('button', { name: /Thanh toán lại qua VNPay/i })
+    fireEvent.click(retryBtn)
+
+    await waitFor(() => {
+      expect(getOrderSpy).toHaveBeenCalledTimes(2)
+    })
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(await screen.findByText('Đã xác nhận')).toBeTruthy()
+  })
 })

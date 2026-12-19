@@ -363,10 +363,34 @@ export function AdminOrdersPage() {
                       ({LATEST_PAYMENT_STATUS_LABELS[detail.latestPaymentStatus]})
                     </p>
                   )}
-                  <p className="pt-1 text-sm font-bold text-[var(--color-primary)]">
-                    Tổng: {formatVnd(detail.total)} (Tạm tính {formatVnd(detail.subtotal)} + Ship{' '}
-                    {formatVnd(detail.shippingFee)})
-                  </p>
+                  <div className="space-y-1 border-t border-[#12303A]/10 pt-2">
+                    <div className="flex justify-between text-[#4A636C]">
+                      <span>Tạm tính</span>
+                      <span className="font-semibold text-[#12303A]">
+                        {formatVnd(detail.subtotal)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[#4A636C]">
+                      <span>Phí vận chuyển</span>
+                      <span className="font-semibold text-[#12303A]">
+                        {detail.shippingFee === 0 ? 'Miễn phí' : formatVnd(detail.shippingFee)}
+                      </span>
+                    </div>
+                    {detail.discount > 0 && (
+                      <div className="flex justify-between text-[#4A636C]">
+                        <span>Giảm giá</span>
+                        <span className="font-semibold text-[#0E7C7B]">
+                          -{formatVnd(detail.discount)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between pt-1 text-sm font-bold text-[#12303A]">
+                      <span>Tổng thanh toán</span>
+                      <span className="text-[var(--color-primary)]">
+                        {formatVnd(detail.total)}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 

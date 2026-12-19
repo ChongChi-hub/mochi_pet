@@ -255,7 +255,7 @@ describe('CheckoutPage & VnpayReturnPage', () => {
     })
 
     expect(await screen.findByText(/MP20261219ABC123/)).toBeTruthy()
-    expect(screen.getByText(/IPN/i)).toBeTruthy()
+    expect(screen.getByRole('note').textContent).toMatch(/IPN/i)
     const detailLink = screen.getByRole('link', { name: /Xem chi tiết đơn hàng/i })
     expect(detailLink.getAttribute('href')).toBe('/orders/MP20261219ABC123')
   })
