@@ -1,0 +1,310 @@
+package com.petcare.db;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.petcare.catalog.domain.ProductVariant;
+import com.petcare.catalog.repository.ProductVariantRepository;
+import com.petcare.common.exception.ErrorCode;
+import com.petcare.order.domain.Cart;
+import com.petcare.order.domain.CartItem;
+import com.petcare.order.domain.Order;
+import com.petcare.order.domain.OrderItem;
+import com.petcare.order.domain.OrderPaymentStatus;
+import com.petcare.order.domain.OrderStatus;
+import com.petcare.order.domain.PaymentMethod;
+import com.petcare.order.repository.CartItemRepository;
+import com.petcare.order.repository.CartRepository;
+import com.petcare.order.repository.OrderItemRepository;
+import com.petcare.order.repository.OrderRepository;
+import com.petcare.payment.config.VnpayProperties;
+import com.petcare.payment.domain.Payment;
+import com.petcare.payment.domain.PaymentProvider;
+import com.petcare.payment.domain.PaymentStatus;
+import com.petcare.payment.domain.PaymentType;
+import com.petcare.payment.repository.PaymentRepository;
+import com.petcare.support.AbstractIntegrationTest;
+import com.petcare.user.domain.User;
+import com.petcare.user.domain.UserRole;
+import com.petcare.user.domain.UserStatus;
+import com.petcare.user.repository.UserRepository;
+import jakarta.persistence.EntityManager;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
+
+class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private ProductVariantRepository productVariantRepository;
+
+    @Autowired
+    private CartRepository cartRepository;
+
+    @Autowired
+    private CartItemRepository cartItemRepository;
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
+    private OrderItemRepository orderItemRepository;
+
+    @Autowired
+    private PaymentRepository paymentRepository;
+
+    @Autowired
+    private VnpayProperties vnpayProperties;
+
+    @Test
+    void v7MigrationCreatesCommerceTablesConstraintsAndCatalogFkIndexes() {
+        List<String> versions = jdbcTemplate.queryForList(
+                "SELECT version FROM flyway_schema_history WHERE success = true ORDER BY installed_rank",
+                String.class
+        );
+        assertThat(versions).contains("1", "2", "3", "4", "5", "6", "7");
+
+        List<String> tables = jdbcTemplate.queryForList(
+                """
+                SELECT table_name FROM information_schema.tables
+                WHERE table_schema = 'public'
+                  AND table_name IN ('carts', 'cart_items', 'orders', 'order_items', 'payments')
+                """,
+                String.class
+        );
+        assertThat(tables).containsExactlyInAnyOrder(
+                "carts",
+                "cart_items",
+                "orders",
+                "order_items",
+                "payments"
+        );
+
+        List<String> indexes = jdbcTemplate.queryForList(
+                """
+                SELECT indexname FROM pg_indexes
+                WHERE schemaname = 'public'
+                  AND indexname IN (
+                      'idx_orders_user_created',
+                      'idx_orders_status_created',
+                      'idx_order_items_order_id',
+                      'idx_payments_order_id',
+                      'idx_product_variants_product_id',
+                      'idx_product_images_product_sort',
+                      'idx_products_brand_active'
+                  )
+                """,
+                String.class
+        );
+        assertThat(indexes).containsExactlyInAnyOrder(
+                "idx_orders_user_created",
+                "idx_orders_status_created",
+                "idx_order_items_order_id",
+                "idx_payments_order_id",
+                "idx_product_variants_product_id",
+                "idx_product_images_product_sort",
+                "idx_products_brand_active"
+        );
+    }
+
+    @Test
+    void v7SchemaConstraintsRejectInvalidAmountsQuantitiesEnumsAndXorLinks() {
+        Long userId = jdbcTemplate.queryForObject("SELECT id FROM users ORDER BY id LIMIT 1", Long.class);
+        Long variantId = jdbcTemplate.queryForObject("SELECT id FROM product_variants ORDER BY id LIMIT 1", Long.class);
+
+        jdbcTemplate.update("INSERT INTO carts (user_id) VALUES (?) ON CONFLICT (user_id) DO NOTHING", userId);
+        Long cartId = jdbcTemplate.queryForObject("SELECT id FROM carts WHERE user_id = ?", Long.class, userId);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO cart_items (cart_id, variant_id, quantity) VALUES (?, ?, 0)",
+                cartId, variantId
+        )).isInstanceOf(DataIntegrityViolationException.class);
+
+        jdbcTemplate.update(
+                "INSERT INTO cart_items (cart_id, variant_id, quantity) VALUES (?, ?, 1)",
+                cartId, variantId
+        );
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO cart_items (cart_id, variant_id, quantity) VALUES (?, ?, 2)",
+                cartId, variantId
+        )).isInstanceOf(DataIntegrityViolationException.class);
+        jdbcTemplate.update("DELETE FROM cart_items WHERE cart_id = ? AND variant_id = ?", cartId, variantId);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO orders (
+                    code, user_id, status, subtotal, shipping_fee, discount, total,
+                    receiver_name, receiver_phone, shipping_address, payment_method, payment_status
+                ) VALUES (
+                    'ORD-BAD-STATUS', ?, 'UNKNOWN', 100000, 0, 0, 100000,
+                    'Test', '0900000000', '123 Le Loi', 'COD', 'PENDING'
+                )
+                """,
+                userId
+        )).isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO orders (
+                    code, user_id, status, subtotal, shipping_fee, discount, total,
+                    receiver_name, receiver_phone, shipping_address, payment_method, payment_status
+                ) VALUES (
+                    'ORD-BAD-METHOD', ?, 'CONFIRMED', 100000, 0, 0, 100000,
+                    'Test', '0900000000', '123 Le Loi', 'MOMO', 'PENDING'
+                )
+                """,
+                userId
+        )).isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO payments (payment_type, provider, txn_ref, amount, status)
+                VALUES ('ORDER_FULL', 'VNPAY', 'TXN-NO-LINK', 100000, 'PENDING')
+                """
+        )).isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO payments (booking_id, payment_type, provider, txn_ref, amount, status)
+                VALUES (1, 'BOOKING_DEPOSIT', 'VNPAY', 'TXN-BAD-AMOUNT', 0, 'PENDING')
+                """
+        )).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @Transactional
+    void commerceEntitiesAndRepositoriesPersistAndQueryCleanly() {
+        User customer = new User();
+        customer.setEmail("commerce.customer@petcare.local");
+        customer.setPasswordHash(passwordEncoder.encode("Password123!"));
+        customer.setFullName("Khach Hang Thu Nghiem");
+        customer.setRole(UserRole.CUSTOMER);
+        customer.setStatus(UserStatus.ACTIVE);
+        customer = userRepository.saveAndFlush(customer);
+
+        ProductVariant variant = productVariantRepository.findAll().getFirst();
+
+        Cart cart = new Cart();
+        cart.setUser(customer);
+        cart = cartRepository.saveAndFlush(cart);
+
+        CartItem cartItem = new CartItem();
+        cartItem.setCart(cart);
+        cartItem.setVariant(variant);
+        cartItem.setQuantity(2);
+        cartItem = cartItemRepository.saveAndFlush(cartItem);
+
+        Order order = new Order();
+        order.setCode("MP-20261219-TEST01");
+        order.setUser(customer);
+        order.setStatus(OrderStatus.PENDING_PAYMENT);
+        order.setSubtotal(200_000L);
+        order.setShippingFee(30_000L);
+        order.setDiscount(0L);
+        order.setTotal(230_000L);
+        order.setReceiverName("Nguyen Van A");
+        order.setReceiverPhone("0901234567");
+        order.setShippingAddress("12 Nguyen Hue, Q1, TP.HCM");
+        order.setPaymentMethod(PaymentMethod.VNPAY);
+        order.setPaymentStatus(OrderPaymentStatus.PENDING);
+        order.setNote("Giao gio hanh chinh");
+        order = orderRepository.saveAndFlush(order);
+
+        OrderItem orderItem = new OrderItem();
+        orderItem.setOrder(order);
+        orderItem.setVariant(variant);
+        orderItem.setProductName(variant.getProduct().getName());
+        orderItem.setVariantName(variant.getName());
+        orderItem.setSku(variant.getSku());
+        orderItem.setUnitPrice(100_000L);
+        orderItem.setQuantity(2);
+        orderItem = orderItemRepository.saveAndFlush(orderItem);
+
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setPaymentType(PaymentType.ORDER_FULL);
+        payment.setProvider(PaymentProvider.VNPAY);
+        payment.setTxnRef("VNP-TEST-001");
+        payment.setAmount(230_000L);
+        payment.setStatus(PaymentStatus.PENDING);
+        payment.setRawResponse("{\"vnp_ResponseCode\":\"00\"}");
+        payment.setPaidAt(Instant.now());
+        payment = paymentRepository.saveAndFlush(payment);
+
+        entityManager.clear();
+
+        assertThat(cartRepository.findByUserId(customer.getId())).isPresent();
+        assertThat(cartItemRepository.findByCartIdOrderByIdAsc(cart.getId())).hasSize(1);
+        assertThat(cartItemRepository.findByCartIdAndVariantId(cart.getId(), variant.getId())).isPresent();
+        assertThat(cartItemRepository.findByIdAndCartUserId(cartItem.getId(), customer.getId())).isPresent();
+        assertThat(orderRepository.findByCodeAndUserId("MP-20261219-TEST01", customer.getId())).isPresent();
+        assertThat(orderItemRepository.findByOrderIdOrderByIdAsc(order.getId())).hasSize(1);
+
+        Payment reloadedPayment = paymentRepository.findByTxnRefForUpdate("VNP-TEST-001").orElseThrow();
+        assertThat(reloadedPayment.getRawResponse()).contains("vnp_ResponseCode");
+        assertThat(reloadedPayment.getOrder().getId()).isEqualTo(order.getId());
+    }
+
+    @Test
+    @Transactional
+    void productVariantAtomicStockUpdateRespectsAvailableStock() {
+        ProductVariant variant = productVariantRepository.findAll().stream()
+                .filter(v -> v.getStockQty() >= 5)
+                .findFirst()
+                .orElseThrow();
+        Long variantId = variant.getId();
+        int initialStock = variant.getStockQty();
+        int initialVersion = variant.getVersion();
+
+        int decremented = productVariantRepository.decrementStockIfAvailable(variantId, initialStock - 1);
+        assertThat(decremented).isEqualTo(1);
+
+        ProductVariant afterDecrement = productVariantRepository.findById(variantId).orElseThrow();
+        assertThat(afterDecrement.getStockQty()).isEqualTo(1);
+        assertThat(afterDecrement.getVersion()).isEqualTo(initialVersion + 1);
+
+        int insufficient = productVariantRepository.decrementStockIfAvailable(variantId, 2);
+        assertThat(insufficient).isZero();
+
+        ProductVariant unchanged = productVariantRepository.findById(variantId).orElseThrow();
+        assertThat(unchanged.getStockQty()).isEqualTo(1);
+        assertThat(unchanged.getVersion()).isEqualTo(initialVersion + 1);
+
+        int incremented = productVariantRepository.incrementStock(variantId, 3);
+        assertThat(incremented).isEqualTo(1);
+
+        ProductVariant afterIncrement = productVariantRepository.findById(variantId).orElseThrow();
+        assertThat(afterIncrement.getStockQty()).isEqualTo(4);
+        assertThat(afterIncrement.getVersion()).isEqualTo(initialVersion + 2);
+    }
+
+    @Test
+    void vnpayPropertiesAndOutOfStockErrorCodeAreConfigured() {
+        assertThat(ErrorCode.OUT_OF_STOCK.getHttpStatus()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(ErrorCode.OUT_OF_STOCK.getCode()).isEqualTo("OUT_OF_STOCK");
+        assertThat(vnpayProperties.getTmnCode()).isNotBlank();
+        assertThat(vnpayProperties.getHashSecret()).isNotBlank();
+        assertThat(vnpayProperties.getVersion()).isEqualTo("2.1.0");
+        assertThat(vnpayProperties.getCommand()).isEqualTo("pay");
+        assertThat(vnpayProperties.getCurrCode()).isEqualTo("VND");
+        assertThat(vnpayProperties.getLocale()).isEqualTo("vn");
+    }
+}
