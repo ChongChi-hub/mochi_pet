@@ -1,0 +1,235 @@
+import axios from 'axios'
+import type { ApiResponse } from './auth'
+import { getApiErrorMessage } from '../lib/api'
+
+export type OrderStatus =
+  | 'PENDING_PAYMENT'
+  | 'CONFIRMED'
+  | 'PROCESSING'
+  | 'SHIPPING'
+  | 'COMPLETED'
+  | 'CANCELLED'
+
+export type OrderPaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED'
+
+export type PaymentMethod = 'COD' | 'VNPAY'
+
+export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUND_PENDING' | 'REFUNDED'
+
+export type PaymentType = 'ORDER_FULL' | 'BOOKING_DEPOSIT' | 'BOOKING_BALANCE'
+
+export type PaymentProvider = 'VNPAY' | 'COD' | 'CASH'
+
+export const FREE_SHIPPING_THRESHOLD = 500_000
+export const STANDARD_SHIPPING_FEE = 30_000
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  PENDING_PAYMENT: 'Chờ thanh toán',
+  CONFIRMED: 'Đã xác nhận',
+  PROCESSING: 'Đang chuẩn bị',
+  SHIPPING: 'Đang giao hàng',
+  COMPLETED: 'Hoàn thành',
+  CANCELLED: 'Đã hủy',
+}
+
+export const PAYMENT_STATUS_LABELS: Record<OrderPaymentStatus, string> = {
+  PENDING: 'Chưa thanh toán',
+  PAID: 'Đã thanh toán',
+  FAILED: 'Thanh toán thất bại',
+  REFUNDED: 'Đã hoàn tiền',
+}
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  COD: 'Thanh toán khi nhận hàng (COD)',
+  VNPAY: 'Thanh toán qua VNPay',
+}
+
+export const LATEST_PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  PENDING: 'Đang chờ thanh toán',
+  SUCCESS: 'Giao dịch thành công',
+  FAILED: 'Giao dịch thất bại',
+  REFUND_PENDING: 'Chờ hoàn tiền thủ công',
+  REFUNDED: 'Đã hoàn tiền',
+}
+
+export const ORDER_STATUS_BADGE_CLASSES: Record<OrderStatus, string> = {
+  PENDING_PAYMENT: 'bg-[#FFF7E0] text-[#9A6B00]',
+  CONFIRMED: 'bg-[var(--color-surface)] text-[#0E7C7B]',
+  PROCESSING: 'bg-[#E6F4F3] text-[#12303A]',
+  SHIPPING: 'bg-[#EEF2FF] text-[#3730A3]',
+  COMPLETED: 'bg-[#ECFDF5] text-[#047857]',
+  CANCELLED: 'bg-[#FFF0EB] text-[#9A3412]',
+}
+
+export const PAYMENT_STATUS_BADGE_CLASSES: Record<OrderPaymentStatus, string> = {
+  PENDING: 'bg-[#F3F6F7] text-[#4A636C]',
+  PAID: 'bg-[#ECFDF5] text-[#047857]',
+  FAILED: 'bg-[#FFF0EB] text-[#9A3412]',
+  REFUNDED: 'bg-[#FFF7E0] text-[#9A6B00]',
+}
+
+export interface CartItemResponse {
+  id: number
+  variantId: number
+  productId: number
+  productName: string
+  productSlug: string
+  variantName: string
+  sku: string
+  unitPrice: number
+  quantity: number
+  stockQty: number
+  lineTotal: number
+  imageUrl: string | null
+  available: boolean
+}
+
+export interface CartResponse {
+  items: CartItemResponse[]
+  totalQuantity: number
+  subtotal: number
+}
+
+export interface AddCartItemRequest {
+  variantId: number
+  quantity: number
+}
+
+export interface UpdateCartItemRequest {
+  quantity: number
+}
+
+export interface CheckoutRequest {
+  addressId?: number | null
+  receiverName?: string
+  receiverPhone?: string
+  shippingAddress?: string
+  paymentMethod: PaymentMethod
+  note?: string
+}
+
+export interface OrderSummaryResponse {
+  id: number
+  code: string
+  status: OrderStatus
+  paymentMethod: PaymentMethod
+  paymentStatus: OrderPaymentStatus
+  total: number
+  itemCount: number
+  receiverName: string
+  receiverPhone: string
+  createdAt: string
+}
+
+export interface OrderItemResponse {
+  id: number
+  variantId: number
+  productName: string
+  variantName: string
+  sku: string
+  unitPrice: number
+  quantity: number
+  lineTotal: number
+}
+
+export interface OrderDetailResponse {
+  id: number
+  code: string
+  status: OrderStatus
+  paymentMethod: PaymentMethod
+  paymentStatus: OrderPaymentStatus
+  subtotal: number
+  shippingFee: number
+  discount: number
+  total: number
+  receiverName: string
+  receiverPhone: string
+  shippingAddress: string
+  note: string | null
+  canCancel: boolean
+  latestPaymentId: number | null
+  latestPaymentTxnRef: string | null
+  latestPaymentStatus: PaymentStatus | null
+  items: OrderItemResponse[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ListOrdersParams {
+  status?: OrderStatus | ''
+  page?: number
+  size?: number
+}
+
+export interface AdminListOrdersParams {
+  status?: OrderStatus | ''
+  paymentMethod?: PaymentMethod | ''
+  q?: string
+  page?: number
+  size?: number
+}
+
+export interface VnpayCreateResponse {
+  paymentUrl: string
+  txnRef: string
+  amount: number
+  orderCode: string
+}
+
+export interface VnpayReturnResponse {
+  verified: boolean
+  success: boolean
+  orderCode: string | null
+  txnRef: string | null
+  amount: number | null
+  responseCode: string | null
+  message: string
+}
+
+export interface PaymentResponse {
+  id: number
+  orderId: number | null
+  orderCode: string | null
+  paymentType: PaymentType
+  provider: PaymentProvider
+  txnRef: string
+  amount: number
+  status: PaymentStatus
+  paidAt: string | null
+  createdAt: string
+}
+
+/**
+ * Calculates shipping fee matching server Checkout rules (>= 500.000đ free, else 30.000đ).
+ */
+export function calculateShippingFee(subtotal: number): number {
+  if (subtotal <= 0) return 0
+  return subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE
+}
+
+/**
+ * Formats an ISO timestamp string into Vietnamese locale date-time.
+ */
+export function formatDateTimeVi(isoString: string): string {
+  const date = new Date(isoString)
+  if (Number.isNaN(date.getTime())) {
+    return isoString
+  }
+  return new Intl.DateTimeFormat('vi-VN', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(date)
+}
+
+/**
+ * Maps commerce API errors (especially 409 OUT_OF_STOCK) into clear Vietnamese messages.
+ */
+export function getCommerceErrorMessage(err: unknown, fallback: string): string {
+  if (axios.isAxiosError<ApiResponse<unknown>>(err)) {
+    const code = err.response?.data?.error?.code
+    if (code === 'OUT_OF_STOCK') {
+      return 'Sản phẩm không đủ tồn kho hoặc đã ngừng bán. Vui lòng điều chỉnh số lượng.'
+    }
+  }
+  return getApiErrorMessage(err, fallback)
+}

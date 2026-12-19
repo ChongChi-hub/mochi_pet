@@ -47,6 +47,7 @@ const PUBLIC_FRONTEND_ROUTES = new Set([
   '/register',
   '/forgot-password',
   '/reset-password',
+  '/payment/vnpay-return',
 ])
 
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {

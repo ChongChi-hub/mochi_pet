@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
-import { LogOut, Menu, Pause, Play, Shield, User, X } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { LogOut, Menu, Pause, Play, Shield, ShoppingCart, User, X } from 'lucide-react'
 import { authApi } from '../lib/api'
+import { cartApi } from '../lib/cartApi'
 import { useAuthStore } from '../stores/authStore'
 import { useSeasonalTheme } from '../themes/SeasonalContext'
 import { BrandLogo } from './BrandLogo'
@@ -21,10 +22,18 @@ export function Navbar() {
   const [loggingOut, setLoggingOut] = useState(false)
 
   const isAuthenticated = Boolean(accessToken && user)
+  const isCustomer = Boolean(isAuthenticated && user?.role === 'CUSTOMER')
   const isAdminRoute = pathname.startsWith('/admin')
   const isCatalogStaff = Boolean(
     isAuthenticated && (user?.role === 'ADMIN' || user?.role === 'SALES'),
   )
+
+  const cartQuery = useQuery({
+    queryKey: ['cart'],
+    queryFn: cartApi.getCart,
+    enabled: isCustomer,
+  })
+  const cartTotalQty = isCustomer ? (cartQuery.data?.totalQuantity ?? 0) : 0
 
   const handleLogout = async () => {
     setLoggingOut(true)
@@ -70,10 +79,15 @@ export function Navbar() {
               Hồ sơ cá nhân
             </NavLink>
           )}
-          {isAuthenticated && user?.role === 'CUSTOMER' && (
-            <NavLink to="/pets" className={navLinkClass}>
-              Thú cưng của tôi
-            </NavLink>
+          {isCustomer && (
+            <>
+              <NavLink to="/pets" className={navLinkClass}>
+                Thú cưng của tôi
+              </NavLink>
+              <NavLink to="/orders" className={navLinkClass}>
+                Đơn hàng
+              </NavLink>
+            </>
           )}
           {isCatalogStaff && (
             <>
@@ -82,6 +96,9 @@ export function Navbar() {
               </NavLink>
               <NavLink to="/admin/inventory" className={navLinkClass}>
                 Tồn kho
+              </NavLink>
+              <NavLink to="/admin/orders" className={navLinkClass}>
+                Đơn hàng
               </NavLink>
             </>
           )}
@@ -112,6 +129,19 @@ export function Navbar() {
                 </>
               )}
             </button>
+          )}
+
+          {isCustomer && (
+            <Link
+              to="/cart"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+            >
+              <ShoppingCart className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+              <span>Giỏ hàng</span>
+              <span className="rounded-full bg-[var(--color-accent)] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                {cartTotalQty}
+              </span>
+            </Link>
           )}
 
           {isAuthenticated && user ? (
@@ -182,10 +212,18 @@ export function Navbar() {
                 Hồ sơ cá nhân
               </NavLink>
             )}
-            {isAuthenticated && user?.role === 'CUSTOMER' && (
-              <NavLink to="/pets" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-                Thú cưng của tôi
-              </NavLink>
+            {isCustomer && (
+              <>
+                <NavLink to="/pets" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                  Thú cưng của tôi
+                </NavLink>
+                <NavLink to="/cart" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                  Giỏ hàng ({cartTotalQty})
+                </NavLink>
+                <NavLink to="/orders" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                  Đơn hàng
+                </NavLink>
+              </>
             )}
             {isCatalogStaff && (
               <>
@@ -202,6 +240,13 @@ export function Navbar() {
                   onClick={() => setMobileOpen(false)}
                 >
                   Tồn kho
+                </NavLink>
+                <NavLink
+                  to="/admin/orders"
+                  className={navLinkClass}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Đơn hàng
                 </NavLink>
               </>
             )}
