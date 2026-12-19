@@ -7,6 +7,8 @@ import type {
   UploadSignResponse,
 } from '../types/pet'
 
+export type { UploadFolder }
+
 const ALLOWED_IMAGE_TYPES = new Set<UploadContentType>([
   'image/jpeg',
   'image/png',

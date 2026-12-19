@@ -2,17 +2,27 @@ import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
+  AlertTriangle,
+  ArrowRight,
   Bot,
   CheckCircle2,
+  PackageCheck,
   PawPrint,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   UserCheck,
 } from 'lucide-react'
-import { userApi } from '../lib/api'
+import { getApiErrorMessage, userApi } from '../lib/api'
+import { catalogApi } from '../lib/catalogApi'
 import { useAuthStore } from '../stores/authStore'
 import { useSeasonalTheme } from '../themes/SeasonalContext'
+import {
+  formatPriceRange,
+  TARGET_AGE_LABELS,
+  TARGET_SPECIES_LABELS,
+} from '../types/catalog'
+import { ALLERGEN_LABELS } from '../types/pet'
 
 const UPCOMING_MODULES = [
   {
@@ -26,12 +36,14 @@ const UPCOMING_MODULES = [
     customerCta: 'Mở Thú cưng của tôi',
   },
   {
-    sprint: 'Sprint 3',
+    sprint: 'Sprint 3 · Đã sẵn sàng',
     title: 'Cửa hàng & Dinh dưỡng an toàn',
     description:
-      'Danh mục thức ăn và phụ kiện gắn nhãn thành phần dị ứng, tự động lọc theo hồ sơ thú cưng và thanh toán VNPay.',
+      'Danh mục thức ăn và phụ kiện gắn nhãn thành phần dị ứng, lọc an toàn theo hồ sơ thú cưng và quản trị tồn kho SKU.',
     icon: ShoppingBag,
     accentClass: 'bg-[#FFF0EB] text-[var(--color-accent)]',
+    publicTo: '/products',
+    publicCta: 'Khám phá Cửa hàng',
   },
   {
     sprint: 'Sprint 4 – 5',
@@ -54,6 +66,12 @@ export function HomePage() {
     queryKey: ['users', 'me'],
     queryFn: userApi.getMe,
     enabled: isAuthenticated,
+    retry: false,
+  })
+
+  const featuredProductsQuery = useQuery({
+    queryKey: ['catalog', 'home-featured'],
+    queryFn: () => catalogApi.listProducts({ size: 4, sort: 'newest' }),
     retry: false,
   })
 
@@ -131,6 +149,14 @@ export function HomePage() {
               >
                 Quản lý hồ sơ
               </Link>
+              {(liveUser.role === 'ADMIN' || liveUser.role === 'SALES') && (
+                <Link
+                  to="/admin/catalog"
+                  className="btn-press inline-flex h-10 items-center justify-center rounded-xl border border-[#12303A]/15 bg-white px-4 text-xs font-semibold text-[#12303A] hover:bg-white/80"
+                >
+                  Quản lý sản phẩm
+                </Link>
+              )}
               {liveUser.role === 'ADMIN' && (
                 <Link
                   to="/admin/users"
@@ -185,12 +211,13 @@ export function HomePage() {
                   {theme.hero.primaryCta}
                 </Link>
               )}
-              <a
-                href="#modules"
-                className="btn-press inline-flex h-12 items-center justify-center rounded-xl border border-[#12303A]/20 bg-white px-6 text-base font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+              <Link
+                to="/products"
+                className="btn-press inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[#12303A]/20 bg-white px-6 text-base font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
               >
-                {theme.hero.secondaryCta}
-              </a>
+                <ShoppingBag className="h-4 w-4 text-[var(--color-primary)]" />
+                <span>Khám phá cửa hàng</span>
+              </Link>
             </div>
           </div>
 
@@ -213,6 +240,141 @@ export function HomePage() {
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* FEATURED STOREFRONT PRODUCTS (LIVE FROM /api/v1/products) */}
+      <section className="border-b border-[#12303A]/8 bg-[#FAFCFC] py-14 sm:py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">
+                <ShoppingBag className="h-3.5 w-3.5" />
+                Cửa hàng Mochi Pet · Dữ liệu thật PostgreSQL
+              </span>
+              <h2 className="mt-3 text-2xl font-bold text-[#12303A] sm:text-3xl">
+                Sản phẩm nổi bật mới cập nhật
+              </h2>
+              <p className="mt-1.5 max-w-2xl text-sm text-[#46616A]">
+                Gắn nhãn thành phần dị ứng minh bạch, sẵn sàng lọc an toàn theo từng thú cưng.
+              </p>
+            </div>
+            <Link
+              to="/products"
+              className="btn-press inline-flex h-10 items-center gap-2 self-start rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white sm:self-auto"
+            >
+              <span>Xem tất cả sản phẩm</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          {featuredProductsQuery.isLoading && (
+            <div className="mt-8 rounded-3xl border border-[#12303A]/10 bg-white p-8 text-center text-sm font-semibold text-[#4A636C]">
+              Đang tải sản phẩm nổi bật từ cửa hàng...
+            </div>
+          )}
+
+          {featuredProductsQuery.isError && (
+            <div
+              role="alert"
+              className="mt-8 flex items-start gap-2.5 rounded-2xl border border-[#FF7A59]/35 bg-[#FFF0EB] p-4 text-sm font-medium text-[#9A3412]"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                {getApiErrorMessage(
+                  featuredProductsQuery.error,
+                  'Không thể tải sản phẩm nổi bật lúc này.',
+                )}
+              </span>
+            </div>
+          )}
+
+          {!featuredProductsQuery.isLoading &&
+            !featuredProductsQuery.isError &&
+            (featuredProductsQuery.data?.items.length ?? 0) === 0 && (
+              <div className="mt-8 rounded-3xl border border-dashed border-[#12303A]/20 bg-white p-10 text-center text-sm text-[#4A636C]">
+                Chưa có sản phẩm nào được mở bán trên cửa hàng.
+              </div>
+            )}
+
+          {!featuredProductsQuery.isLoading &&
+            !featuredProductsQuery.isError &&
+            (featuredProductsQuery.data?.items.length ?? 0) > 0 && (
+              <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                {featuredProductsQuery.data!.items.map((product) => (
+                  <article
+                    key={product.id}
+                    className="card-lift group flex flex-col overflow-hidden rounded-3xl border border-[#12303A]/10 bg-white"
+                  >
+                    <Link
+                      to={`/products/${product.slug}`}
+                      className="block bg-[var(--color-surface-alt)]"
+                    >
+                      {product.thumbnailUrl ? (
+                        <img
+                          src={product.thumbnailUrl}
+                          alt={product.name}
+                          className="photo-zoom aspect-[4/3] w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex aspect-[4/3] w-full items-center justify-center bg-[var(--color-surface)] text-[var(--color-primary)]">
+                          <ShoppingBag className="h-10 w-10 opacity-60" />
+                        </div>
+                      )}
+                    </Link>
+
+                    <div className="flex flex-1 flex-col p-5">
+                      <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                        {product.brandName && (
+                          <span className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[var(--color-primary)]">
+                            {product.brandName}
+                          </span>
+                        )}
+                        <span className="rounded-full bg-[#F3F6F7] px-2.5 py-0.5 text-[#4A636C]">
+                          {TARGET_SPECIES_LABELS[product.targetSpecies]}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-2.5 line-clamp-2 text-base font-bold text-[#12303A]">
+                        <Link
+                          to={`/products/${product.slug}`}
+                          className="hover:text-[var(--color-primary)]"
+                        >
+                          {product.name}
+                        </Link>
+                      </h3>
+
+                      <p className="mt-1 text-xs text-[#4A636C]">
+                        {product.categoryName} · {TARGET_AGE_LABELS[product.targetAgeGroup]}
+                      </p>
+
+                      {product.allergenTags.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {product.allergenTags.slice(0, 3).map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-full bg-[#FFF0EB] px-2 py-0.5 text-[10px] font-bold text-[var(--color-accent)]"
+                            >
+                              {ALLERGEN_LABELS[tag] ?? tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="mt-auto pt-4 flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-[var(--color-primary)]">
+                          {formatPriceRange(product.minPrice, product.maxPrice)}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#4A636C]">
+                          <PackageCheck className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                          {product.totalStock > 0 ? `Còn ${product.totalStock}` : 'Hết hàng'}
+                        </span>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
         </div>
       </section>
 
@@ -269,6 +431,14 @@ export function HomePage() {
                   </div>
                   <h3 className="mt-5 text-lg font-bold text-[#12303A]">{mod.title}</h3>
                   <p className="mt-2 flex-1 text-sm leading-relaxed text-[#4A636C]">{mod.description}</p>
+                  {mod.publicTo && (
+                    <Link
+                      to={mod.publicTo}
+                      className="btn-press mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-accent)] px-4 text-xs font-semibold text-white"
+                    >
+                      {mod.publicCta}
+                    </Link>
+                  )}
                   {mod.customerTo && isAuthenticated && liveUser?.role === 'CUSTOMER' && (
                     <Link
                       to={mod.customerTo}
@@ -300,6 +470,11 @@ export function HomePage() {
 
             <div className="space-y-2 text-sm text-white/80 md:col-span-3">
               <p className="font-bold text-white">Liên kết nhanh</p>
+              <p>
+                <Link to="/products" className="hover:text-[#FFC857]">
+                  Cửa hàng sản phẩm
+                </Link>
+              </p>
               <p>
                 <Link to="/login" className="hover:text-[#FFC857]">
                   Đăng nhập

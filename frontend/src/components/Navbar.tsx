@@ -22,6 +22,9 @@ export function Navbar() {
 
   const isAuthenticated = Boolean(accessToken && user)
   const isAdminRoute = pathname.startsWith('/admin')
+  const isCatalogStaff = Boolean(
+    isAuthenticated && (user?.role === 'ADMIN' || user?.role === 'SALES'),
+  )
 
   const handleLogout = async () => {
     setLoggingOut(true)
@@ -59,6 +62,9 @@ export function Navbar() {
           <NavLink to="/" end className={navLinkClass}>
             Trang chủ
           </NavLink>
+          <NavLink to="/products" className={navLinkClass}>
+            Cửa hàng
+          </NavLink>
           {isAuthenticated && (
             <NavLink to="/profile" className={navLinkClass}>
               Hồ sơ cá nhân
@@ -68,6 +74,16 @@ export function Navbar() {
             <NavLink to="/pets" className={navLinkClass}>
               Thú cưng của tôi
             </NavLink>
+          )}
+          {isCatalogStaff && (
+            <>
+              <NavLink to="/admin/catalog" className={navLinkClass}>
+                Sản phẩm
+              </NavLink>
+              <NavLink to="/admin/inventory" className={navLinkClass}>
+                Tồn kho
+              </NavLink>
+            </>
           )}
           {isAuthenticated && user?.role === 'ADMIN' && (
             <NavLink to="/admin/users" className={navLinkClass}>
@@ -158,6 +174,9 @@ export function Navbar() {
             <NavLink to="/" end className={navLinkClass} onClick={() => setMobileOpen(false)}>
               Trang chủ
             </NavLink>
+            <NavLink to="/products" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+              Cửa hàng
+            </NavLink>
             {isAuthenticated && (
               <NavLink to="/profile" className={navLinkClass} onClick={() => setMobileOpen(false)}>
                 Hồ sơ cá nhân
@@ -167,6 +186,24 @@ export function Navbar() {
               <NavLink to="/pets" className={navLinkClass} onClick={() => setMobileOpen(false)}>
                 Thú cưng của tôi
               </NavLink>
+            )}
+            {isCatalogStaff && (
+              <>
+                <NavLink
+                  to="/admin/catalog"
+                  className={navLinkClass}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Sản phẩm
+                </NavLink>
+                <NavLink
+                  to="/admin/inventory"
+                  className={navLinkClass}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Tồn kho
+                </NavLink>
+              </>
             )}
             {isAuthenticated && user?.role === 'ADMIN' && (
               <NavLink
