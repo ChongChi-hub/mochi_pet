@@ -3,7 +3,7 @@ package com.petcare.db;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.petcare.pet.domain.AllergenTag;
+import com.petcare.common.domain.AllergenTag;
 import com.petcare.pet.domain.CoatType;
 import com.petcare.pet.domain.Pet;
 import com.petcare.pet.domain.PetGender;

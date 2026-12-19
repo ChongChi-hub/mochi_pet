@@ -3,6 +3,7 @@ package com.petcare.pet.service;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.common.security.AuthPrincipal;
+import com.petcare.common.validation.InputValidationSupport;
 import com.petcare.pet.domain.Pet;
 import com.petcare.pet.domain.PetVaccination;
 import com.petcare.pet.domain.VaccinationSource;
@@ -106,7 +107,7 @@ public class PetVaccinationService {
 
     private void applyFields(PetVaccination vaccination, VaccinationRequest request) {
         LocalDate nextDueAt = resolveNextDueAt(request.type(), request.vaccinatedAt(), request.nextDueAt());
-        String imageUrl = PetValidationSupport.validateOptionalHttpUrl(request.imageUrl(), "Image URL");
+        String imageUrl = InputValidationSupport.validateOptionalHttpUrl(request.imageUrl(), "Image URL");
 
         vaccination.setVaccineName(request.vaccineName().trim());
         vaccination.setType(request.type());
@@ -114,7 +115,7 @@ public class PetVaccinationService {
         vaccination.setNextDueAt(nextDueAt);
         vaccination.setImageUrl(imageUrl);
         vaccination.setSource(request.source() != null ? request.source() : VaccinationSource.MANUAL);
-        vaccination.setNote(PetValidationSupport.normalizeOptionalText(request.note()));
+        vaccination.setNote(InputValidationSupport.normalizeOptionalText(request.note()));
     }
 
     private LocalDate resolveNextDueAt(VaccinationType type, LocalDate vaccinatedAt, LocalDate nextDueAt) {

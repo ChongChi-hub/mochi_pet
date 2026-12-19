@@ -1,4 +1,4 @@
-package com.petcare.pet.domain;
+package com.petcare.common.domain;
 
 /**
  * Standardized allergen tags shared between pets and consumable products.

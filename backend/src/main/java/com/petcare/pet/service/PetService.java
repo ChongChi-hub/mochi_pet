@@ -3,7 +3,7 @@ package com.petcare.pet.service;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.common.security.AuthPrincipal;
-import com.petcare.pet.domain.AllergenTag;
+import com.petcare.common.validation.InputValidationSupport;
 import com.petcare.pet.domain.Pet;
 import com.petcare.pet.dto.PetAvatarRequest;
 import com.petcare.pet.dto.PetRequest;
@@ -15,10 +15,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -100,7 +97,7 @@ public class PetService {
     @Transactional
     public PetResponse updateAvatar(Long petId, AuthPrincipal principal, PetAvatarRequest request) {
         Pet pet = petAccessPolicy.requireOwnedPet(petId, principal);
-        String validatedUrl = PetValidationSupport.validateHttpUrl(request.avatarUrl(), "Avatar URL");
+        String validatedUrl = InputValidationSupport.validateHttpUrl(request.avatarUrl(), "Avatar URL");
         pet.setAvatarUrl(validatedUrl);
         return PetResponse.from(petRepository.save(pet));
     }
@@ -115,7 +112,7 @@ public class PetService {
     private List<String> validateAndNormalizeRequest(PetRequest request) {
         validateBirthDate(request.birthDate());
         validateWeight(request.weightKg());
-        return validateAndDeduplicateAllergenTags(request.allergenTags());
+        return InputValidationSupport.normalizeAndValidateAllergenTags(request.allergenTags());
     }
 
     private void validateBirthDate(LocalDate birthDate) {
@@ -133,36 +130,16 @@ public class PetService {
         }
     }
 
-    private List<String> validateAndDeduplicateAllergenTags(List<String> rawTags) {
-        if (rawTags == null || rawTags.isEmpty()) {
-            return List.of();
-        }
-        Set<String> deduplicated = new LinkedHashSet<>();
-        for (String rawTag : rawTags) {
-            if (rawTag == null || rawTag.isBlank()) {
-                throw new AppException(ErrorCode.VALIDATION_ERROR, "Allergen tag must not be blank");
-            }
-            String normalized = rawTag.trim().toUpperCase(Locale.ROOT);
-            try {
-                AllergenTag validTag = AllergenTag.valueOf(normalized);
-                deduplicated.add(validTag.name());
-            } catch (IllegalArgumentException ex) {
-                throw new AppException(ErrorCode.VALIDATION_ERROR, "Unknown allergen tag: " + rawTag.trim());
-            }
-        }
-        return List.copyOf(deduplicated);
-    }
-
     private void applyFields(Pet pet, PetRequest request, List<String> normalizedTags) {
         pet.setName(request.name().trim());
         pet.setSpecies(request.species());
-        pet.setBreed(PetValidationSupport.normalizeOptionalText(request.breed()));
+        pet.setBreed(InputValidationSupport.normalizeOptionalText(request.breed()));
         pet.setGender(request.gender());
         pet.setBirthDate(request.birthDate());
         pet.setWeightKg(request.weightKg());
         pet.setCoatType(request.coatType());
         pet.setAllergenTags(normalizedTags);
-        pet.setAllergies(PetValidationSupport.normalizeOptionalText(request.allergies()));
-        pet.setHealthNotes(PetValidationSupport.normalizeOptionalText(request.healthNotes()));
+        pet.setAllergies(InputValidationSupport.normalizeOptionalText(request.allergies()));
+        pet.setHealthNotes(InputValidationSupport.normalizeOptionalText(request.healthNotes()));
     }
 }
