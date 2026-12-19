@@ -13,4 +13,6 @@ public interface BrandRepository extends JpaRepository<Brand, Long> {
     Optional<Brand> findByNameIgnoreCase(String name);
 
     List<Brand> findAllByOrderByIdAsc();
+
+    List<Brand> findAllByOrderByNameAscIdAsc();
 }
