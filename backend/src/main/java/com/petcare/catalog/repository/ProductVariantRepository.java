@@ -7,17 +7,37 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Spring Data JPA repository for {@link ProductVariant} with pessimistic locking support.
+ * Spring Data JPA repository for {@link ProductVariant} with pessimistic locking and atomic stock updates.
  */
 public interface ProductVariantRepository extends JpaRepository<ProductVariant, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT v FROM ProductVariant v WHERE v.id = :id")
     Optional<ProductVariant> findByIdForUpdate(@Param("id") Long id);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE ProductVariant v
+            SET v.stockQty = v.stockQty - :qty,
+                v.version = v.version + 1
+            WHERE v.id = :id
+              AND v.stockQty >= :qty
+            """)
+    int decrementStockIfAvailable(@Param("id") Long id, @Param("qty") int qty);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE ProductVariant v
+            SET v.stockQty = v.stockQty + :qty,
+                v.version = v.version + 1
+            WHERE v.id = :id
+            """)
+    int incrementStock(@Param("id") Long id, @Param("qty") int qty);
 
     List<ProductVariant> findByProductIdOrderByIdAsc(Long productId);
 

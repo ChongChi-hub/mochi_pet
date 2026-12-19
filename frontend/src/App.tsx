@@ -4,17 +4,23 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { SeasonalEffectCanvas } from './components/SeasonalEffectCanvas'
 import { AdminCatalogPage } from './pages/AdminCatalogPage'
 import { AdminInventoryPage } from './pages/AdminInventoryPage'
+import { AdminOrdersPage } from './pages/AdminOrdersPage'
 import { AdminUsersPage } from './pages/AdminUsersPage'
+import { CartPage } from './pages/CartPage'
 import { CatalogPage } from './pages/CatalogPage'
+import { CheckoutPage } from './pages/CheckoutPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
+import { OrderDetailPage } from './pages/OrderDetailPage'
+import { OrdersPage } from './pages/OrdersPage'
 import { PetDetailPage } from './pages/PetDetailPage'
 import { PetsPage } from './pages/PetsPage'
 import { ProductDetailPage } from './pages/ProductDetailPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
+import { VnpayReturnPage } from './pages/VnpayReturnPage'
 
 export function AppShell() {
   const { pathname } = useLocation()
@@ -37,6 +43,7 @@ export function AppShell() {
           <Route path="/" element={<HomePage />} />
           <Route path="/products" element={<CatalogPage />} />
           <Route path="/products/:slug" element={<ProductDetailPage />} />
+          <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -66,6 +73,38 @@ export function AppShell() {
             }
           />
           <Route
+            path="/cart"
+            element={
+              <ProtectedRoute allowedRoles={['CUSTOMER']}>
+                <CartPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/checkout"
+            element={
+              <ProtectedRoute allowedRoles={['CUSTOMER']}>
+                <CheckoutPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/orders"
+            element={
+              <ProtectedRoute allowedRoles={['CUSTOMER']}>
+                <OrdersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/orders/:code"
+            element={
+              <ProtectedRoute allowedRoles={['CUSTOMER']}>
+                <OrderDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/users"
             element={
               <ProtectedRoute allowedRoles={['ADMIN']}>
@@ -86,6 +125,14 @@ export function AppShell() {
             element={
               <ProtectedRoute allowedRoles={['ADMIN', 'SALES']}>
                 <AdminInventoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/orders"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN', 'SALES']}>
+                <AdminOrdersPage />
               </ProtectedRoute>
             }
           />

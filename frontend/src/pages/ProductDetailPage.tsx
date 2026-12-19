@@ -1,28 +1,43 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Minus,
   Package,
+  Plus,
   ShieldAlert,
   ShoppingBag,
+  ShoppingCart,
 } from 'lucide-react'
 import { getApiErrorMessage } from '../lib/api'
+import { cartApi } from '../lib/cartApi'
 import { catalogApi } from '../lib/catalogApi'
+import { useAuthStore } from '../stores/authStore'
 import {
   formatPriceRange,
   formatVnd,
   TARGET_AGE_LABELS,
   TARGET_SPECIES_LABELS,
 } from '../types/catalog'
+import { getCommerceErrorMessage } from '../types/commerce'
 import { ALLERGEN_LABELS } from '../types/pet'
 
 export function ProductDetailPage() {
   const { slug = '' } = useParams()
+  const queryClient = useQueryClient()
+  const user = useAuthStore((state) => state.user)
+  const accessToken = useAuthStore((state) => state.accessToken)
+  const isAuthenticated = Boolean(accessToken && user)
+  const isCustomer = isAuthenticated && user?.role === 'CUSTOMER'
+
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null)
   const [activeImageId, setActiveImageId] = useState<number | null>(null)
+  const [quantity, setQuantity] = useState(1)
+  const [cartSuccess, setCartSuccess] = useState<string | null>(null)
+  const [cartError, setCartError] = useState<string | null>(null)
 
   const productQuery = useQuery({
     queryKey: ['catalog', 'product', slug],
@@ -41,7 +56,23 @@ export function ProductDetailPage() {
       setSelectedVariantId(null)
     }
     setActiveImageId(product.images[0]?.id ?? null)
+    setQuantity(1)
+    setCartSuccess(null)
+    setCartError(null)
   }, [product])
+
+  const addToCartMutation = useMutation({
+    mutationFn: (payload: { variantId: number; quantity: number }) => cartApi.addItem(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['cart'] })
+      setCartError(null)
+      setCartSuccess('Đã thêm sản phẩm vào giỏ hàng.')
+    },
+    onError: (err) => {
+      setCartSuccess(null)
+      setCartError(getCommerceErrorMessage(err, 'Không thể thêm sản phẩm vào giỏ hàng.'))
+    },
+  })
 
   if (productQuery.isLoading) {
     return (
@@ -187,7 +218,12 @@ export function ProductDetailPage() {
                     <button
                       key={variant.id}
                       type="button"
-                      onClick={() => setSelectedVariantId(variant.id)}
+                      onClick={() => {
+                        setSelectedVariantId(variant.id)
+                        setQuantity(1)
+                        setCartError(null)
+                        setCartSuccess(null)
+                      }}
                       className={`rounded-xl border px-3.5 py-2 text-left text-xs transition-colors ${
                         selected
                           ? 'border-[var(--color-primary)] bg-[var(--color-surface)] text-[#12303A] ring-1 ring-[var(--color-primary)]'
@@ -217,6 +253,127 @@ export function ProductDetailPage() {
               </div>
             )}
           </div>
+
+          {/* Add to Cart Actions */}
+          {activeVariant && (
+            <div className="rounded-2xl border border-[#12303A]/10 bg-white p-4 space-y-3">
+              {!isAuthenticated ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--color-surface-alt)] px-4 py-3 text-sm">
+                  <span className="font-medium text-[#12303A]">
+                    Vui lòng đăng nhập tài khoản khách hàng để thêm sản phẩm vào giỏ hàng.
+                  </span>
+                  <Link
+                    to="/login"
+                    className="btn-press inline-flex h-9 items-center rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
+                  >
+                    Đăng nhập
+                  </Link>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center rounded-xl border border-[#12303A]/15 bg-[#FAFCFC]">
+                      <button
+                        type="button"
+                        aria-label="Giảm số lượng"
+                        disabled={quantity <= 1 || activeVariant.stockQty <= 0 || !isCustomer}
+                        onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                        className="inline-flex h-10 w-10 items-center justify-center text-[#12303A] disabled:opacity-40"
+                      >
+                        <Minus className="h-4 w-4" />
+                      </button>
+                      <input
+                        type="number"
+                        aria-label="Số lượng"
+                        min={1}
+                        max={Math.max(1, activeVariant.stockQty)}
+                        disabled={activeVariant.stockQty <= 0 || !isCustomer}
+                        value={quantity}
+                        onChange={(e) => {
+                          const parsed = Number.parseInt(e.target.value, 10)
+                          if (Number.isNaN(parsed)) {
+                            setQuantity(1)
+                            return
+                          }
+                          setQuantity(
+                            Math.min(Math.max(1, parsed), Math.max(1, activeVariant.stockQty)),
+                          )
+                        }}
+                        className="h-10 w-14 bg-transparent text-center text-sm font-bold text-[#12303A] outline-none"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Tăng số lượng"
+                        disabled={
+                          quantity >= activeVariant.stockQty ||
+                          activeVariant.stockQty <= 0 ||
+                          !isCustomer
+                        }
+                        onClick={() =>
+                          setQuantity((q) => Math.min(activeVariant.stockQty, q + 1))
+                        }
+                        className="inline-flex h-10 w-10 items-center justify-center text-[#12303A] disabled:opacity-40"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={
+                        !isCustomer ||
+                        activeVariant.stockQty <= 0 ||
+                        addToCartMutation.isPending
+                      }
+                      onClick={() =>
+                        addToCartMutation.mutate({
+                          variantId: activeVariant.id,
+                          quantity,
+                        })
+                      }
+                      className="btn-press inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      <ShoppingCart className="h-4 w-4" />
+                      <span>
+                        {addToCartMutation.isPending ? 'Đang thêm...' : 'Thêm vào giỏ hàng'}
+                      </span>
+                    </button>
+                  </div>
+
+                  {!isCustomer && (
+                    <p className="text-xs font-medium text-[#9A3412]">
+                      Chỉ tài khoản khách hàng mới có thể đặt mua.
+                    </p>
+                  )}
+                </>
+              )}
+
+              {cartSuccess && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-primary)]/25 bg-[var(--color-surface)] px-3.5 py-2.5 text-xs font-semibold text-[#12303A]"
+                >
+                  <span>{cartSuccess}</span>
+                  <Link
+                    to="/cart"
+                    className="font-bold text-[var(--color-primary)] underline-offset-2 hover:underline"
+                  >
+                    Xem giỏ hàng
+                  </Link>
+                </div>
+              )}
+
+              {cartError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-[#FF7A59]/35 bg-[#FFF0EB] px-3.5 py-2.5 text-xs font-medium text-[#9A3412]"
+                >
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{cartError}</span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Allergen & Ingredients Warning Box */}
           <div className="rounded-2xl border border-[#12303A]/10 bg-[var(--color-surface-alt)] p-4 space-y-3">

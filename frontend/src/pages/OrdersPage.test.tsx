@@ -1,0 +1,195 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { browserNavigation } from '../lib/api'
+import { orderApi } from '../lib/orderApi'
+import { paymentApi } from '../lib/paymentApi'
+import type { OrderDetailResponse, OrderSummaryResponse } from '../types/commerce'
+import { OrderDetailPage } from './OrderDetailPage'
+import { OrdersPage } from './OrdersPage'
+
+const SAMPLE_ORDERS: OrderSummaryResponse[] = [
+  {
+    id: 201,
+    code: 'MP20261219COD01',
+    status: 'CONFIRMED',
+    paymentMethod: 'COD',
+    paymentStatus: 'PENDING',
+    total: 310000,
+    itemCount: 1,
+    receiverName: 'Nguyễn Văn An',
+    receiverPhone: '0901234567',
+    createdAt: '2026-12-19T10:00:00Z',
+  },
+  {
+    id: 202,
+    code: 'MP20261219VNP02',
+    status: 'PENDING_PAYMENT',
+    paymentMethod: 'VNPAY',
+    paymentStatus: 'PENDING',
+    total: 560000,
+    itemCount: 2,
+    receiverName: 'Nguyễn Văn An',
+    receiverPhone: '0901234567',
+    createdAt: '2026-12-19T11:00:00Z',
+  },
+]
+
+const SAMPLE_VNPAY_ORDER_DETAIL: OrderDetailResponse = {
+  id: 202,
+  code: 'MP20261219VNP02',
+  status: 'PENDING_PAYMENT',
+  paymentMethod: 'VNPAY',
+  paymentStatus: 'PENDING',
+  subtotal: 560000,
+  shippingFee: 0,
+  discount: 0,
+  total: 560000,
+  receiverName: 'Nguyễn Văn An',
+  receiverPhone: '0901234567',
+  shippingAddress: '12 Nguyễn Huệ, Quận 1, TP.HCM',
+  note: 'Gọi trước khi giao',
+  canCancel: true,
+  latestPaymentId: 88,
+  latestPaymentTxnRef: 'MP20261219VNP02-1',
+  latestPaymentStatus: 'PENDING',
+  items: [
+    {
+      id: 1,
+      variantId: 1001,
+      productName: 'Hạt Royal Canin Puppy',
+      variantName: 'Gói 1kg',
+      sku: 'RC-PUP-1KG',
+      unitPrice: 280000,
+      quantity: 2,
+      lineTotal: 560000,
+    },
+  ],
+  createdAt: '2026-12-19T11:00:00Z',
+  updatedAt: '2026-12-19T11:00:00Z',
+}
+
+function renderOrdersRoute(initialEntry = '/orders') {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <Routes>
+          <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/orders/:code" element={<OrderDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('OrdersPage & OrderDetailPage', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('lists orders, filters by status tabs, and links each order to /orders/:code', async () => {
+    const listSpy = vi
+      .spyOn(orderApi, 'listOrders')
+      .mockResolvedValueOnce({
+        items: SAMPLE_ORDERS,
+        meta: { page: 0, size: 10, total: 12 },
+      })
+      .mockResolvedValueOnce({
+        items: [SAMPLE_ORDERS[0]],
+        meta: { page: 0, size: 10, total: 1 },
+      })
+
+    renderOrdersRoute('/orders')
+
+    expect(await screen.findByText('MP20261219COD01')).toBeTruthy()
+    expect(screen.getByText('MP20261219VNP02')).toBeTruthy()
+
+    const links = screen.getAllByRole('link', { name: /Xem chi tiết/i })
+    expect(links[0].getAttribute('href')).toBe('/orders/MP20261219COD01')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đã xác nhận' }))
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenLastCalledWith({ status: 'CONFIRMED', page: 0, size: 10 })
+    })
+  })
+
+  it('renders OrderDetailPage with retry VNPay and cancel actions when eligible', async () => {
+    vi.spyOn(orderApi, 'getOrder').mockResolvedValueOnce(SAMPLE_VNPAY_ORDER_DETAIL)
+    const retrySpy = vi.spyOn(paymentApi, 'createVnpayUrl').mockResolvedValueOnce({
+      paymentUrl: 'https://sandbox.vnpayment.vn/retry',
+      txnRef: 'TXN-RETRY',
+      amount: 560000,
+      orderCode: 'MP20261219VNP02',
+    })
+    const assignSpy = vi.spyOn(browserNavigation, 'assign').mockImplementation(() => {})
+    const cancelSpy = vi.spyOn(orderApi, 'cancelOrder').mockResolvedValueOnce({
+      ...SAMPLE_VNPAY_ORDER_DETAIL,
+      status: 'CANCELLED',
+      canCancel: false,
+      latestPaymentStatus: 'FAILED',
+    })
+
+    renderOrdersRoute('/orders/MP20261219VNP02')
+
+    expect(await screen.findByText('Hạt Royal Canin Puppy')).toBeTruthy()
+    expect(screen.getByText(/12 Nguyễn Huệ, Quận 1, TP.HCM/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Thanh toán lại qua VNPay/i }))
+    await waitFor(() => {
+      expect(retrySpy).toHaveBeenCalledWith('MP20261219VNP02')
+      expect(assignSpy).toHaveBeenCalledWith('https://sandbox.vnpayment.vn/retry')
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /Hủy đơn hàng/i }))
+    await waitFor(() => {
+      expect(cancelSpy).toHaveBeenCalledWith('MP20261219VNP02')
+    })
+    expect(await screen.findByText('Đã hủy')).toBeTruthy()
+  })
+
+  it('hides cancel and VNPay retry buttons when order is not eligible', async () => {
+    vi.spyOn(orderApi, 'getOrder').mockResolvedValueOnce({
+      ...SAMPLE_VNPAY_ORDER_DETAIL,
+      status: 'SHIPPING',
+      paymentMethod: 'COD',
+      paymentStatus: 'PENDING',
+      canCancel: false,
+    })
+
+    renderOrdersRoute('/orders/MP20261219VNP02')
+    await screen.findByText('Hạt Royal Canin Puppy')
+
+    expect(screen.queryByRole('button', { name: /Hủy đơn hàng/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Thanh toán lại qua VNPay/i })).toBeNull()
+  })
+
+  it('refreshes order detail when VNPay retry fails with conflict', async () => {
+    const getOrderSpy = vi
+      .spyOn(orderApi, 'getOrder')
+      .mockResolvedValueOnce(SAMPLE_VNPAY_ORDER_DETAIL)
+      .mockResolvedValueOnce({
+        ...SAMPLE_VNPAY_ORDER_DETAIL,
+        status: 'CONFIRMED',
+        paymentStatus: 'PAID',
+        latestPaymentStatus: 'SUCCESS',
+      })
+    vi.spyOn(paymentApi, 'createVnpayUrl').mockRejectedValueOnce(
+      new Error('Order is not eligible for VNPay payment'),
+    )
+
+    renderOrdersRoute('/orders/MP20261219VNP02')
+    const retryBtn = await screen.findByRole('button', { name: /Thanh toán lại qua VNPay/i })
+    fireEvent.click(retryBtn)
+
+    await waitFor(() => {
+      expect(getOrderSpy).toHaveBeenCalledTimes(2)
+    })
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(await screen.findByText('Đã xác nhận')).toBeTruthy()
+  })
+})

@@ -74,7 +74,9 @@ public class SecurityConfig {
                                 "/api/v1/brands",
                                 "/api/v1/brands/**",
                                 "/api/v1/products",
-                                "/api/v1/products/**"
+                                "/api/v1/products/**",
+                                "/api/v1/payments/vnpay/return",
+                                "/api/v1/payments/vnpay/ipn"
                         ).permitAll()
                         .requestMatchers(HttpMethod.DELETE,
                                 "/api/v1/admin/categories/*",
@@ -85,8 +87,10 @@ public class SecurityConfig {
                                 "/api/v1/admin/brands/**",
                                 "/api/v1/admin/products/**",
                                 "/api/v1/admin/variants/**",
-                                "/api/v1/admin/inventory/**"
+                                "/api/v1/admin/inventory/**",
+                                "/api/v1/admin/orders/**"
                         ).hasAnyRole("ADMIN", "SALES")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/payments/*/refund").hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/users/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()

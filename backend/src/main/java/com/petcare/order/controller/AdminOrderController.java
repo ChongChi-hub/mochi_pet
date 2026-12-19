@@ -1,0 +1,65 @@
+package com.petcare.order.controller;
+
+import com.petcare.common.api.ApiMeta;
+import com.petcare.common.api.ApiResponse;
+import com.petcare.common.security.AuthPrincipal;
+import com.petcare.order.domain.OrderStatus;
+import com.petcare.order.domain.PaymentMethod;
+import com.petcare.order.dto.OrderDetailResponse;
+import com.petcare.order.dto.OrderSummaryResponse;
+import com.petcare.order.dto.UpdateOrderStatusRequest;
+import com.petcare.order.service.OrderService;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Admin and sales REST endpoints for order management and fulfillment transitions.
+ */
+@RestController
+@RequestMapping("/api/v1/admin/orders")
+@PreAuthorize("hasAnyRole('ADMIN', 'SALES')")
+public class AdminOrderController {
+
+    private final OrderService orderService;
+
+    public AdminOrderController(OrderService orderService) {
+        this.orderService = orderService;
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<OrderSummaryResponse>>> listOrders(
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(required = false) PaymentMethod paymentMethod,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false, defaultValue = "0") int page,
+            @RequestParam(required = false, defaultValue = "20") int size
+    ) {
+        Page<OrderSummaryResponse> result = orderService.listAdminOrders(status, paymentMethod, q, page, size);
+        return ResponseEntity.ok(ApiResponse.ok(result.getContent(), ApiMeta.from(result)));
+    }
+
+    @GetMapping("/{code}")
+    public ResponseEntity<ApiResponse<OrderDetailResponse>> getOrder(@PathVariable String code) {
+        return ResponseEntity.ok(ApiResponse.ok(orderService.getAdminOrder(code)));
+    }
+
+    @PutMapping("/{code}/status")
+    public ResponseEntity<ApiResponse<OrderDetailResponse>> updateOrderStatus(
+            @PathVariable String code,
+            @Valid @RequestBody UpdateOrderStatusRequest request,
+            @AuthenticationPrincipal AuthPrincipal principal
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(orderService.updateAdminOrderStatus(code, request, principal)));
+    }
+}

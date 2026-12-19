@@ -8,3 +8,8 @@ app:
     cloud-name: ${CLOUDINARY_CLOUD_NAME:demo-cloud}
     api-key: ${CLOUDINARY_API_KEY:demo-api-key}
     api-secret: ${CLOUDINARY_API_SECRET:demo-api-secret}
+  vnpay:
+    tmn-code: ${VNPAY_TMN_CODE:MOCHIPET_DEV}
+    hash-secret: ${VNPAY_HASH_SECRET:dev-only-vnpay-hmac-sha512-secret-key-placeholder}
+    pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+    return-url: ${VNPAY_RETURN_URL:http://localhost:5173/payment/vnpay-return}

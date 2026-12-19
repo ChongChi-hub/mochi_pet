@@ -1,9 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cartApi } from '../lib/cartApi'
 import { catalogApi } from '../lib/catalogApi'
+import { useAuthStore } from '../stores/authStore'
 import type { ProductDetailResponse } from '../types/catalog'
+import type { CartResponse } from '../types/commerce'
 import { ProductDetailPage } from './ProductDetailPage'
 
 const DUPLICATE_URL = 'https://cdn.example.com/same-image.jpg'
@@ -34,24 +38,69 @@ const SAMPLE_DETAIL: ProductDetailResponse = {
   createdAt: '2026-12-18T00:00:00Z',
 }
 
+const SAMPLE_CART: CartResponse = {
+  items: [
+    {
+      id: 1,
+      variantId: 1001,
+      productId: 101,
+      productName: 'Hạt Royal Canin Puppy',
+      productSlug: 'hat-royal-canin-puppy',
+      variantName: 'Gói 1kg',
+      sku: 'RC-PUP-1KG',
+      unitPrice: 280000,
+      quantity: 2,
+      stockQty: 10,
+      lineTotal: 560000,
+      imageUrl: DUPLICATE_URL,
+      available: true,
+    },
+  ],
+  totalQuantity: 2,
+  subtotal: 560000,
+}
+
+function setRole(role: 'CUSTOMER' | 'ADMIN' | 'SALES') {
+  useAuthStore.getState().setAuth({
+    accessToken: `jwt-${role}`,
+    refreshToken: `rt-${role}`,
+    expiresInSeconds: 900,
+    user: {
+      id: 10,
+      email: `${role.toLowerCase()}@petcare.local`,
+      fullName: 'Người dùng thử nghiệm',
+      phone: '0901234567',
+      avatarUrl: null,
+      role,
+      status: 'ACTIVE',
+    },
+  })
+}
+
 function renderProductDetailPage() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/products/hat-royal-canin-puppy']}>
-        <Routes>
-          <Route path="/products/:slug" element={<ProductDetailPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/products/hat-royal-canin-puppy']}>
+          <Routes>
+            <Route path="/products/:slug" element={<ProductDetailPage />} />
+            <Route path="/cart" element={<div>Trang giỏ hàng</div>} />
+            <Route path="/login" element={<div>Trang đăng nhập</div>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  }
 }
 
 describe('ProductDetailPage', () => {
   afterEach(() => {
     cleanup()
+    useAuthStore.getState().clearAuth()
     vi.restoreAllMocks()
   })
 
@@ -71,5 +120,76 @@ describe('ProductDetailPage', () => {
 
     expect(thumb1.className).not.toContain('border-[var(--color-primary)]')
     expect(thumb2.className).toContain('border-[var(--color-primary)]')
+  })
+
+  it('prompts unauthenticated visitor to log in before adding to cart', async () => {
+    vi.spyOn(catalogApi, 'getProductBySlug').mockResolvedValueOnce(SAMPLE_DETAIL)
+
+    renderProductDetailPage()
+    await screen.findByRole('heading', { name: 'Hạt Royal Canin Puppy' })
+
+    const loginLink = screen.getByRole('link', { name: /Đăng nhập/i })
+    expect(loginLink.getAttribute('href')).toBe('/login')
+    expect(screen.queryByRole('button', { name: /Thêm vào giỏ hàng/i })).toBeNull()
+  })
+
+  it('disables add-to-cart for non-CUSTOMER roles with explanatory note', async () => {
+    setRole('ADMIN')
+    vi.spyOn(catalogApi, 'getProductBySlug').mockResolvedValueOnce(SAMPLE_DETAIL)
+
+    renderProductDetailPage()
+    await screen.findByRole('heading', { name: 'Hạt Royal Canin Puppy' })
+
+    expect(screen.getByText(/Chỉ tài khoản khách hàng mới có thể đặt mua/i)).toBeTruthy()
+    const addBtn = screen.getByRole('button', { name: /Thêm vào giỏ hàng/i }) as HTMLButtonElement
+    expect(addBtn.disabled).toBe(true)
+  })
+
+  it('allows CUSTOMER to pick quantity, add to cart, invalidate cart query, and link to /cart', async () => {
+    setRole('CUSTOMER')
+    vi.spyOn(catalogApi, 'getProductBySlug').mockResolvedValueOnce(SAMPLE_DETAIL)
+    const addSpy = vi.spyOn(cartApi, 'addItem').mockResolvedValueOnce(SAMPLE_CART)
+
+    const { client } = renderProductDetailPage()
+    const invalidateSpy = vi.spyOn(client, 'invalidateQueries')
+
+    await screen.findByRole('heading', { name: 'Hạt Royal Canin Puppy' })
+
+    fireEvent.click(screen.getByRole('button', { name: /Tăng số lượng/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Thêm vào giỏ hàng/i }))
+
+    await waitFor(() => {
+      expect(addSpy).toHaveBeenCalledWith({ variantId: 1001, quantity: 2 })
+    })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['cart'] })
+    const cartLink = await screen.findByRole('link', { name: /Xem giỏ hàng/i })
+    expect(cartLink.getAttribute('href')).toBe('/cart')
+  })
+
+  it('shows Vietnamese out-of-stock alert when addItem returns 409 OUT_OF_STOCK', async () => {
+    setRole('CUSTOMER')
+    vi.spyOn(catalogApi, 'getProductBySlug').mockResolvedValueOnce(SAMPLE_DETAIL)
+
+    const config = {} as InternalAxiosRequestConfig
+    const response: AxiosResponse = {
+      status: 409,
+      statusText: 'Conflict',
+      headers: {},
+      config,
+      data: {
+        success: false,
+        error: { code: 'OUT_OF_STOCK', message: 'Insufficient stock', details: [] },
+      },
+    }
+    const err = new AxiosError('Conflict', '409', config, null, response)
+    vi.spyOn(cartApi, 'addItem').mockRejectedValueOnce(err)
+
+    renderProductDetailPage()
+    await screen.findByRole('heading', { name: 'Hạt Royal Canin Puppy' })
+
+    fireEvent.click(screen.getByRole('button', { name: /Thêm vào giỏ hàng/i }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toMatch(/không đủ|tồn kho|hết hàng/i)
   })
 })

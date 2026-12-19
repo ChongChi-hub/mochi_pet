@@ -21,3 +21,8 @@ app:
     api-key: demo-api-key
     api-secret: demo-api-secret
     upload-folder-prefix: mochi-pet
+  vnpay:
+    tmn-code: TESTTMN1
+    hash-secret: test-only-vnpay-hmac-sha512-hash-secret-key-for-sandbox-tests
+    pay-url: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+    return-url: http://localhost:5173/payment/vnpay-return
