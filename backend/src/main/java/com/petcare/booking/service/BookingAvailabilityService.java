@@ -206,6 +206,24 @@ public class BookingAvailabilityService {
                 .toList();
     }
 
+    /**
+     * Checks whether the specified active groomer has a shift covering the requested window in Asia/Ho_Chi_Minh time.
+     */
+    @Transactional(readOnly = true)
+    public boolean isGroomerOnShiftForWindow(
+            ServiceItem service,
+            Instant startTime,
+            Instant endTime,
+            Long groomerId
+    ) {
+        if (groomerId == null || startTime == null || endTime == null || !endTime.isAfter(startTime)) {
+            return false;
+        }
+        LocalDate localDate = startTime.atZone(VN_ZONE).toLocalDate();
+        return findActiveGroomerShiftsForDate(localDate, groomerId).stream()
+                .anyMatch(shift -> fitsShiftBoundary(service, localDate, shift, startTime, endTime));
+    }
+
     private int resolveDurationMinutes(ServiceItem service, Long petId, AuthPrincipal principal) {
         if (petId != null) {
             Pet pet = petAccessPolicy.requireOwnedPet(petId, principal);
