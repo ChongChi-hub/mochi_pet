@@ -2,10 +2,15 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { Navbar } from './components/Navbar'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { SeasonalEffectCanvas } from './components/SeasonalEffectCanvas'
+import { AdminBookingsPage } from './pages/AdminBookingsPage'
 import { AdminCatalogPage } from './pages/AdminCatalogPage'
 import { AdminInventoryPage } from './pages/AdminInventoryPage'
 import { AdminOrdersPage } from './pages/AdminOrdersPage'
+import { AdminServicesPage } from './pages/AdminServicesPage'
 import { AdminUsersPage } from './pages/AdminUsersPage'
+import { BookingDetailPage } from './pages/BookingDetailPage'
+import { BookingsPage } from './pages/BookingsPage'
+import { BookSpaPage } from './pages/BookSpaPage'
 import { CartPage } from './pages/CartPage'
 import { CatalogPage } from './pages/CatalogPage'
 import { CheckoutPage } from './pages/CheckoutPage'
@@ -20,11 +25,13 @@ import { ProductDetailPage } from './pages/ProductDetailPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
+import { ServicesPage } from './pages/ServicesPage'
+import { StaffBookingsPage } from './pages/StaffBookingsPage'
 import { VnpayReturnPage } from './pages/VnpayReturnPage'
 
 export function AppShell() {
   const { pathname } = useLocation()
-  const isAdminRoute = pathname.startsWith('/admin')
+  const isAdminRoute = pathname.startsWith('/admin') || pathname.startsWith('/staff')
 
   return (
     <div className="relative min-h-screen bg-[#FAFCFC] text-[var(--color-ink)]">
@@ -43,6 +50,7 @@ export function AppShell() {
           <Route path="/" element={<HomePage />} />
           <Route path="/products" element={<CatalogPage />} />
           <Route path="/products/:slug" element={<ProductDetailPage />} />
+          <Route path="/services" element={<ServicesPage />} />
           <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -105,10 +113,42 @@ export function AppShell() {
             }
           />
           <Route
+            path="/bookings/new"
+            element={
+              <ProtectedRoute allowedRoles={['CUSTOMER']}>
+                <BookSpaPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/bookings"
+            element={
+              <ProtectedRoute allowedRoles={['CUSTOMER']}>
+                <BookingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/bookings/:code"
+            element={
+              <ProtectedRoute allowedRoles={['CUSTOMER']}>
+                <BookingDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/users"
             element={
               <ProtectedRoute allowedRoles={['ADMIN']}>
                 <AdminUsersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/services"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminServicesPage />
               </ProtectedRoute>
             }
           />
@@ -133,6 +173,22 @@ export function AppShell() {
             element={
               <ProtectedRoute allowedRoles={['ADMIN', 'SALES']}>
                 <AdminOrdersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/bookings"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN', 'SALES']}>
+                <AdminBookingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/staff/bookings"
+            element={
+              <ProtectedRoute allowedRoles={['GROOMER', 'ADMIN']}>
+                <StaffBookingsPage />
               </ProtectedRoute>
             }
           />

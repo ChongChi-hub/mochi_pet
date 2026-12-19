@@ -1,15 +1,22 @@
 import { api } from './api'
 import type { ApiResponse } from '../types/auth'
+import type { BalancePaymentResponse } from '../types/booking'
 import type { PaymentResponse, VnpayCreateResponse, VnpayReturnResponse } from '../types/commerce'
+
+export type VnpayCreateTarget =
+  | string
+  | {
+      orderCode?: string
+      bookingCode?: string
+    }
 
 /**
  * Payment and VNPay gateway REST client.
  */
 export const paymentApi = {
-  async createVnpayUrl(orderCode: string): Promise<VnpayCreateResponse> {
-    const res = await api.post<ApiResponse<VnpayCreateResponse>>('/payments/vnpay/create', {
-      orderCode,
-    })
+  async createVnpayUrl(target: VnpayCreateTarget): Promise<VnpayCreateResponse> {
+    const payload = typeof target === 'string' ? { orderCode: target } : target
+    const res = await api.post<ApiResponse<VnpayCreateResponse>>('/payments/vnpay/create', payload)
     return res.data.data
   },
 
@@ -35,6 +42,17 @@ export const paymentApi = {
   async confirmManualRefund(paymentId: number): Promise<PaymentResponse> {
     const res = await api.post<ApiResponse<PaymentResponse>>(
       `/admin/payments/${paymentId}/refund`,
+    )
+    return res.data.data
+  },
+
+  async recordBookingBalancePayment(
+    bookingCode: string,
+    provider: 'CASH' | 'VNPAY',
+  ): Promise<BalancePaymentResponse> {
+    const res = await api.post<ApiResponse<BalancePaymentResponse>>(
+      `/admin/bookings/${encodeURIComponent(bookingCode)}/balance-payment`,
+      { provider },
     )
     return res.data.data
   },

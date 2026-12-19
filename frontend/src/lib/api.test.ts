@@ -168,4 +168,27 @@ describe('api interceptors', () => {
     expect(useAuthStore.getState().accessToken).toBeNull()
     expect(assignSpy).not.toHaveBeenCalled()
   })
+
+  it('treats /services and /services/:id as public routes and skips redirect on refresh failure', async () => {
+    api.defaults.adapter = async (config) => {
+      throw makeAxiosError(401, config)
+    }
+    vi.spyOn(axios, 'post').mockRejectedValueOnce(new Error('Refresh token invalid'))
+    const assignSpy = vi.spyOn(browserNavigation, 'assign').mockImplementation(() => {})
+
+    window.history.pushState({}, '', '/services')
+    await expect(api.get('/users/me')).rejects.toThrow('Refresh token invalid')
+    expect(assignSpy).not.toHaveBeenCalled()
+
+    useAuthStore.getState().setAuth({
+      accessToken: 'expired-access',
+      refreshToken: 'valid-refresh',
+      expiresInSeconds: 900,
+      user: SAMPLE_USER,
+    })
+    vi.spyOn(axios, 'post').mockRejectedValueOnce(new Error('Refresh token invalid'))
+    window.history.pushState({}, '', '/services/12')
+    await expect(api.get('/users/me')).rejects.toThrow('Refresh token invalid')
+    expect(assignSpy).not.toHaveBeenCalled()
+  })
 })

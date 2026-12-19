@@ -63,6 +63,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/forgot-password",
                                 "/api/v1/auth/reset-password"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/services/*/quote").hasRole("CUSTOMER")
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/actuator/health",
@@ -75,6 +76,8 @@ public class SecurityConfig {
                                 "/api/v1/brands/**",
                                 "/api/v1/products",
                                 "/api/v1/products/**",
+                                "/api/v1/services",
+                                "/api/v1/services/*",
                                 "/api/v1/payments/vnpay/return",
                                 "/api/v1/payments/vnpay/ipn"
                         ).permitAll()
@@ -90,6 +93,12 @@ public class SecurityConfig {
                                 "/api/v1/admin/inventory/**",
                                 "/api/v1/admin/orders/**"
                         ).hasAnyRole("ADMIN", "SALES")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/bookings/*/balance-payment")
+                        .hasAnyRole("ADMIN", "SALES", "GROOMER")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/admin/bookings/*/assign")
+                        .hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/bookings/**").hasAnyRole("ADMIN", "SALES")
+                        .requestMatchers("/api/v1/staff/bookings/**").hasAnyRole("GROOMER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/payments/*/refund").hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/users/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

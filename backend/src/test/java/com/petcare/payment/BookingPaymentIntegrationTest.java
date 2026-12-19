@@ -1,0 +1,801 @@
+package com.petcare.payment;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.petcare.booking.domain.Booking;
+import com.petcare.booking.domain.BookingStatus;
+import com.petcare.booking.domain.PriceRuleSpecies;
+import com.petcare.booking.domain.ServiceItem;
+import com.petcare.booking.domain.ServicePriceRule;
+import com.petcare.booking.domain.ServiceType;
+import com.petcare.booking.domain.StaffShift;
+import com.petcare.booking.repository.BookingRepository;
+import com.petcare.booking.repository.ServiceItemRepository;
+import com.petcare.booking.repository.ServicePriceRuleRepository;
+import com.petcare.booking.repository.StaffShiftRepository;
+import com.petcare.booking.service.BookingService;
+import com.petcare.common.security.JwtService;
+import com.petcare.payment.domain.Payment;
+import com.petcare.payment.domain.PaymentProvider;
+import com.petcare.payment.domain.PaymentStatus;
+import com.petcare.payment.domain.PaymentType;
+import com.petcare.payment.repository.PaymentRepository;
+import com.petcare.payment.service.VnpayService;
+import com.petcare.pet.domain.Pet;
+import com.petcare.pet.domain.PetSpecies;
+import com.petcare.pet.repository.PetRepository;
+import com.petcare.support.AbstractIntegrationTest;
+import com.petcare.user.domain.User;
+import com.petcare.user.domain.UserRole;
+import com.petcare.user.domain.UserStatus;
+import com.petcare.user.repository.UserRepository;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+@AutoConfigureMockMvc
+class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
+
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final String PAYMENTS_ENDPOINT = "/api/v1/payments";
+    private static final String ADMIN_BOOKINGS_ENDPOINT = "/api/v1/admin/bookings";
+    private static final String STAFF_BOOKINGS_ENDPOINT = "/api/v1/staff/bookings";
+    private static final String ADMIN_PAYMENTS_ENDPOINT = "/api/v1/admin/payments";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PetRepository petRepository;
+
+    @Autowired
+    private ServiceItemRepository serviceItemRepository;
+
+    @Autowired
+    private ServicePriceRuleRepository servicePriceRuleRepository;
+
+    @Autowired
+    private StaffShiftRepository staffShiftRepository;
+
+    @Autowired
+    private BookingRepository bookingRepository;
+
+    @Autowired
+    private PaymentRepository paymentRepository;
+
+    @Autowired
+    private BookingService bookingService;
+
+    @Autowired
+    private VnpayService vnpayService;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    private final List<Long> createdUserIds = new ArrayList<>();
+    private final List<Long> createdServiceIds = new ArrayList<>();
+
+    @AfterEach
+    void cleanUp() {
+        if (!createdUserIds.isEmpty()) {
+            String placeholders = placeholders(createdUserIds.size());
+            Object[] args = createdUserIds.toArray();
+            jdbcTemplate.update(
+                    "DELETE FROM payments WHERE booking_id IN (SELECT id FROM bookings WHERE customer_id IN ("
+                            + placeholders + ") OR groomer_id IN (" + placeholders + "))",
+                    concat(args, args)
+            );
+            jdbcTemplate.update(
+                    "DELETE FROM bookings WHERE customer_id IN (" + placeholders + ") OR groomer_id IN (" + placeholders + ")",
+                    concat(args, args)
+            );
+            jdbcTemplate.update("DELETE FROM pets WHERE owner_id IN (" + placeholders + ")", args);
+            jdbcTemplate.update("DELETE FROM staff_shifts WHERE staff_id IN (" + placeholders + ")", args);
+        }
+        if (!createdServiceIds.isEmpty()) {
+            String placeholders = placeholders(createdServiceIds.size());
+            Object[] args = createdServiceIds.toArray();
+            jdbcTemplate.update("DELETE FROM service_price_rules WHERE service_id IN (" + placeholders + ")", args);
+            jdbcTemplate.update("DELETE FROM services WHERE id IN (" + placeholders + ")", args);
+            createdServiceIds.clear();
+        }
+        if (!createdUserIds.isEmpty()) {
+            String placeholders = placeholders(createdUserIds.size());
+            jdbcTemplate.update("DELETE FROM users WHERE id IN (" + placeholders + ")", createdUserIds.toArray());
+            createdUserIds.clear();
+        }
+    }
+
+    @Test
+    void endToEndBookingPaymentFlow_depositVnpayThenCashBalance_completesAt100PercentRevenue() throws Exception {
+        TestUser customer = createTestUser("bkgpay.e2e.cust", UserRole.CUSTOMER);
+        TestUser otherCustomer = createTestUser("bkgpay.e2e.other", UserRole.CUSTOMER);
+        TestUser groomer = createTestUser("bkgpay.e2e.groomer", UserRole.GROOMER);
+        TestUser sales = createTestUser("bkgpay.e2e.sales", UserRole.SALES);
+        TestUser admin = createTestUser("bkgpay.e2e.admin", UserRole.ADMIN);
+
+        Pet pet = createPet(customer.user(), "Mochi", PetSpecies.DOG, new BigDecimal("6.00"));
+        ServiceItem service = createServiceWithDogRule("Spa Full Flow", 300_000L, 60);
+
+        LocalDate targetDate = LocalDate.now(VN_ZONE).plusDays(3);
+        saveShift(groomer.user(), (short) targetDate.getDayOfWeek().getValue(), LocalTime.of(9, 0), LocalTime.of(17, 0));
+        Instant startTime = targetDate.atTime(10, 0).atZone(VN_ZONE).toInstant();
+
+        String bookingCode = createBookingViaApi(customer, pet.getId(), service.getId(), startTime, groomer.user().getId());
+
+        // XOR validation on /vnpay/create: neither or both -> 400 VALIDATION_ERROR
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "orderCode", "ORD-123",
+                                "bookingCode", bookingCode
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        // Non-owner customer -> 404, non-CUSTOMER -> 403
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(otherCustomer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("bookingCode", bookingCode))))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("bookingCode", bookingCode))))
+                .andExpect(status().isForbidden());
+
+        // 1. Create VNPay 30% deposit payment (90,000 VND)
+        MvcResult firstCreate = mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("bookingCode", bookingCode))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.paymentUrl").isNotEmpty())
+                .andExpect(jsonPath("$.data.txnRef").isNotEmpty())
+                .andExpect(jsonPath("$.data.amount").value(90_000))
+                .andExpect(jsonPath("$.data.orderCode").doesNotExist())
+                .andExpect(jsonPath("$.data.bookingCode").value(bookingCode))
+                .andReturn();
+
+        JsonNode createData = readData(firstCreate);
+        String firstTxnRef = createData.path("txnRef").asText();
+        String paymentUrl = createData.path("paymentUrl").asText();
+        Map<String, String> urlParams = parseQueryParams(paymentUrl);
+        assertThat(urlParams.get("vnp_Amount")).isEqualTo("9000000");
+        assertThat(urlParams.get("vnp_OrderInfo")).contains(bookingCode);
+        assertThat(vnpayService.verifySignature(urlParams)).isTrue();
+
+        // Failed deposit IPN marks payment FAILED but leaves booking PENDING_DEPOSIT so customer can retry
+        Map<String, String> failedDepositIpn = vnpayService.signParams(Map.of(
+                "vnp_TmnCode", "TESTTMN1",
+                "vnp_TxnRef", firstTxnRef,
+                "vnp_Amount", "9000000",
+                "vnp_ResponseCode", "24",
+                "vnp_TransactionStatus", "02"
+        ));
+        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), failedDepositIpn))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.RspCode").value("00"));
+
+        assertThat(paymentRepository.findByTxnRef(firstTxnRef).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.FAILED);
+        assertThat(bookingRepository.findByCode(bookingCode).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.PENDING_DEPOSIT);
+
+        // Retry create deposit payment
+        String depositTxnRef = readData(mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("bookingCode", bookingCode))))
+                .andExpect(status().isCreated())
+                .andReturn()).path("txnRef").asText();
+
+        // GET /payments/{txnRef} allows owner, sales, admin and forbids stranger
+        mockMvc.perform(get(PAYMENTS_ENDPOINT + "/" + depositTxnRef)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookingCode").value(bookingCode))
+                .andExpect(jsonPath("$.data.paymentType").value("BOOKING_DEPOSIT"));
+        mockMvc.perform(get(PAYMENTS_ENDPOINT + "/" + depositTxnRef)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get(PAYMENTS_ENDPOINT + "/" + depositTxnRef)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get(PAYMENTS_ENDPOINT + "/" + depositTxnRef)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(otherCustomer)))
+                .andExpect(status().isForbidden());
+
+        // 2. Return URL does NOT confirm booking
+        Map<String, String> signedReturn = vnpayService.signParams(Map.of(
+                "vnp_TmnCode", "TESTTMN1",
+                "vnp_Amount", "9000000",
+                "vnp_TxnRef", depositTxnRef,
+                "vnp_ResponseCode", "00",
+                "vnp_TransactionStatus", "00"
+        ));
+        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/return"), signedReturn))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.verified").value(true))
+                .andExpect(jsonPath("$.data.success").value(true))
+                .andExpect(jsonPath("$.data.bookingCode").value(bookingCode))
+                .andExpect(jsonPath("$.data.orderCode").doesNotExist());
+
+        assertThat(bookingRepository.findByCode(bookingCode).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.PENDING_DEPOSIT);
+
+        // 3. IPN confirms booking (00 -> CONFIRMED; duplicate -> 02)
+        Map<String, String> depositSuccessIpn = vnpayService.signParams(Map.of(
+                "vnp_TmnCode", "TESTTMN1",
+                "vnp_TxnRef", depositTxnRef,
+                "vnp_Amount", "9000000",
+                "vnp_ResponseCode", "00",
+                "vnp_TransactionStatus", "00",
+                "vnp_TransactionNo", "14600001"
+        ));
+        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), depositSuccessIpn))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.RspCode").value("00"));
+
+        Booking confirmed = bookingRepository.findByCode(bookingCode).orElseThrow();
+        assertThat(confirmed.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        Payment depositPayment = paymentRepository.findByTxnRef(depositTxnRef).orElseThrow();
+        assertThat(depositPayment.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
+        assertThat(depositPayment.getPaidAt()).isNotNull();
+
+        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), depositSuccessIpn))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.RspCode").value("02"));
+
+        // 4. CONFIRMED -> CHECKED_IN -> IN_PROGRESS
+        mockMvc.perform(put(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CHECKED_IN\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CHECKED_IN"));
+
+        mockMvc.perform(post(STAFF_BOOKINGS_ENDPOINT + "/" + bookingCode + "/start")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(groomer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("IN_PROGRESS"));
+
+        // 5. Complete fails 409 CONFLICT at 30%
+        mockMvc.perform(post(STAFF_BOOKINGS_ENDPOINT + "/" + bookingCode + "/complete")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(groomer)))
+                .andExpect(status().isConflict());
+
+        // 6. Counter CASH 70% balance payment (210,000 VND) by GROOMER
+        mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(groomer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"CASH\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.paymentUrl").doesNotExist())
+                .andExpect(jsonPath("$.data.payment.paymentType").value("BOOKING_BALANCE"))
+                .andExpect(jsonPath("$.data.payment.provider").value("CASH"))
+                .andExpect(jsonPath("$.data.payment.status").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.payment.amount").value(210_000))
+                .andExpect(jsonPath("$.data.payment.bookingCode").value(bookingCode));
+
+        // 7. Complete succeeds at 100% revenue
+        mockMvc.perform(post(STAFF_BOOKINGS_ENDPOINT + "/" + bookingCode + "/complete")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(groomer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.paidAmount").value(300_000))
+                .andExpect(jsonPath("$.data.remainingAmount").value(0));
+
+        assertThat(paymentRepository.sumSuccessfulAmountByBookingId(confirmed.getId())).isEqualTo(300_000L);
+
+        // Balance payment when already COMPLETED/fully paid -> 409 CONFLICT
+        mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"CASH\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void balancePayment_vnpayFlow_settlesViaIpnAndAllowsCompletion() throws Exception {
+        TestUser customer = createTestUser("bkgpay.vnp.cust", UserRole.CUSTOMER);
+        TestUser groomer = createTestUser("bkgpay.vnp.groomer", UserRole.GROOMER);
+        TestUser sales = createTestUser("bkgpay.vnp.sales", UserRole.SALES);
+
+        Pet pet = createPet(customer.user(), "Bong", PetSpecies.DOG, new BigDecimal("8.00"));
+        ServiceItem service = createServiceWithDogRule("Grooming VNP Balance", 400_000L, 60);
+
+        LocalDate targetDate = LocalDate.now(VN_ZONE).plusDays(2);
+        saveShift(groomer.user(), (short) targetDate.getDayOfWeek().getValue(), LocalTime.of(9, 0), LocalTime.of(17, 0));
+        Instant startTime = targetDate.atTime(14, 0).atZone(VN_ZONE).toInstant();
+
+        String bookingCode = createBookingViaApi(customer, pet.getId(), service.getId(), startTime, groomer.user().getId());
+        String depositTxnRef = createDepositPaymentTxnRef(customer, bookingCode);
+
+        // Settle 30% deposit (120,000) via IPN
+        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), vnpayService.signParams(Map.of(
+                        "vnp_TxnRef", depositTxnRef,
+                        "vnp_Amount", "12000000",
+                        "vnp_ResponseCode", "00",
+                        "vnp_TransactionStatus", "00"
+                ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.RspCode").value("00"));
+
+        mockMvc.perform(put(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CHECKED_IN\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post(STAFF_BOOKINGS_ENDPOINT + "/" + bookingCode + "/start")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(groomer)))
+                .andExpect(status().isOk());
+
+        // Create VNPAY 70% balance payment (280,000)
+        MvcResult firstBalance = mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"VNPAY\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.paymentUrl").isNotEmpty())
+                .andExpect(jsonPath("$.data.payment.paymentType").value("BOOKING_BALANCE"))
+                .andExpect(jsonPath("$.data.payment.provider").value("VNPAY"))
+                .andExpect(jsonPath("$.data.payment.status").value("PENDING"))
+                .andExpect(jsonPath("$.data.payment.amount").value(280_000))
+                .andReturn();
+
+        JsonNode firstBalanceData = readData(firstBalance);
+        String firstBalanceTxnRef = firstBalanceData.path("payment").path("txnRef").asText();
+        Map<String, String> balanceUrlParams = parseQueryParams(firstBalanceData.path("paymentUrl").asText());
+        assertThat(balanceUrlParams.get("vnp_Amount")).isEqualTo("28000000");
+        assertThat(vnpayService.verifySignature(balanceUrlParams)).isTrue();
+
+        // Still 409 before balance IPN confirms
+        mockMvc.perform(post(STAFF_BOOKINGS_ENDPOINT + "/" + bookingCode + "/complete")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(groomer)))
+                .andExpect(status().isConflict());
+
+        // Creating second VNPAY balance marks first PENDING balance FAILED
+        MvcResult secondBalance = mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"VNPAY\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String failedBalanceTxnRef = readData(secondBalance).path("payment").path("txnRef").asText();
+        assertThat(paymentRepository.findByTxnRef(firstBalanceTxnRef).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.FAILED);
+
+        // Failed balance IPN (code 24) marks payment FAILED while keeping booking IN_PROGRESS for retry
+        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), vnpayService.signParams(Map.of(
+                        "vnp_TxnRef", failedBalanceTxnRef,
+                        "vnp_Amount", "28000000",
+                        "vnp_ResponseCode", "24",
+                        "vnp_TransactionStatus", "02"
+                ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.RspCode").value("00"));
+        assertThat(paymentRepository.findByTxnRef(failedBalanceTxnRef).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.FAILED);
+        assertThat(bookingRepository.findByCode(bookingCode).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.IN_PROGRESS);
+
+        // Third balance attempt succeeds via IPN -> complete succeeds
+        MvcResult thirdBalance = mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"VNPAY\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String balanceTxnRef = readData(thirdBalance).path("payment").path("txnRef").asText();
+
+        // Settle 70% balance via IPN -> complete succeeds
+        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), vnpayService.signParams(Map.of(
+                        "vnp_TxnRef", balanceTxnRef,
+                        "vnp_Amount", "28000000",
+                        "vnp_ResponseCode", "00",
+                        "vnp_TransactionStatus", "00"
+                ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.RspCode").value("00"));
+
+        Booking booking = bookingRepository.findByCode(bookingCode).orElseThrow();
+        assertThat(paymentRepository.sumSuccessfulAmountByBookingId(booking.getId())).isEqualTo(400_000L);
+
+        mockMvc.perform(post(STAFF_BOOKINGS_ENDPOINT + "/" + bookingCode + "/complete")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(groomer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.paidAmount").value(400_000));
+    }
+
+    @Test
+    void balancePayment_enforcesRbacRejectsCodAndInvalidBookingStatus() throws Exception {
+        TestUser customer = createTestUser("bkgpay.rbac.cust", UserRole.CUSTOMER);
+        TestUser groomer = createTestUser("bkgpay.rbac.groomer", UserRole.GROOMER);
+        TestUser admin = createTestUser("bkgpay.rbac.admin", UserRole.ADMIN);
+
+        Pet pet = createPet(customer.user(), "Lu", PetSpecies.DOG, new BigDecimal("5.00"));
+        ServiceItem service = createServiceWithDogRule("RBAC Spa", 200_000L, 60);
+
+        LocalDate targetDate = LocalDate.now(VN_ZONE).plusDays(2);
+        saveShift(groomer.user(), (short) targetDate.getDayOfWeek().getValue(), LocalTime.of(9, 0), LocalTime.of(17, 0));
+        Instant startTime = targetDate.atTime(11, 0).atZone(VN_ZONE).toInstant();
+
+        String bookingCode = createBookingViaApi(customer, pet.getId(), service.getId(), startTime, groomer.user().getId());
+
+        // CUSTOMER forbidden -> 403
+        mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"CASH\"}"))
+                .andExpect(status().isForbidden());
+
+        // PENDING_DEPOSIT -> 409 CONFLICT
+        mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"CASH\"}"))
+                .andExpect(status().isConflict());
+
+        // Confirm booking via deposit IPN, then test invalid COD and null provider
+        String depositTxnRef = createDepositPaymentTxnRef(customer, bookingCode);
+        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), vnpayService.signParams(Map.of(
+                        "vnp_TxnRef", depositTxnRef,
+                        "vnp_Amount", "6000000",
+                        "vnp_ResponseCode", "00",
+                        "vnp_TransactionStatus", "00"
+                ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.RspCode").value("00"));
+
+        mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"COD\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void lateDepositIpn_forExpiredBooking_doesNotResurrectAndMarksPaymentFailed() throws Exception {
+        TestUser customer = createTestUser("bkgpay.exp.cust", UserRole.CUSTOMER);
+        TestUser groomer = createTestUser("bkgpay.exp.groomer", UserRole.GROOMER);
+
+        Pet pet = createPet(customer.user(), "Bean", PetSpecies.DOG, new BigDecimal("5.00"));
+        ServiceItem service = createServiceWithDogRule("Expiry Spa", 200_000L, 60);
+
+        LocalDate targetDate = LocalDate.now(VN_ZONE).plusDays(2);
+        saveShift(groomer.user(), (short) targetDate.getDayOfWeek().getValue(), LocalTime.of(9, 0), LocalTime.of(17, 0));
+        Instant startTime = targetDate.atTime(15, 0).atZone(VN_ZONE).toInstant();
+
+        // Expired hold -> /vnpay/create rejects with 409 CONFLICT
+        Booking overdueBooking = createDirectBooking(
+                "BKG-EXP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
+                customer.user(),
+                pet,
+                service,
+                groomer.user(),
+                startTime,
+                startTime.plus(60, ChronoUnit.MINUTES),
+                BookingStatus.PENDING_DEPOSIT,
+                200_000L,
+                60_000L,
+                Instant.now().minus(5, ChronoUnit.MINUTES)
+        );
+
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("bookingCode", overdueBooking.getCode()))))
+                .andExpect(status().isConflict());
+
+        // Booking transitioned to EXPIRED while a PENDING deposit payment still exists -> late 00 IPN fails payment & returns 02
+        overdueBooking.setStatus(BookingStatus.EXPIRED);
+        bookingRepository.saveAndFlush(overdueBooking);
+        Payment pendingDeposit = new Payment();
+        pendingDeposit.setBooking(overdueBooking);
+        pendingDeposit.setPaymentType(PaymentType.BOOKING_DEPOSIT);
+        pendingDeposit.setProvider(PaymentProvider.VNPAY);
+        String txnRef = "VNP-LATE-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        pendingDeposit.setTxnRef(txnRef);
+        pendingDeposit.setAmount(60_000L);
+        pendingDeposit.setStatus(PaymentStatus.PENDING);
+        paymentRepository.saveAndFlush(pendingDeposit);
+
+        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), vnpayService.signParams(Map.of(
+                        "vnp_TxnRef", txnRef,
+                        "vnp_Amount", "6000000",
+                        "vnp_ResponseCode", "00",
+                        "vnp_TransactionStatus", "00"
+                ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.RspCode").value("02"));
+
+        assertThat(bookingRepository.findById(overdueBooking.getId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.EXPIRED);
+        assertThat(paymentRepository.findByTxnRef(txnRef).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.FAILED);
+    }
+
+    @Test
+    void confirmedCancelOver24h_setsRefundPendingAndOnlyAdminCanConfirmRefund() throws Exception {
+        TestUser customer = createTestUser("bkgpay.ref.cust", UserRole.CUSTOMER);
+        TestUser groomer = createTestUser("bkgpay.ref.groomer", UserRole.GROOMER);
+        TestUser sales = createTestUser("bkgpay.ref.sales", UserRole.SALES);
+        TestUser admin = createTestUser("bkgpay.ref.admin", UserRole.ADMIN);
+
+        Pet pet = createPet(customer.user(), "Kem", PetSpecies.DOG, new BigDecimal("7.00"));
+        ServiceItem service = createServiceWithDogRule("Refund Spa", 300_000L, 60);
+
+        LocalDate targetDate = LocalDate.now(VN_ZONE).plusDays(5);
+        saveShift(groomer.user(), (short) targetDate.getDayOfWeek().getValue(), LocalTime.of(9, 0), LocalTime.of(17, 0));
+        Instant startTime = targetDate.atTime(10, 0).atZone(VN_ZONE).toInstant();
+
+        String bookingCode = createBookingViaApi(customer, pet.getId(), service.getId(), startTime, groomer.user().getId());
+        String depositTxnRef = createDepositPaymentTxnRef(customer, bookingCode);
+
+        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), vnpayService.signParams(Map.of(
+                        "vnp_TxnRef", depositTxnRef,
+                        "vnp_Amount", "9000000",
+                        "vnp_ResponseCode", "00",
+                        "vnp_TransactionStatus", "00"
+                ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.RspCode").value("00"));
+
+        mockMvc.perform(post("/api/v1/bookings/" + bookingCode + "/cancel")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"));
+
+        Payment refundPending = paymentRepository.findByTxnRef(depositTxnRef).orElseThrow();
+        assertThat(refundPending.getStatus()).isEqualTo(PaymentStatus.REFUND_PENDING);
+
+        // SALES and GROOMER forbidden -> 403
+        mockMvc.perform(post(ADMIN_PAYMENTS_ENDPOINT + "/" + refundPending.getId() + "/refund")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post(ADMIN_PAYMENTS_ENDPOINT + "/" + refundPending.getId() + "/refund")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(groomer)))
+                .andExpect(status().isForbidden());
+
+        // ADMIN confirms refund -> REFUNDED
+        mockMvc.perform(post(ADMIN_PAYMENTS_ENDPOINT + "/" + refundPending.getId() + "/refund")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(refundPending.getId()))
+                .andExpect(jsonPath("$.data.bookingCode").value(bookingCode))
+                .andExpect(jsonPath("$.data.status").value("REFUNDED"));
+
+        assertThat(paymentRepository.findById(refundPending.getId()).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.REFUNDED);
+
+        // Duplicate refund confirm -> 409
+        mockMvc.perform(post(ADMIN_PAYMENTS_ENDPOINT + "/" + refundPending.getId() + "/refund")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isConflict());
+    }
+
+    private String createBookingViaApi(
+            TestUser customer,
+            Long petId,
+            Long serviceId,
+            Instant startTime,
+            Long groomerId
+    ) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/bookings")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "petId", petId,
+                                "serviceId", serviceId,
+                                "startTime", startTime.toString(),
+                                "groomerId", groomerId
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return readData(result).path("code").asText();
+    }
+
+    private String createDepositPaymentTxnRef(TestUser customer, String bookingCode) throws Exception {
+        MvcResult result = mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("bookingCode", bookingCode))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return readData(result).path("txnRef").asText();
+    }
+
+    private Booking createDirectBooking(
+            String code,
+            User customer,
+            Pet pet,
+            ServiceItem service,
+            User groomer,
+            Instant startTime,
+            Instant endTime,
+            BookingStatus status,
+            long totalAmount,
+            long depositAmount,
+            Instant holdExpiresAt
+    ) {
+        Booking booking = new Booking();
+        booking.setCode(code);
+        booking.setCustomer(customer);
+        booking.setPet(pet);
+        booking.setService(service);
+        booking.setGroomer(groomer);
+        booking.setStartTime(startTime);
+        booking.setEndTime(endTime);
+        booking.setStatus(status);
+        booking.setTotalAmount(totalAmount);
+        booking.setDepositAmount(depositAmount);
+        booking.setHoldExpiresAt(holdExpiresAt);
+        return bookingRepository.saveAndFlush(booking);
+    }
+
+    private MockHttpServletRequestBuilder withQueryParams(
+            MockHttpServletRequestBuilder builder,
+            Map<String, String> params
+    ) {
+        for (Map.Entry<String, String> entry : params.entrySet()) {
+            builder.param(entry.getKey(), entry.getValue());
+        }
+        return builder;
+    }
+
+    private Map<String, String> parseQueryParams(String url) {
+        String rawQuery = URI.create(url).getRawQuery();
+        Map<String, String> result = new LinkedHashMap<>();
+        if (rawQuery == null || rawQuery.isBlank()) {
+            return result;
+        }
+        for (String pair : rawQuery.split("&")) {
+            int idx = pair.indexOf('=');
+            if (idx > 0) {
+                String key = URLDecoder.decode(pair.substring(0, idx), StandardCharsets.US_ASCII);
+                String value = URLDecoder.decode(pair.substring(idx + 1), StandardCharsets.US_ASCII);
+                result.put(key, value);
+            }
+        }
+        return result;
+    }
+
+    private JsonNode readData(MvcResult result) throws Exception {
+        return objectMapper.readTree(result.getResponse().getContentAsString()).path("data");
+    }
+
+    private ServiceItem createServiceWithDogRule(String name, long price, int durationMinutes) {
+        ServiceItem service = new ServiceItem();
+        service.setName(name);
+        service.setType(ServiceType.SPA);
+        service.setDescription("Booking payment integration test service");
+        service.setActive(true);
+        service = serviceItemRepository.save(service);
+        createdServiceIds.add(service.getId());
+
+        ServicePriceRule rule = new ServicePriceRule();
+        rule.setService(service);
+        rule.setSpecies(PriceRuleSpecies.DOG);
+        rule.setMinWeightKg(new BigDecimal("0.00"));
+        rule.setMaxWeightKg(new BigDecimal("50.00"));
+        rule.setPrice(price);
+        rule.setDurationMinutes(durationMinutes);
+        servicePriceRuleRepository.save(rule);
+        return service;
+    }
+
+    private StaffShift saveShift(User groomer, short dayOfWeek, LocalTime start, LocalTime end) {
+        StaffShift shift = new StaffShift();
+        shift.setStaff(groomer);
+        shift.setDayOfWeek(dayOfWeek);
+        shift.setStartTime(start);
+        shift.setEndTime(end);
+        return staffShiftRepository.save(shift);
+    }
+
+    private Pet createPet(User owner, String name, PetSpecies species, BigDecimal weightKg) {
+        Pet pet = new Pet();
+        pet.setOwner(owner);
+        pet.setName(name);
+        pet.setSpecies(species);
+        pet.setWeightKg(weightKg);
+        return petRepository.save(pet);
+    }
+
+    private TestUser createTestUser(String prefix, UserRole role) {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        User user = new User();
+        user.setEmail(prefix + "." + suffix + "@petcare.local");
+        user.setPasswordHash(passwordEncoder.encode("Password123!"));
+        user.setFullName("Test " + prefix);
+        user.setPhone("0901234567");
+        user.setRole(role);
+        user.setStatus(UserStatus.ACTIVE);
+        User saved = userRepository.saveAndFlush(user);
+        createdUserIds.add(saved.getId());
+        return new TestUser(saved, jwtService.generateAccessToken(saved));
+    }
+
+    private String bearer(TestUser user) {
+        return "Bearer " + user.accessToken();
+    }
+
+    private static String placeholders(int count) {
+        return String.join(",", Collections.nCopies(count, "?"));
+    }
+
+    private static Object[] concat(Object[] first, Object[] second) {
+        Object[] result = new Object[first.length + second.length];
+        System.arraycopy(first, 0, result, 0, first.length);
+        System.arraycopy(second, 0, result, first.length, second.length);
+        return result;
+    }
+
+    private record TestUser(User user, String accessToken) {
+    }
+}

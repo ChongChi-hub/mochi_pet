@@ -74,7 +74,9 @@ function isPublicFrontendRoute(pathname: string): boolean {
   return (
     PUBLIC_FRONTEND_ROUTES.has(normalizedPath) ||
     normalizedPath === '/products' ||
-    normalizedPath.startsWith('/products/')
+    normalizedPath.startsWith('/products/') ||
+    normalizedPath === '/services' ||
+    normalizedPath.startsWith('/services/')
   )
 }
 

@@ -89,4 +89,24 @@ describe('VnpayReturnPage', () => {
     ).toBeTruthy()
     expect(screen.queryByText('Invalid payment signature')).toBeNull()
   })
+
+  it('renders booking link to /bookings/:code when bookingCode is returned', async () => {
+    vi.spyOn(paymentApi, 'verifyVnpayReturn').mockResolvedValueOnce({
+      verified: true,
+      success: true,
+      orderCode: null,
+      bookingCode: 'BK-20261219-SPA01',
+      txnRef: 'VNP-BK-1',
+      amount: 150000,
+      responseCode: '00',
+      message: 'Payment verified successfully',
+    })
+
+    renderVnpayReturn('?vnp_TxnRef=VNP-BK-1&vnp_ResponseCode=00')
+
+    expect(await screen.findByText('Giao dịch VNPay hoàn tất')).toBeTruthy()
+    expect(screen.getByText('BK-20261219-SPA01')).toBeTruthy()
+    const bookingLink = screen.getByRole('link', { name: /Xem chi tiết lịch hẹn/i })
+    expect(bookingLink.getAttribute('href')).toBe('/bookings/BK-20261219-SPA01')
+  })
 })

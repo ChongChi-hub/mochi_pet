@@ -7,6 +7,7 @@ public record VnpayReturnResponse(
         boolean verified,
         boolean success,
         String orderCode,
+        String bookingCode,
         String txnRef,
         Long amount,
         String responseCode,

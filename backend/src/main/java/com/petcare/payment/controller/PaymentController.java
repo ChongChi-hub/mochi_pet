@@ -73,7 +73,7 @@ public class PaymentController {
         ));
     }
 
-    private static String extractClientIp(HttpServletRequest request) {
+    static String extractClientIp(HttpServletRequest request) {
         String forwardedFor = request.getHeader("X-Forwarded-For");
         if (forwardedFor != null && !forwardedFor.isBlank()) {
             int commaIdx = forwardedFor.indexOf(',');

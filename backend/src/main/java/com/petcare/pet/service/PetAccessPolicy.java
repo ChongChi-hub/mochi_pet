@@ -1,5 +1,6 @@
 package com.petcare.pet.service;
 
+import com.petcare.booking.repository.BookingRepository;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.common.security.AuthPrincipal;
@@ -15,9 +16,11 @@ import org.springframework.stereotype.Component;
 public class PetAccessPolicy {
 
     private final PetRepository petRepository;
+    private final BookingRepository bookingRepository;
 
-    public PetAccessPolicy(PetRepository petRepository) {
+    public PetAccessPolicy(PetRepository petRepository, BookingRepository bookingRepository) {
         this.petRepository = petRepository;
+        this.bookingRepository = bookingRepository;
     }
 
     /**
@@ -35,14 +38,29 @@ public class PetAccessPolicy {
     public Pet requireReadablePet(Long petId, AuthPrincipal principal) {
         requirePrincipal(principal);
         if (principal.role() == UserRole.ADMIN) {
-            return petRepository.findByIdAndDeletedAtIsNull(petId)
-                    .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Pet not found"));
+            return findActivePetOrThrow(petId);
         }
         if (principal.role() == UserRole.CUSTOMER) {
             return requireOwnedPet(petId, principal);
         }
-        // SALES and GROOMER cannot access pets until Sprint 4-5 introduces order/booking linkage.
+        if (principal.role() == UserRole.GROOMER) {
+            if (!bookingRepository.existsByPetIdAndGroomerId(petId, principal.userId())) {
+                throw new AppException(ErrorCode.FORBIDDEN, "Access denied");
+            }
+            return findActivePetOrThrow(petId);
+        }
+        if (principal.role() == UserRole.SALES) {
+            if (!bookingRepository.existsByPetId(petId)) {
+                throw new AppException(ErrorCode.FORBIDDEN, "Access denied");
+            }
+            return findActivePetOrThrow(petId);
+        }
         throw new AppException(ErrorCode.FORBIDDEN, "Access denied");
+    }
+
+    private Pet findActivePetOrThrow(Long petId) {
+        return petRepository.findByIdAndDeletedAtIsNull(petId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Pet not found"));
     }
 
     void requirePrincipal(AuthPrincipal principal) {
