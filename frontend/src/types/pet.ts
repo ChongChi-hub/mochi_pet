@@ -133,7 +133,7 @@ export interface PetReminderResponse {
   status: ReminderStatus
 }
 
-export type UploadFolder = 'pets' | 'vaccinations' | 'avatars'
+export type UploadFolder = 'pets' | 'vaccinations' | 'avatars' | 'products'
 
 export type UploadContentType = 'image/jpeg' | 'image/png' | 'image/webp'
 

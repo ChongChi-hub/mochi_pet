@@ -2,12 +2,16 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { Navbar } from './components/Navbar'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { SeasonalEffectCanvas } from './components/SeasonalEffectCanvas'
+import { AdminCatalogPage } from './pages/AdminCatalogPage'
+import { AdminInventoryPage } from './pages/AdminInventoryPage'
 import { AdminUsersPage } from './pages/AdminUsersPage'
+import { CatalogPage } from './pages/CatalogPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { PetDetailPage } from './pages/PetDetailPage'
 import { PetsPage } from './pages/PetsPage'
+import { ProductDetailPage } from './pages/ProductDetailPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
@@ -31,6 +35,8 @@ export function AppShell() {
       <main id="main-content">
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/products" element={<CatalogPage />} />
+          <Route path="/products/:slug" element={<ProductDetailPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -64,6 +70,22 @@ export function AppShell() {
             element={
               <ProtectedRoute allowedRoles={['ADMIN']}>
                 <AdminUsersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/catalog"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN', 'SALES']}>
+                <AdminCatalogPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/inventory"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN', 'SALES']}>
+                <AdminInventoryPage />
               </ProtectedRoute>
             }
           />

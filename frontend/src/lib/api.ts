@@ -68,12 +68,20 @@ export const browserNavigation = {
   },
 }
 
+function isPublicFrontendRoute(pathname: string): boolean {
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/'
+  return (
+    PUBLIC_FRONTEND_ROUTES.has(normalizedPath) ||
+    normalizedPath === '/products' ||
+    normalizedPath.startsWith('/products/')
+  )
+}
+
 function redirectToLogin() {
   if (typeof window === 'undefined') {
     return
   }
-  const normalizedPath = window.location.pathname.replace(/\/+$/, '') || '/'
-  if (!PUBLIC_FRONTEND_ROUTES.has(normalizedPath)) {
+  if (!isPublicFrontendRoute(window.location.pathname)) {
     browserNavigation.assign('/login')
   }
 }
