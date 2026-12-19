@@ -1,0 +1,13 @@
+package com.petcare.payment.dto;
+
+import com.petcare.payment.domain.PaymentProvider;
+import jakarta.validation.constraints.NotNull;
+
+/**
+ * Request payload to collect the remaining 70% booking balance at the counter or via VNPay.
+ */
+public record BalancePaymentRequest(
+        @NotNull(message = "Payment provider is required")
+        PaymentProvider provider
+) {
+}

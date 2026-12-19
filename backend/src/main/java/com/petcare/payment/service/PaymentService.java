@@ -2,6 +2,9 @@ package com.petcare.payment.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.petcare.booking.domain.Booking;
+import com.petcare.booking.domain.BookingStatus;
+import com.petcare.booking.repository.BookingRepository;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.common.validation.InputValidationSupport;
@@ -15,6 +18,8 @@ import com.petcare.payment.domain.Payment;
 import com.petcare.payment.domain.PaymentProvider;
 import com.petcare.payment.domain.PaymentStatus;
 import com.petcare.payment.domain.PaymentType;
+import com.petcare.payment.dto.BalancePaymentRequest;
+import com.petcare.payment.dto.BalancePaymentResponse;
 import com.petcare.payment.dto.PaymentResponse;
 import com.petcare.payment.dto.VnpayCreateRequest;
 import com.petcare.payment.dto.VnpayCreateResponse;
@@ -23,89 +28,99 @@ import com.petcare.payment.dto.VnpayReturnResponse;
 import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.user.domain.UserRole;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Payment orchestration for VNPay URL creation, non-mutating return verification,
- * idempotent IPN settlement, payment lookup, and admin refund confirmation.
+ * Payment orchestration for order and booking VNPay flows, counter balance settlement,
+ * non-mutating return verification, idempotent IPN callbacks, lookup, and admin refund confirmation.
  */
 @Service
 public class PaymentService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final HexFormat UPPER_HEX = HexFormat.of().withUpperCase();
+    private static final Set<BookingStatus> ALLOWED_BALANCE_BOOKING_STATUSES = EnumSet.of(
+            BookingStatus.CONFIRMED,
+            BookingStatus.CHECKED_IN,
+            BookingStatus.IN_PROGRESS
+    );
 
     private final PaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
+    private final BookingRepository bookingRepository;
     private final OrderService orderService;
     private final VnpayService vnpayService;
     private final ObjectMapper objectMapper;
+    private final Clock clock;
 
+    @Autowired
     public PaymentService(
             PaymentRepository paymentRepository,
             OrderRepository orderRepository,
+            BookingRepository bookingRepository,
             OrderService orderService,
             VnpayService vnpayService,
             ObjectMapper objectMapper
     ) {
+        this(
+                paymentRepository,
+                orderRepository,
+                bookingRepository,
+                orderService,
+                vnpayService,
+                objectMapper,
+                Clock.systemUTC()
+        );
+    }
+
+    public PaymentService(
+            PaymentRepository paymentRepository,
+            OrderRepository orderRepository,
+            BookingRepository bookingRepository,
+            OrderService orderService,
+            VnpayService vnpayService,
+            ObjectMapper objectMapper,
+            Clock clock
+    ) {
         this.paymentRepository = paymentRepository;
         this.orderRepository = orderRepository;
+        this.bookingRepository = bookingRepository;
         this.orderService = orderService;
         this.vnpayService = vnpayService;
         this.objectMapper = objectMapper;
+        this.clock = clock;
     }
 
     /**
-     * Creates a new PENDING VNPay payment transaction for a customer's unpaid VNPay order
-     * and returns the signed VNPay sandbox redirect URL.
+     * Creates a new PENDING VNPay payment transaction for either an unpaid order or a pending-deposit booking.
      */
     @Transactional
     public VnpayCreateResponse createVnpayPayment(Long userId, VnpayCreateRequest request, String clientIp) {
         if (userId == null) {
             throw new AppException(ErrorCode.UNAUTHORIZED, "Authentication required");
         }
-        String orderCode = InputValidationSupport.normalizeOptionalText(request.orderCode());
-        if (orderCode == null) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Order not found");
+        String orderCode = request != null ? InputValidationSupport.normalizeOptionalText(request.orderCode()) : null;
+        String bookingCode = request != null ? InputValidationSupport.normalizeOptionalText(request.bookingCode()) : null;
+        if ((orderCode == null) == (bookingCode == null)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Exactly one of orderCode or bookingCode is required");
         }
 
-        Order order = orderRepository.findByCodeForUpdate(orderCode)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Order not found"));
-        if (!order.getUser().getId().equals(userId)) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Order not found");
+        if (orderCode != null) {
+            return createOrderVnpayPayment(userId, orderCode, clientIp);
         }
-
-        if (order.getPaymentMethod() != PaymentMethod.VNPAY
-                || order.getStatus() != OrderStatus.PENDING_PAYMENT
-                || order.getPaymentStatus() != OrderPaymentStatus.PENDING) {
-            throw new AppException(ErrorCode.CONFLICT, "Order is not eligible for VNPay payment");
-        }
-        if (order.getTotal() == null || order.getTotal() <= 0) {
-            throw new AppException(ErrorCode.CONFLICT, "Order total must be positive");
-        }
-
-        markPendingPaymentsFailed(order.getId());
-
-        String txnRef = generateTxnRef(order.getCode());
-        Payment payment = new Payment();
-        payment.setOrder(order);
-        payment.setPaymentType(PaymentType.ORDER_FULL);
-        payment.setProvider(PaymentProvider.VNPAY);
-        payment.setTxnRef(txnRef);
-        payment.setAmount(order.getTotal());
-        payment.setStatus(PaymentStatus.PENDING);
-        paymentRepository.saveAndFlush(payment);
-
-        String paymentUrl = vnpayService.createPaymentUrl(txnRef, order.getTotal(), order.getCode(), clientIp);
-        return new VnpayCreateResponse(paymentUrl, txnRef, order.getTotal(), order.getCode());
+        return createBookingDepositVnpayPayment(userId, bookingCode, clientIp);
     }
 
     /**
@@ -120,11 +135,19 @@ public class PaymentService {
         String transactionStatus = InputValidationSupport.normalizeOptionalText(safeParams.get("vnp_TransactionStatus"));
         Long amount = parseVnpAmount(safeParams.get("vnp_Amount"));
 
-        String orderCode = txnRef == null
-                ? null
-                : paymentRepository.findByTxnRef(txnRef)
-                        .map(payment -> payment.getOrder() != null ? payment.getOrder().getCode() : null)
-                        .orElse(null);
+        String orderCode = null;
+        String bookingCode = null;
+        if (txnRef != null) {
+            Payment payment = paymentRepository.findByTxnRef(txnRef).orElse(null);
+            if (payment != null) {
+                if (payment.getOrder() != null) {
+                    orderCode = payment.getOrder().getCode();
+                }
+                if (payment.getBooking() != null) {
+                    bookingCode = payment.getBooking().getCode();
+                }
+            }
+        }
 
         boolean success = verified
                 && "00".equals(responseCode)
@@ -139,11 +162,11 @@ public class PaymentService {
             message = "Payment failed or cancelled (code: " + (responseCode != null ? responseCode : "unknown") + ")";
         }
 
-        return new VnpayReturnResponse(verified, success, orderCode, txnRef, amount, responseCode, message);
+        return new VnpayReturnResponse(verified, success, orderCode, bookingCode, txnRef, amount, responseCode, message);
     }
 
     /**
-     * Processes VNPay server-to-server IPN callbacks idempotently with pessimistic locking.
+     * Processes VNPay server-to-server IPN callbacks idempotently with canonical parent-then-payment locking.
      */
     @Transactional
     public VnpayIpnResponse handleIpn(Map<String, String> params) {
@@ -157,14 +180,16 @@ public class PaymentService {
             return new VnpayIpnResponse("01", "Order not Found");
         }
 
-        // Resolve scalar orderId before locking so canonical lock order (orders -> payments) prevents 40P01 deadlocks.
+        // Resolve scalar parent ID before locking so canonical lock order (orders/bookings -> payments) prevents 40P01 deadlocks.
         Long orderId = paymentRepository.findOrderIdByTxnRef(txnRef).orElse(null);
-        if (orderId == null) {
+        Long bookingId = orderId == null ? paymentRepository.findBookingIdByTxnRef(txnRef).orElse(null) : null;
+        if (orderId == null && bookingId == null) {
             return new VnpayIpnResponse("01", "Order not Found");
         }
 
-        Order order = orderRepository.findByIdForUpdate(orderId).orElse(null);
-        if (order == null) {
+        Order order = orderId != null ? orderRepository.findByIdForUpdate(orderId).orElse(null) : null;
+        Booking booking = bookingId != null ? bookingRepository.findByIdForUpdate(bookingId).orElse(null) : null;
+        if (order == null && booking == null) {
             return new VnpayIpnResponse("01", "Order not Found");
         }
 
@@ -178,35 +203,80 @@ public class PaymentService {
             return new VnpayIpnResponse("04", "Invalid Amount");
         }
 
-        if (payment.getStatus() != PaymentStatus.PENDING || order.getStatus() != OrderStatus.PENDING_PAYMENT) {
-            return new VnpayIpnResponse("02", "Order already confirmed");
+        if (order != null) {
+            return handleOrderIpn(order, payment, safeParams);
+        }
+        return handleBookingIpn(booking, payment, safeParams);
+    }
+
+    /**
+     * Collects the remaining 70% booking balance either immediately via CASH or as a PENDING VNPay redirect URL.
+     */
+    @Transactional
+    public BalancePaymentResponse recordBookingBalancePayment(
+            String bookingCode,
+            BalancePaymentRequest request,
+            String clientIp
+    ) {
+        String normalizedCode = InputValidationSupport.normalizeOptionalText(bookingCode);
+        if (normalizedCode == null) {
+            throw new AppException(ErrorCode.NOT_FOUND, "Booking not found");
         }
 
-        payment.setRawResponse(serializeParams(safeParams));
+        Booking booking = bookingRepository.findByCodeForUpdate(normalizedCode)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
 
-        String responseCode = InputValidationSupport.normalizeOptionalText(safeParams.get("vnp_ResponseCode"));
-        String transactionStatus = InputValidationSupport.normalizeOptionalText(safeParams.get("vnp_TransactionStatus"));
+        if (!ALLOWED_BALANCE_BOOKING_STATUSES.contains(booking.getStatus())) {
+            throw new AppException(
+                    ErrorCode.CONFLICT,
+                    "Booking balance cannot be collected in status: " + booking.getStatus()
+            );
+        }
 
-        if ("00".equals(responseCode) && "00".equals(transactionStatus)) {
+        if (request == null || request.provider() == null) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Payment provider is required");
+        }
+        if (request.provider() == PaymentProvider.COD) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Only CASH or VNPAY is supported for booking balance");
+        }
+
+        long remaining = booking.getTotalAmount() - paymentRepository.sumSuccessfulAmountByBookingId(booking.getId());
+        if (remaining <= 0) {
+            throw new AppException(ErrorCode.CONFLICT, "Booking balance is already fully paid");
+        }
+
+        markPendingPaymentsFailed(
+                paymentRepository.findByBookingIdOrderByCreatedAtDesc(booking.getId()),
+                PaymentType.BOOKING_BALANCE
+        );
+
+        Payment payment = new Payment();
+        payment.setBooking(booking);
+        payment.setPaymentType(PaymentType.BOOKING_BALANCE);
+        payment.setProvider(request.provider());
+        payment.setAmount(remaining);
+
+        if (request.provider() == PaymentProvider.CASH) {
+            String txnRef = generateTxnRef("CASH", booking.getCode());
+            payment.setTxnRef(txnRef);
             payment.setStatus(PaymentStatus.SUCCESS);
-            payment.setPaidAt(Instant.now());
-            order.setStatus(OrderStatus.CONFIRMED);
-            order.setPaymentStatus(OrderPaymentStatus.PAID);
-            paymentRepository.saveAndFlush(payment);
-            orderRepository.saveAndFlush(order);
-        } else {
-            payment.setStatus(PaymentStatus.FAILED);
-            order.setStatus(OrderStatus.CANCELLED);
-            order.setPaymentStatus(OrderPaymentStatus.FAILED);
-            // Flush both entities before restoreStockForOrder invokes clearAutomatically=true bulk stock update.
-            paymentRepository.saveAndFlush(payment);
-            orderRepository.saveAndFlush(order);
-
-            String note = "Hủy/thất bại thanh toán VNPay (" + (responseCode != null ? responseCode : "unknown") + ")";
-            orderService.restoreStockForOrder(order, order.getUser(), note);
+            payment.setPaidAt(Instant.now(clock));
+            Payment saved = paymentRepository.saveAndFlush(payment);
+            return new BalancePaymentResponse(PaymentResponse.from(saved), null);
         }
 
-        return new VnpayIpnResponse("00", "Confirm Success");
+        String txnRef = generateTxnRef("VNP", booking.getCode());
+        payment.setTxnRef(txnRef);
+        payment.setStatus(PaymentStatus.PENDING);
+        Payment saved = paymentRepository.saveAndFlush(payment);
+
+        String paymentUrl = vnpayService.createPaymentUrlWithInfo(
+                txnRef,
+                remaining,
+                "Thanh toan so du lich spa " + booking.getCode(),
+                clientIp
+        );
+        return new BalancePaymentResponse(PaymentResponse.from(saved), paymentUrl);
     }
 
     /**
@@ -223,10 +293,13 @@ public class PaymentService {
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Payment not found"));
 
         boolean isStaff = role == UserRole.ADMIN || role == UserRole.SALES;
-        boolean isOwner = userId != null
+        boolean isOrderOwner = userId != null
                 && payment.getOrder() != null
                 && payment.getOrder().getUser().getId().equals(userId);
-        if (!isStaff && !isOwner) {
+        boolean isBookingCustomer = userId != null
+                && payment.getBooking() != null
+                && payment.getBooking().getCustomer().getId().equals(userId);
+        if (!isStaff && !isOrderOwner && !isBookingCustomer) {
             throw new AppException(ErrorCode.FORBIDDEN, "Access denied");
         }
 
@@ -234,7 +307,7 @@ public class PaymentService {
     }
 
     /**
-     * Confirms a manual refund for a {@code REFUND_PENDING} payment and updates the linked order.
+     * Confirms a manual refund for a {@code REFUND_PENDING} order or booking payment.
      */
     @Transactional
     public PaymentResponse confirmRefund(Long paymentId) {
@@ -242,12 +315,17 @@ public class PaymentService {
             throw new AppException(ErrorCode.NOT_FOUND, "Payment not found");
         }
 
-        // Lock Order before Payment to enforce canonical lock order (orders -> payments).
+        // Lock parent (Order or Booking) before Payment to enforce canonical lock order.
         Long orderId = paymentRepository.findOrderIdById(paymentId).orElse(null);
+        Long bookingId = orderId == null ? paymentRepository.findBookingIdById(paymentId).orElse(null) : null;
+
         Order order = null;
         if (orderId != null) {
             order = orderRepository.findByIdForUpdate(orderId)
                     .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Order not found"));
+        } else if (bookingId != null) {
+            bookingRepository.findByIdForUpdate(bookingId)
+                    .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
         }
 
         Payment payment = paymentRepository.findByIdForUpdate(paymentId)
@@ -270,11 +348,165 @@ public class PaymentService {
         return PaymentResponse.from(saved);
     }
 
-    private void markPendingPaymentsFailed(Long orderId) {
-        List<Payment> existing = paymentRepository.findByOrderIdOrderByCreatedAtDesc(orderId);
+    private VnpayCreateResponse createOrderVnpayPayment(Long userId, String orderCode, String clientIp) {
+        Order order = orderRepository.findByCodeForUpdate(orderCode)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Order not found"));
+        if (!order.getUser().getId().equals(userId)) {
+            throw new AppException(ErrorCode.NOT_FOUND, "Order not found");
+        }
+
+        if (order.getPaymentMethod() != PaymentMethod.VNPAY
+                || order.getStatus() != OrderStatus.PENDING_PAYMENT
+                || order.getPaymentStatus() != OrderPaymentStatus.PENDING) {
+            throw new AppException(ErrorCode.CONFLICT, "Order is not eligible for VNPay payment");
+        }
+        if (order.getTotal() == null || order.getTotal() <= 0) {
+            throw new AppException(ErrorCode.CONFLICT, "Order total must be positive");
+        }
+
+        markPendingPaymentsFailed(paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.getId()), null);
+
+        String txnRef = generateTxnRef("VNP", order.getCode());
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setPaymentType(PaymentType.ORDER_FULL);
+        payment.setProvider(PaymentProvider.VNPAY);
+        payment.setTxnRef(txnRef);
+        payment.setAmount(order.getTotal());
+        payment.setStatus(PaymentStatus.PENDING);
+        paymentRepository.saveAndFlush(payment);
+
+        String paymentUrl = vnpayService.createPaymentUrl(txnRef, order.getTotal(), order.getCode(), clientIp);
+        return new VnpayCreateResponse(paymentUrl, txnRef, order.getTotal(), order.getCode(), null);
+    }
+
+    private VnpayCreateResponse createBookingDepositVnpayPayment(Long userId, String bookingCode, String clientIp) {
+        Booking booking = bookingRepository.findByCodeForUpdate(bookingCode)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+        if (!booking.getCustomer().getId().equals(userId)) {
+            throw new AppException(ErrorCode.NOT_FOUND, "Booking not found");
+        }
+
+        Instant now = Instant.now(clock);
+        if (booking.getStatus() != BookingStatus.PENDING_DEPOSIT
+                || booking.getHoldExpiresAt() == null
+                || booking.getHoldExpiresAt().isBefore(now)) {
+            throw new AppException(ErrorCode.CONFLICT, "Booking is not eligible for deposit payment");
+        }
+        if (booking.getDepositAmount() == null || booking.getDepositAmount() <= 0) {
+            throw new AppException(ErrorCode.CONFLICT, "Booking deposit amount must be positive");
+        }
+
+        markPendingPaymentsFailed(
+                paymentRepository.findByBookingIdOrderByCreatedAtDesc(booking.getId()),
+                PaymentType.BOOKING_DEPOSIT
+        );
+
+        String txnRef = generateTxnRef("VNP", booking.getCode());
+        Payment payment = new Payment();
+        payment.setBooking(booking);
+        payment.setPaymentType(PaymentType.BOOKING_DEPOSIT);
+        payment.setProvider(PaymentProvider.VNPAY);
+        payment.setTxnRef(txnRef);
+        payment.setAmount(booking.getDepositAmount());
+        payment.setStatus(PaymentStatus.PENDING);
+        paymentRepository.saveAndFlush(payment);
+
+        String paymentUrl = vnpayService.createPaymentUrlWithInfo(
+                txnRef,
+                booking.getDepositAmount(),
+                "Thanh toan coc lich spa " + booking.getCode(),
+                clientIp
+        );
+        return new VnpayCreateResponse(paymentUrl, txnRef, booking.getDepositAmount(), null, booking.getCode());
+    }
+
+    private VnpayIpnResponse handleOrderIpn(Order order, Payment payment, Map<String, String> safeParams) {
+        if (payment.getStatus() != PaymentStatus.PENDING || order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+            return new VnpayIpnResponse("02", "Order already confirmed");
+        }
+
+        payment.setRawResponse(serializeParams(safeParams));
+
+        String responseCode = InputValidationSupport.normalizeOptionalText(safeParams.get("vnp_ResponseCode"));
+        String transactionStatus = InputValidationSupport.normalizeOptionalText(safeParams.get("vnp_TransactionStatus"));
+
+        if ("00".equals(responseCode) && "00".equals(transactionStatus)) {
+            payment.setStatus(PaymentStatus.SUCCESS);
+            payment.setPaidAt(Instant.now(clock));
+            order.setStatus(OrderStatus.CONFIRMED);
+            order.setPaymentStatus(OrderPaymentStatus.PAID);
+            paymentRepository.saveAndFlush(payment);
+            orderRepository.saveAndFlush(order);
+        } else {
+            payment.setStatus(PaymentStatus.FAILED);
+            order.setStatus(OrderStatus.CANCELLED);
+            order.setPaymentStatus(OrderPaymentStatus.FAILED);
+            // Flush both entities before restoreStockForOrder invokes clearAutomatically=true bulk stock update.
+            paymentRepository.saveAndFlush(payment);
+            orderRepository.saveAndFlush(order);
+
+            String note = "Hủy/thất bại thanh toán VNPay (" + (responseCode != null ? responseCode : "unknown") + ")";
+            orderService.restoreStockForOrder(order, order.getUser(), note);
+        }
+
+        return new VnpayIpnResponse("00", "Confirm Success");
+    }
+
+    private VnpayIpnResponse handleBookingIpn(Booking booking, Payment payment, Map<String, String> safeParams) {
+        if (payment.getStatus() != PaymentStatus.PENDING) {
+            return new VnpayIpnResponse("02", "Order already confirmed");
+        }
+
+        payment.setRawResponse(serializeParams(safeParams));
+
+        String responseCode = InputValidationSupport.normalizeOptionalText(safeParams.get("vnp_ResponseCode"));
+        String transactionStatus = InputValidationSupport.normalizeOptionalText(safeParams.get("vnp_TransactionStatus"));
+        boolean gatewaySuccess = "00".equals(responseCode) && "00".equals(transactionStatus);
+
+        if (payment.getPaymentType() == PaymentType.BOOKING_DEPOSIT) {
+            if (booking.getStatus() != BookingStatus.PENDING_DEPOSIT) {
+                // Never resurrect an EXPIRED or CANCELLED booking on a late deposit IPN.
+                payment.setStatus(PaymentStatus.FAILED);
+                paymentRepository.saveAndFlush(payment);
+                return new VnpayIpnResponse("02", "Order already confirmed");
+            }
+            if (gatewaySuccess) {
+                payment.setStatus(PaymentStatus.SUCCESS);
+                payment.setPaidAt(Instant.now(clock));
+                booking.setStatus(BookingStatus.CONFIRMED);
+            } else {
+                // Leave booking in PENDING_DEPOSIT so customer can retry before holdExpiresAt.
+                payment.setStatus(PaymentStatus.FAILED);
+            }
+        } else if (payment.getPaymentType() == PaymentType.BOOKING_BALANCE) {
+            if (!ALLOWED_BALANCE_BOOKING_STATUSES.contains(booking.getStatus())) {
+                payment.setStatus(PaymentStatus.FAILED);
+                paymentRepository.saveAndFlush(payment);
+                return new VnpayIpnResponse("02", "Order already confirmed");
+            }
+            if (gatewaySuccess) {
+                payment.setStatus(PaymentStatus.SUCCESS);
+                payment.setPaidAt(Instant.now(clock));
+            } else {
+                payment.setStatus(PaymentStatus.FAILED);
+            }
+        } else {
+            payment.setStatus(PaymentStatus.FAILED);
+            paymentRepository.saveAndFlush(payment);
+            return new VnpayIpnResponse("02", "Order already confirmed");
+        }
+
+        paymentRepository.saveAndFlush(payment);
+        bookingRepository.saveAndFlush(booking);
+        return new VnpayIpnResponse("00", "Confirm Success");
+    }
+
+    private void markPendingPaymentsFailed(List<Payment> existing, PaymentType typeFilter) {
         List<Payment> toUpdate = new ArrayList<>();
         for (Payment payment : existing) {
-            if (payment.getStatus() == PaymentStatus.PENDING) {
+            if (payment.getStatus() == PaymentStatus.PENDING
+                    && (typeFilter == null || payment.getPaymentType() == typeFilter)) {
                 payment.setStatus(PaymentStatus.FAILED);
                 toUpdate.add(payment);
             }
@@ -310,10 +542,10 @@ public class PaymentService {
         }
     }
 
-    private static String generateTxnRef(String orderCode) {
+    private static String generateTxnRef(String prefix, String code) {
         byte[] randomBytes = new byte[4];
         SECURE_RANDOM.nextBytes(randomBytes);
-        String candidate = "VNP-" + orderCode.toUpperCase(Locale.ROOT) + "-" + UPPER_HEX.formatHex(randomBytes);
+        String candidate = prefix + "-" + code.toUpperCase(Locale.ROOT) + "-" + UPPER_HEX.formatHex(randomBytes);
         return candidate.length() <= 64 ? candidate : candidate.substring(0, 64);
     }
 }

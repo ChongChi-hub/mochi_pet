@@ -48,9 +48,16 @@ public class VnpayService {
     }
 
     /**
-     * Builds a signed VNPay 2.1.0 checkout redirect URL for the given transaction reference and VND amount.
+     * Builds a signed VNPay 2.1.0 checkout redirect URL for an order with default Vietnamese description.
      */
     public String createPaymentUrl(String txnRef, long amount, String orderCode, String clientIp) {
+        return createPaymentUrlWithInfo(txnRef, amount, "Thanh toan don hang " + orderCode, clientIp);
+    }
+
+    /**
+     * Builds a signed VNPay 2.1.0 checkout redirect URL for the given transaction reference, VND amount, and info.
+     */
+    public String createPaymentUrlWithInfo(String txnRef, long amount, String orderInfo, String clientIp) {
         String tmnCode = requireConfigured(properties.getTmnCode(), "tmnCode");
         String payUrl = requireConfigured(properties.getPayUrl(), "payUrl");
         String returnUrl = requireConfigured(properties.getReturnUrl(), "returnUrl");
@@ -67,7 +74,7 @@ public class VnpayService {
         params.put("vnp_Amount", String.valueOf(Math.multiplyExact(amount, 100L)));
         putIfNonBlank(params, "vnp_CurrCode", properties.getCurrCode());
         putIfNonBlank(params, "vnp_TxnRef", txnRef);
-        putIfNonBlank(params, "vnp_OrderInfo", "Thanh toan don hang " + orderCode);
+        putIfNonBlank(params, "vnp_OrderInfo", orderInfo);
         params.put("vnp_OrderType", "other");
         putIfNonBlank(params, "vnp_Locale", properties.getLocale());
         putIfNonBlank(params, "vnp_ReturnUrl", returnUrl);
