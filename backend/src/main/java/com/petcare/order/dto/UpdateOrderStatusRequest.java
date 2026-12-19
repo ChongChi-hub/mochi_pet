@@ -1,0 +1,13 @@
+package com.petcare.order.dto;
+
+import com.petcare.order.domain.OrderStatus;
+import jakarta.validation.constraints.NotNull;
+
+/**
+ * Request payload for updating an order's lifecycle status by admin or sales staff.
+ */
+public record UpdateOrderStatusRequest(
+        @NotNull(message = "Order status is required")
+        OrderStatus status
+) {
+}
