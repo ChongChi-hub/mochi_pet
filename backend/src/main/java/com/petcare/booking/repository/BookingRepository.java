@@ -40,6 +40,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
 
     List<Booking> findByStatusAndHoldExpiresAtBefore(BookingStatus status, Instant cutoff);
 
+    List<Booking> findByStatusAndHoldExpiresAtBeforeOrderByIdAsc(BookingStatus status, Instant cutoff);
+
     @Query("""
             SELECT b FROM Booking b
             WHERE b.groomer.id = :groomerId

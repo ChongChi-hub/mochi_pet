@@ -339,6 +339,27 @@ class ServiceAndAvailabilityIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
 
+        // Invalid price rule (maxWeightKg >= 1000.00 or > 2 decimals) -> 400 VALIDATION_ERROR (not 500 DB overflow)
+        Map<String, Object> oversizedRulePayload = new LinkedHashMap<>(invalidRulePayload);
+        oversizedRulePayload.put("minWeightKg", new BigDecimal("0.00"));
+        oversizedRulePayload.put("maxWeightKg", new BigDecimal("1000.00"));
+        mockMvc.perform(post("/api/v1/admin/price-rules")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(oversizedRulePayload)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        Map<String, Object> threeDecimalsPayload = new LinkedHashMap<>(invalidRulePayload);
+        threeDecimalsPayload.put("minWeightKg", new BigDecimal("5.001"));
+        threeDecimalsPayload.put("maxWeightKg", new BigDecimal("10.00"));
+        mockMvc.perform(post("/api/v1/admin/price-rules")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(threeDecimalsPayload)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
         // Valid price rule + update
         Map<String, Object> validRulePayload = new LinkedHashMap<>(invalidRulePayload);
         validRulePayload.put("minWeightKg", new BigDecimal("0.00"));
@@ -428,6 +449,20 @@ class ServiceAndAvailabilityIntegrationTest extends AbstractIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.accessToken()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(2));
+
+        // Nonexistent staffId -> 404 NOT_FOUND on GET and PUT /api/v1/admin/shifts/{staffId}
+        long nonexistentStaffId = 999_999_999L;
+        mockMvc.perform(get("/api/v1/admin/shifts/{staffId}", nonexistentStaffId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.accessToken()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+
+        mockMvc.perform(put("/api/v1/admin/shifts/{staffId}", nonexistentStaffId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validShifts)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
     }
 
     @Test
@@ -462,6 +497,15 @@ class ServiceAndAvailabilityIntegrationTest extends AbstractIntegrationTest {
                         .param("date", targetDate.toString())
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + sales.accessToken()))
                 .andExpect(status().isForbidden());
+
+        // Nonexistent groomerId -> 404 NOT_FOUND
+        mockMvc.perform(get("/api/v1/bookings/availability")
+                        .param("serviceId", spaService.getId().toString())
+                        .param("date", targetDate.toString())
+                        .param("groomerId", "999999999")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customer.accessToken()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
 
         // Without petId (min duration = 60): slots 09:00, 09:30, 10:00, 10:30, 11:00
         mockMvc.perform(get("/api/v1/bookings/availability")

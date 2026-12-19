@@ -650,7 +650,7 @@ public class BookingService {
     @Transactional
     public int expireOverduePendingDeposits(Instant now) {
         List<Booking> overdueCandidates = bookingRepository
-                .findByStatusAndHoldExpiresAtBefore(BookingStatus.PENDING_DEPOSIT, now);
+                .findByStatusAndHoldExpiresAtBeforeOrderByIdAsc(BookingStatus.PENDING_DEPOSIT, now);
         int expiredCount = 0;
 
         for (Booking candidate : overdueCandidates) {

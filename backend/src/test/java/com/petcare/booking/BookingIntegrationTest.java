@@ -566,10 +566,23 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         overdue = bookingRepository.saveAndFlush(overdue);
         Payment pendingPayment = saveBookingPayment(overdue, PaymentType.BOOKING_DEPOSIT, PaymentProvider.VNPAY, 54_000L, PaymentStatus.PENDING);
 
+        Booking secondOverdue = createDirectBooking("BKG-EXP-00000002", customer.user(), pet, service, groomer.user(),
+                slotStart.plus(120, ChronoUnit.MINUTES), slotStart.plus(180, ChronoUnit.MINUTES),
+                BookingStatus.PENDING_DEPOSIT, 180_000L, 54_000L);
+        secondOverdue.setHoldExpiresAt(Instant.now().minus(10, ChronoUnit.MINUTES));
+        secondOverdue = bookingRepository.saveAndFlush(secondOverdue);
+
+        List<Booking> orderedCandidates = bookingRepository
+                .findByStatusAndHoldExpiresAtBeforeOrderByIdAsc(BookingStatus.PENDING_DEPOSIT, Instant.now());
+        assertThat(orderedCandidates).extracting(Booking::getId)
+                .containsSubsequence(overdue.getId(), secondOverdue.getId());
+
         int expiredCount = bookingService.expireOverduePendingDeposits(Instant.now());
-        assertThat(expiredCount).isGreaterThanOrEqualTo(1);
+        assertThat(expiredCount).isGreaterThanOrEqualTo(2);
 
         assertThat(bookingRepository.findById(overdue.getId()).orElseThrow().getStatus())
+                .isEqualTo(BookingStatus.EXPIRED);
+        assertThat(bookingRepository.findById(secondOverdue.getId()).orElseThrow().getStatus())
                 .isEqualTo(BookingStatus.EXPIRED);
         assertThat(paymentRepository.findById(pendingPayment.getId()).orElseThrow().getStatus())
                 .isEqualTo(PaymentStatus.FAILED);

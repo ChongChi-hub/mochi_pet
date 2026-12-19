@@ -427,8 +427,9 @@ export function AdminServicesPage() {
                   </label>
                   <input
                     type="number"
-                    step="0.1"
+                    step="0.01"
                     min="0"
+                    max="999.99"
                     required
                     value={ruleForm.minWeightKg}
                     onChange={(e) =>
@@ -443,8 +444,9 @@ export function AdminServicesPage() {
                   </label>
                   <input
                     type="number"
-                    step="0.1"
+                    step="0.01"
                     min="0"
+                    max="999.99"
                     required
                     value={ruleForm.maxWeightKg}
                     onChange={(e) =>
