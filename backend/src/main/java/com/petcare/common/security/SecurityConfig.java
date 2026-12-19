@@ -76,6 +76,18 @@ public class SecurityConfig {
                                 "/api/v1/products",
                                 "/api/v1/products/**"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.DELETE,
+                                "/api/v1/admin/categories/*",
+                                "/api/v1/admin/products/*"
+                        ).hasRole("ADMIN")
+                        .requestMatchers(
+                                "/api/v1/admin/categories/**",
+                                "/api/v1/admin/brands/**",
+                                "/api/v1/admin/products/**",
+                                "/api/v1/admin/variants/**",
+                                "/api/v1/admin/inventory/**"
+                        ).hasAnyRole("ADMIN", "SALES")
+                        .requestMatchers("/api/v1/admin/users/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )

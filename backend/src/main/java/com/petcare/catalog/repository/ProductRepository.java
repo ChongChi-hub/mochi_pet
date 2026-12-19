@@ -18,6 +18,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Optional<Product> findByIdAndStatusAndDeletedAtIsNull(Long id, ProductStatus status);
 
+    Optional<Product> findBySlug(String slug);
+
     Optional<Product> findBySlugAndDeletedAtIsNull(String slug);
 
     @Query("""
@@ -42,6 +44,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> findWithCategoryAndBrandByIdIn(@Param("ids") Collection<Long> ids);
 
     boolean existsBySlug(String slug);
+
+    boolean existsByCategoryIdAndDeletedAtIsNull(Long categoryId);
 
     long countByStatusAndDeletedAtIsNull(ProductStatus status);
 }

@@ -80,7 +80,8 @@ class UploadControllerIntegrationTest extends AbstractIntegrationTest {
         List<Map<String, Object>> validRequests = List.of(
                 Map.of("folder", "pets", "contentType", "image/jpeg", "fileSizeBytes", 1L),
                 Map.of("folder", "vaccinations", "contentType", "image/png", "fileSizeBytes", 512_000L),
-                Map.of("folder", "avatars", "contentType", " IMAGE/WEBP ", "fileSizeBytes", 5_242_880L)
+                Map.of("folder", "avatars", "contentType", " IMAGE/WEBP ", "fileSizeBytes", 5_242_880L),
+                Map.of("folder", "products", "contentType", "image/jpeg", "fileSizeBytes", 1024L)
         );
 
         for (Map<String, Object> payload : validRequests) {
