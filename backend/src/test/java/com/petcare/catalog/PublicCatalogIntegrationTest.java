@@ -310,6 +310,16 @@ class PublicCatalogIntegrationTest extends AbstractIntegrationTest {
                         .param("size", "0"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.meta.size").value(1));
+
+        // Out-of-range page preserves meta.total > 0 with empty data
+        MvcResult outOfRangeResult = mockMvc.perform(get("/api/v1/products")
+                        .param("page", "99"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.page").value(99))
+                .andExpect(jsonPath("$.data.length()").value(0))
+                .andReturn();
+        JsonNode outOfRangeMeta = objectMapper.readTree(outOfRangeResult.getResponse().getContentAsString()).path("meta");
+        assertThat(outOfRangeMeta.path("total").asLong()).isGreaterThanOrEqualTo(50L);
     }
 
     @Test

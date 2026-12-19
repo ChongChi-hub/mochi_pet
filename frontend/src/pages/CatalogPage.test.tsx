@@ -247,4 +247,34 @@ describe('CatalogPage', () => {
       expect(screen.getByRole('alert').textContent).toContain('Không thể tải danh sách sản phẩm')
     })
   })
+
+  it('shows pet error notice instead of empty-pet prompt when fetching customer pets fails', async () => {
+    useAuthStore.getState().setAuth({
+      accessToken: 'jwt-customer',
+      refreshToken: 'rt-customer',
+      expiresInSeconds: 900,
+      user: {
+        id: 2,
+        email: 'customer@petcare.local',
+        fullName: 'Nguyễn Minh',
+        phone: '0901112233',
+        avatarUrl: null,
+        role: 'CUSTOMER',
+        status: 'ACTIVE',
+      },
+    })
+
+    vi.spyOn(catalogApi, 'listProducts').mockResolvedValue({
+      items: SAMPLE_PRODUCTS,
+      meta: { page: 0, size: 12, total: 2 },
+    })
+    vi.spyOn(petApi, 'listPets').mockRejectedValueOnce(new Error('Network error'))
+
+    renderCatalogPage()
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('Không thể tải hồ sơ thú cưng')
+    })
+    expect(screen.queryByText(/Bạn chưa thêm hồ sơ thú cưng nào/i)).toBeNull()
+  })
 })

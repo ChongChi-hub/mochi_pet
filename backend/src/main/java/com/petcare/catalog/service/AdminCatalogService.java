@@ -147,7 +147,7 @@ public class AdminCatalogService {
 
         Page<Long> idPage = adminProductSearchRepository.searchAdminProductIds(status, normalizedQuery, pageable);
         if (idPage.isEmpty()) {
-            return Page.empty(pageable);
+            return new PageImpl<>(List.of(), pageable, idPage.getTotalElements());
         }
 
         List<Long> productIds = idPage.getContent();

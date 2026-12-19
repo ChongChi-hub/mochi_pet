@@ -260,6 +260,17 @@ class AdminCatalogIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data[0].id").value(productId))
                 .andExpect(jsonPath("$.data[0].status").value("HIDDEN"));
 
+        // Out-of-range page preserves meta.total > 0 with empty data
+        mockMvc.perform(get("/api/v1/admin/products")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + salesToken)
+                        .param("status", "HIDDEN")
+                        .param("q", suffix)
+                        .param("page", "99"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.page").value(99))
+                .andExpect(jsonPath("$.meta.total").value(1))
+                .andExpect(jsonPath("$.data.length()").value(0));
+
         // Toggle back to ACTIVE
         mockMvc.perform(put("/api/v1/admin/products/{id}/status", productId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + salesToken)

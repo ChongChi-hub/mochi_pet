@@ -206,7 +206,13 @@ export function CatalogPage() {
               <p className="mt-3 text-xs text-[#4A636C]">Đang tải hồ sơ thú cưng...</p>
             )}
 
-            {!petsQuery.isLoading && pets.length === 0 && (
+            {petsQuery.isError && (
+              <p role="alert" className="mt-3 text-xs font-medium text-[#9A3412]">
+                Không thể tải hồ sơ thú cưng lúc này. Bạn vẫn có thể lọc dị ứng thủ công bên dưới.
+              </p>
+            )}
+
+            {!petsQuery.isLoading && !petsQuery.isError && pets.length === 0 && (
               <p className="mt-3 text-xs text-[#4A636C]">
                 Bạn chưa thêm hồ sơ thú cưng nào. Thêm bé cưng để dùng tính năng lọc dị ứng một chạm.
               </p>

@@ -110,6 +110,7 @@ export function AdminInventoryPage() {
     if (!importItem) return
     const qty = Number(importQty)
     if (!Number.isInteger(qty) || qty <= 0) {
+      setActionMsg(null)
       setActionErr('Số lượng nhập kho phải là số nguyên lớn hơn 0.')
       return
     }
@@ -125,10 +126,12 @@ export function AdminInventoryPage() {
     if (!adjustItem) return
     const delta = Number(adjustDelta)
     if (!Number.isInteger(delta) || delta === 0) {
+      setActionMsg(null)
       setActionErr('Biến động điều chỉnh (delta) phải là số nguyên khác 0.')
       return
     }
     if (!adjustNote.trim()) {
+      setActionMsg(null)
       setActionErr('Vui lòng nhập ghi chú lý do điều chỉnh tồn kho.')
       return
     }

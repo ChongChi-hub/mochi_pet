@@ -242,4 +242,92 @@ describe('AdminCatalogPage', () => {
       )
     })
   })
+
+  it('auto-updates product and category slugs across sequential typing and stops once manually edited', async () => {
+    vi.spyOn(adminCatalogApi, 'listProducts').mockResolvedValue({
+      items: [],
+      meta: { page: 0, size: 20, total: 0 },
+    })
+    vi.spyOn(adminCatalogApi, 'createCategory').mockResolvedValueOnce({
+      id: 99,
+      name: 'Sữa tắm',
+      slug: 'custom-cat-slug',
+      parentId: null,
+      children: [],
+    })
+
+    renderAdminCatalogPage()
+    await screen.findByText(/Chưa có sản phẩm nào/i)
+
+    // Product form sequential auto-slug
+    fireEvent.click(screen.getByRole('button', { name: /Thêm sản phẩm/i }))
+    const nameInput = screen.getByLabelText(/Tên sản phẩm/i) as HTMLInputElement
+    const slugInput = screen.getByLabelText(/^Slug$/i) as HTMLInputElement
+
+    fireEvent.change(nameInput, { target: { value: 'H' } })
+    expect(slugInput.value).toBe('h')
+
+    fireEvent.change(nameInput, { target: { value: 'Hạt' } })
+    expect(slugInput.value).toBe('hat')
+
+    fireEvent.change(nameInput, { target: { value: 'Hạt Royal Canin' } })
+    expect(slugInput.value).toBe('hat-royal-canin')
+
+    // Manual slug edit stops further auto-overwrite
+    fireEvent.change(slugInput, { target: { value: 'custom-slug' } })
+    fireEvent.change(nameInput, { target: { value: 'Hạt Royal Canin Mới' } })
+    expect(slugInput.value).toBe('custom-slug')
+
+    // Quick category form sequential auto-slug
+    fireEvent.click(screen.getByRole('button', { name: /Danh mục & Thương hiệu/i }))
+    const catNameInput = screen.getByPlaceholderText(/Tên danh mục/i) as HTMLInputElement
+    const catSlugInput = screen.getByPlaceholderText(/Slug danh mục/i) as HTMLInputElement
+
+    fireEvent.change(catNameInput, { target: { value: 'S' } })
+    expect(catSlugInput.value).toBe('s')
+
+    fireEvent.change(catNameInput, { target: { value: 'Sữa' } })
+    expect(catSlugInput.value).toBe('sua')
+
+    fireEvent.change(catNameInput, { target: { value: 'Sữa tắm' } })
+    expect(catSlugInput.value).toBe('sua-tam')
+
+    fireEvent.change(catSlugInput, { target: { value: 'custom-cat-slug' } })
+    fireEvent.change(catNameInput, { target: { value: 'Sữa tắm mới' } })
+    expect(catSlugInput.value).toBe('custom-cat-slug')
+
+    // Submitting resets touched flag so next category auto-slugifies again
+    fireEvent.click(screen.getByRole('button', { name: /Lưu danh mục/i }))
+    await screen.findByRole('status')
+
+    fireEvent.change(catNameInput, { target: { value: 'Đồ chơi' } })
+    expect(catSlugInput.value).toBe('do-choi')
+  })
+
+  it('resets editingVariant when switching managingProductId between products', async () => {
+    const secondProduct: AdminProductResponse = {
+      ...SAMPLE_ADMIN_PRODUCTS[0],
+      id: 102,
+      name: 'Pate Mèo Cá Ngừ',
+      slug: 'pate-meo-ca-ngu',
+      variants: [{ id: 1009, sku: 'PM-TUNA-85G', name: 'Lon 85g', price: 45000, stockQty: 4 }],
+    }
+    vi.spyOn(adminCatalogApi, 'listProducts').mockResolvedValue({
+      items: [SAMPLE_ADMIN_PRODUCTS[0], secondProduct],
+      meta: { page: 0, size: 20, total: 2 },
+    })
+
+    renderAdminCatalogPage()
+    await screen.findByText('Hạt Royal Canin Puppy Gà & Gạo')
+
+    const manageButtons = screen.getAllByRole('button', { name: /Biến thể & Ảnh/i })
+    fireEvent.click(manageButtons[0])
+    fireEvent.click(screen.getByRole('button', { name: /Sửa SKU/i }))
+    expect(screen.getByText(/Cập nhật SKU: RC-PUP-1KG/i)).toBeTruthy()
+
+    // Switch to second product
+    fireEvent.click(manageButtons[1])
+    expect(screen.getByText(/Quản lý Biến thể & Hình ảnh — Pate Mèo Cá Ngừ/i)).toBeTruthy()
+    expect(screen.queryByText(/Cập nhật SKU:/i)).toBeNull()
+  })
 })

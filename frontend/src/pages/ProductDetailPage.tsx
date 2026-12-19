@@ -22,7 +22,7 @@ import { ALLERGEN_LABELS } from '../types/pet'
 export function ProductDetailPage() {
   const { slug = '' } = useParams()
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null)
-  const [activeImageUrl, setActiveImageUrl] = useState<string | null>(null)
+  const [activeImageId, setActiveImageId] = useState<number | null>(null)
 
   const productQuery = useQuery({
     queryKey: ['catalog', 'product', slug],
@@ -40,7 +40,7 @@ export function ProductDetailPage() {
     } else {
       setSelectedVariantId(null)
     }
-    setActiveImageUrl(product.images[0]?.url ?? null)
+    setActiveImageId(product.images[0]?.id ?? null)
   }, [product])
 
   if (productQuery.isLoading) {
@@ -78,7 +78,9 @@ export function ProductDetailPage() {
 
   const activeVariant =
     product.variants.find((v) => v.id === selectedVariantId) ?? product.variants[0] ?? null
-  const displayImage = activeImageUrl ?? product.images[0]?.url ?? null
+  const activeImage =
+    product.images.find((img) => img.id === activeImageId) ?? product.images[0] ?? null
+  const displayImage = activeImage?.url ?? null
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
@@ -110,12 +112,12 @@ export function ProductDetailPage() {
           {product.images.length > 1 && (
             <div className="grid grid-cols-4 gap-3">
               {product.images.map((img) => {
-                const active = displayImage === img.url
+                const active = activeImage?.id === img.id
                 return (
                   <button
                     key={img.id}
                     type="button"
-                    onClick={() => setActiveImageUrl(img.url)}
+                    onClick={() => setActiveImageId(img.id)}
                     className={`overflow-hidden rounded-2xl border-2 transition-all ${
                       active
                         ? 'border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]/20'

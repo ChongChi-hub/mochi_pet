@@ -57,6 +57,7 @@ export function AdminCatalogPage() {
   const [taxonomyOpen, setTaxonomyOpen] = useState(false)
   const [catName, setCatName] = useState('')
   const [catSlug, setCatSlug] = useState('')
+  const [catSlugTouched, setCatSlugTouched] = useState(false)
   const [catParentId, setCatParentId] = useState('')
   const [brandName, setBrandName] = useState('')
   const [brandLogoUrl, setBrandLogoUrl] = useState('')
@@ -66,6 +67,7 @@ export function AdminCatalogPage() {
   const [editingProduct, setEditingProduct] = useState<AdminProductResponse | null>(null)
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
+  const [productSlugTouched, setProductSlugTouched] = useState(false)
   const [categoryId, setCategoryId] = useState('')
   const [brandId, setBrandId] = useState('')
   const [description, setDescription] = useState('')
@@ -135,6 +137,7 @@ export function AdminCatalogPage() {
     setEditingProduct(null)
     setName('')
     setSlug('')
+    setProductSlugTouched(false)
     setCategoryId(flatCategories[0] ? String(flatCategories[0].id) : '')
     setBrandId('')
     setDescription('')
@@ -157,6 +160,7 @@ export function AdminCatalogPage() {
     setEditingProduct(product)
     setName(product.name)
     setSlug(product.slug)
+    setProductSlugTouched(true)
     setCategoryId(String(product.categoryId))
     setBrandId(product.brandId ? String(product.brandId) : '')
     setDescription(product.description ?? '')
@@ -178,6 +182,7 @@ export function AdminCatalogPage() {
       setActionMsg(`Đã tạo danh mục "${created.name}".`)
       setCatName('')
       setCatSlug('')
+      setCatSlugTouched(false)
       setCatParentId('')
     },
     onError: (err) => {
@@ -453,7 +458,15 @@ export function AdminCatalogPage() {
           </Link>
           <button
             type="button"
-            onClick={() => setTaxonomyOpen((prev) => !prev)}
+            onClick={() =>
+              setTaxonomyOpen((prev) => {
+                const next = !prev
+                if (next) {
+                  setCatSlugTouched(false)
+                }
+                return next
+              })
+            }
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#12303A]/15 bg-white px-4 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
           >
             <FolderPlus className="h-4 w-4 text-[var(--color-primary)]" />
@@ -531,8 +544,11 @@ export function AdminCatalogPage() {
               required
               value={catName}
               onChange={(e) => {
-                setCatName(e.target.value)
-                if (!catSlug) setCatSlug(slugifyVietnamese(e.target.value))
+                const next = e.target.value
+                setCatName(next)
+                if (!catSlugTouched) {
+                  setCatSlug(slugifyVietnamese(next))
+                }
               }}
               placeholder="Tên danh mục (VD: Sữa tắm dịu nhẹ)"
               className="h-9 w-full rounded-xl border border-[#12303A]/15 px-3 text-xs"
@@ -541,7 +557,10 @@ export function AdminCatalogPage() {
               type="text"
               required
               value={catSlug}
-              onChange={(e) => setCatSlug(e.target.value)}
+              onChange={(e) => {
+                setCatSlug(e.target.value)
+                setCatSlugTouched(true)
+              }}
               placeholder="Slug danh mục (VD: sua-tam-diu-nhe)"
               className="h-9 w-full rounded-xl border border-[#12303A]/15 px-3 text-xs"
             />
@@ -639,7 +658,7 @@ export function AdminCatalogPage() {
                   onChange={(e) => {
                     const next = e.target.value
                     setName(next)
-                    if (!editingProduct && !slug) {
+                    if (!editingProduct && !productSlugTouched) {
                       setSlug(slugifyVietnamese(next))
                     }
                   }}
@@ -659,7 +678,10 @@ export function AdminCatalogPage() {
                   type="text"
                   required
                   value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
+                  onChange={(e) => {
+                    setSlug(e.target.value)
+                    setProductSlugTouched(true)
+                  }}
                   className="h-10 w-full rounded-xl border border-[#12303A]/15 px-3 text-sm font-mono"
                 />
               </div>
@@ -1004,11 +1026,12 @@ export function AdminCatalogPage() {
 
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        setEditingVariant(null)
                         setManagingProductId((prev) =>
                           prev === product.id ? null : product.id,
                         )
-                      }
+                      }}
                       className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--color-primary)]"
                     >
                       <ImagePlus className="h-3.5 w-3.5" />
@@ -1065,7 +1088,10 @@ export function AdminCatalogPage() {
             </div>
             <button
               type="button"
-              onClick={() => setManagingProductId(null)}
+              onClick={() => {
+                setEditingVariant(null)
+                setManagingProductId(null)
+              }}
               className="rounded-xl border border-[#12303A]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#12303A]"
             >
               Đóng bảng
