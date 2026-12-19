@@ -16,3 +16,8 @@ app:
   admin:
     email: admin@petcare.local
     password: Admin@123456
+  cloudinary:
+    cloud-name: demo-cloud
+    api-key: demo-api-key
+    api-secret: demo-api-secret
+    upload-folder-prefix: mochi-pet

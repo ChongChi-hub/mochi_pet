@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Bot,
-  CalendarClock,
   CheckCircle2,
+  PawPrint,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
@@ -16,26 +16,28 @@ import { useSeasonalTheme } from '../themes/SeasonalContext'
 
 const UPCOMING_MODULES = [
   {
-    sprint: 'Sprint 2',
+    sprint: 'Sprint 2 · Đã sẵn sàng',
+    title: 'Hồ sơ thú cưng & Sổ tiêm phòng',
+    description:
+      'Quản lý hồ sơ thú cưng, cân nặng, thẻ dị ứng thực phẩm, ảnh đại diện Cloudinary và lịch sử tiêm phòng/tẩy giun nhắc lịch tự động.',
+    icon: PawPrint,
+    accentClass: 'bg-[var(--color-surface)] text-[var(--color-primary)]',
+    customerTo: '/pets',
+    customerCta: 'Mở Thú cưng của tôi',
+  },
+  {
+    sprint: 'Sprint 3',
     title: 'Cửa hàng & Dinh dưỡng an toàn',
     description:
       'Danh mục thức ăn và phụ kiện gắn nhãn thành phần dị ứng, tự động lọc theo hồ sơ thú cưng và thanh toán VNPay.',
     icon: ShoppingBag,
-    accentClass: 'bg-[var(--color-surface)] text-[var(--color-primary)]',
-  },
-  {
-    sprint: 'Sprint 3',
-    title: 'Đặt lịch Spa chống trùng giờ',
-    description:
-      'Khóa ca trực tiếp theo từng Groomer bằng Exclusion Constraint trên PostgreSQL, báo giá theo cân nặng và cập nhật tiến trình realtime.',
-    icon: CalendarClock,
     accentClass: 'bg-[#FFF0EB] text-[var(--color-accent)]',
   },
   {
     sprint: 'Sprint 4 – 5',
-    title: 'Hồ sơ thú cưng & Trợ lý AI RAG',
+    title: 'Đặt lịch Spa & Trợ lý AI RAG',
     description:
-      'Lưu lịch sử tiêm phòng, nhắc lịch tự động qua Email/WebSocket và tư vấn dinh dưỡng trích nguồn từ kho tri thức đã kiểm duyệt.',
+      'Khóa ca trực tiếp theo từng Groomer trên PostgreSQL, cập nhật tiến trình realtime và tư vấn dinh dưỡng trích nguồn từ kho tri thức.',
     icon: Bot,
     accentClass: 'bg-[#FFF7E0] text-[#9A6B00]',
   },
@@ -115,6 +117,14 @@ export function HomePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
+              {liveUser.role === 'CUSTOMER' && (
+                <Link
+                  to="/pets"
+                  className="btn-press inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-accent)] px-4 text-xs font-semibold text-white"
+                >
+                  Thú cưng của tôi
+                </Link>
+              )}
               <Link
                 to="/profile"
                 className="btn-press inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
@@ -162,10 +172,10 @@ export function HomePage() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               {isAuthenticated ? (
                 <Link
-                  to="/profile"
+                  to={liveUser?.role === 'CUSTOMER' ? '/pets' : '/profile'}
                   className="btn-press inline-flex h-12 items-center justify-center rounded-xl bg-[var(--color-accent)] px-6 text-base font-semibold text-white shadow-sm"
                 >
-                  Mở hồ sơ tài khoản
+                  {liveUser?.role === 'CUSTOMER' ? 'Quản lý thú cưng của tôi' : 'Mở hồ sơ tài khoản'}
                 </Link>
               ) : (
                 <Link
@@ -258,7 +268,15 @@ export function HomePage() {
                     </span>
                   </div>
                   <h3 className="mt-5 text-lg font-bold text-[#12303A]">{mod.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#4A636C]">{mod.description}</p>
+                  <p className="mt-2 flex-1 text-sm leading-relaxed text-[#4A636C]">{mod.description}</p>
+                  {mod.customerTo && isAuthenticated && liveUser?.role === 'CUSTOMER' && (
+                    <Link
+                      to={mod.customerTo}
+                      className="btn-press mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
+                    >
+                      {mod.customerCta}
+                    </Link>
+                  )}
                 </article>
               )
             })}
