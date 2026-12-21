@@ -18,6 +18,7 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -60,6 +61,8 @@ public class StompJwtChannelInterceptor implements ChannelInterceptor {
             authenticateConnect(message, accessor);
         } else if (accessor.getCommand() == StompCommand.SUBSCRIBE) {
             authorizeSubscribe(message, accessor);
+        } else if (accessor.getCommand() == StompCommand.SEND) {
+            throw new AccessDeniedException("Client STOMP SEND is not permitted");
         }
 
         return message;
@@ -117,15 +120,17 @@ public class StompJwtChannelInterceptor implements ChannelInterceptor {
         }
 
         if (destination.startsWith(USER_BOOKINGS_QUEUE_PREFIX)) {
-            String bookingCode = destination.substring(USER_BOOKINGS_QUEUE_PREFIX.length()).trim();
-            if (bookingCode.isEmpty() || bookingCode.contains("/")) {
+            String rawCode = destination.substring(USER_BOOKINGS_QUEUE_PREFIX.length());
+            if (rawCode.isEmpty()
+                    || rawCode.contains("/")
+                    || rawCode.chars().anyMatch(Character::isWhitespace)) {
                 throw new MessageDeliveryException(message, "Invalid booking subscription destination");
             }
             if (isStaff(authentication)) {
                 return;
             }
             Long userId = parseUserId(message, authentication);
-            if (bookingRepository.findByCodeAndCustomerId(bookingCode, userId).isEmpty()) {
+            if (bookingRepository.findByCodeAndCustomerId(rawCode, userId).isEmpty()) {
                 throw new MessageDeliveryException(message, "Access denied for booking subscription");
             }
             return;

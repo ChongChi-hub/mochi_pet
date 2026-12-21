@@ -117,6 +117,7 @@ class BookingProgressAndWebSocketIntegrationTest extends AbstractIntegrationTest
     private final List<Long> createdUserIds = new ArrayList<>();
     private final List<Long> createdServiceIds = new ArrayList<>();
     private final List<StompSession> activeSessions = new ArrayList<>();
+    private final List<WebSocketStompClient> activeClients = new ArrayList<>();
 
     @AfterEach
     void cleanUp() {
@@ -130,6 +131,15 @@ class BookingProgressAndWebSocketIntegrationTest extends AbstractIntegrationTest
             }
         }
         activeSessions.clear();
+
+        for (WebSocketStompClient client : activeClients) {
+            try {
+                client.stop();
+            } catch (Exception ignored) {
+                // Best-effort cleanup of STOMP clients
+            }
+        }
+        activeClients.clear();
 
         if (!createdUserIds.isEmpty()) {
             String placeholders = placeholders(createdUserIds.size());
@@ -206,6 +216,13 @@ class BookingProgressAndWebSocketIntegrationTest extends AbstractIntegrationTest
         Throwable error2 = foreignQueueError.get(5, TimeUnit.SECONDS);
         assertThat(error2).isNotNull();
 
+        // Customer B subscribing with trailing whitespace in booking code -> fail fast with STOMP ERROR
+        CompletableFuture<Throwable> whitespaceQueueError = new CompletableFuture<>();
+        StompSession session3 = connectStomp(customerB.token(), whitespaceQueueError);
+        session3.subscribe("/user/queue/bookings/" + foreignCode + " ", frameHandler(BookingProgressResponse.class, leakedProgress));
+        Throwable error3 = whitespaceQueueError.get(5, TimeUnit.SECONDS);
+        assertThat(error3).isNotNull();
+
         // Trigger check-in + progress on Customer B's booking and ensure Customer A received zero leaked events
         mockMvc.perform(put("/api/v1/admin/bookings/" + foreignCode + "/status")
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
@@ -215,6 +232,50 @@ class BookingProgressAndWebSocketIntegrationTest extends AbstractIntegrationTest
 
         assertThat(leakedStaffEvents.poll(300, TimeUnit.MILLISECONDS)).isNull();
         assertThat(leakedProgress.poll(300, TimeUnit.MILLISECONDS)).isNull();
+    }
+
+    @Test
+    void stompSend_rejectsClientSendFramesAndPreventsSpoofing() throws Exception {
+        TestUser attacker = createTestUser("ws.send.attacker", UserRole.CUSTOMER, UserStatus.ACTIVE);
+        TestUser victim = createTestUser("ws.send.victim", UserRole.CUSTOMER, UserStatus.ACTIVE);
+        TestUser staff = createTestUser("ws.send.staff", UserRole.GROOMER, UserStatus.ACTIVE);
+
+        CompletableFuture<Throwable> staffError = new CompletableFuture<>();
+        StompSession staffSession = connectStomp(staff.token(), staffError);
+        BlockingQueue<StaffScheduleEvent> staffQueue = new LinkedBlockingQueue<>();
+        staffSession.subscribe("/topic/staff/schedule", frameHandler(StaffScheduleEvent.class, staffQueue));
+
+        CompletableFuture<Throwable> victimError = new CompletableFuture<>();
+        StompSession victimSession = connectStomp(victim.token(), victimError);
+        BlockingQueue<NotificationResponse> victimQueue = new LinkedBlockingQueue<>();
+        victimSession.subscribe("/user/queue/notifications", frameHandler(NotificationResponse.class, victimQueue));
+
+        Thread.sleep(200);
+
+        // 1. Customer attempts to spoof StaffScheduleEvent via SEND /topic/staff/schedule
+        CompletableFuture<Throwable> sendStaffError = new CompletableFuture<>();
+        StompSession attackerSession1 = connectStomp(attacker.token(), sendStaffError);
+        attackerSession1.send(
+                "/topic/staff/schedule",
+                new StaffScheduleEvent("BKG-SPOOF", 999L, BookingStatus.COMPLETED, "SPOOFED", Instant.now())
+        );
+        Throwable err1 = sendStaffError.get(5, TimeUnit.SECONDS);
+        assertThat(err1).isNotNull();
+
+        // 2. Customer attempts to spoof NotificationResponse via SEND /user/{victimId}/queue/notifications
+        CompletableFuture<Throwable> sendUserError = new CompletableFuture<>();
+        StompSession attackerSession2 = connectStomp(attacker.token(), sendUserError);
+        attackerSession2.send(
+                "/user/" + victim.user().getId() + "/queue/notifications",
+                new NotificationResponse(999L, NotificationType.BOOKING, "Fake", "Fake", "/orders", false, Instant.now())
+        );
+        Throwable err2 = sendUserError.get(5, TimeUnit.SECONDS);
+        assertThat(err2).isNotNull();
+
+        assertThat(staffQueue.poll(300, TimeUnit.MILLISECONDS)).isNull();
+        assertThat(victimQueue.poll(300, TimeUnit.MILLISECONDS)).isNull();
+        assertThat(staffError.isDone()).isFalse();
+        assertThat(victimError.isDone()).isFalse();
     }
 
     @Test
@@ -485,6 +546,7 @@ class BookingProgressAndWebSocketIntegrationTest extends AbstractIntegrationTest
 
     private StompSession connectStomp(String token, CompletableFuture<Throwable> errorFuture) throws Exception {
         WebSocketStompClient client = createStompClient();
+        activeClients.add(client);
         StompHeaders connectHeaders = new StompHeaders();
         connectHeaders.add(HttpHeaders.AUTHORIZATION, "Bearer " + token);
 
