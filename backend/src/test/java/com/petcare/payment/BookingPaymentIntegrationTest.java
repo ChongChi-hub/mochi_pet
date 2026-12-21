@@ -1,6 +1,10 @@
 package com.petcare.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -20,14 +24,17 @@ import com.petcare.booking.repository.BookingRepository;
 import com.petcare.booking.repository.ServiceItemRepository;
 import com.petcare.booking.repository.ServicePriceRuleRepository;
 import com.petcare.booking.repository.StaffShiftRepository;
-import com.petcare.booking.service.BookingService;
 import com.petcare.common.security.JwtService;
+import com.petcare.payment.config.PayosProperties;
 import com.petcare.payment.domain.Payment;
 import com.petcare.payment.domain.PaymentProvider;
 import com.petcare.payment.domain.PaymentStatus;
 import com.petcare.payment.domain.PaymentType;
+import com.petcare.payment.dto.PayosPaymentInfo;
+import com.petcare.payment.dto.PayosPaymentLinkResult;
+import com.petcare.payment.dto.PayosWebhookRequest;
 import com.petcare.payment.repository.PaymentRepository;
-import com.petcare.payment.service.VnpayService;
+import com.petcare.payment.service.PayosService;
 import com.petcare.pet.domain.Pet;
 import com.petcare.pet.domain.PetSpecies;
 import com.petcare.pet.repository.PetRepository;
@@ -37,8 +44,6 @@ import com.petcare.user.domain.UserRole;
 import com.petcare.user.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.math.BigDecimal;
-import java.net.URI;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -47,11 +52,16 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -59,9 +69,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @AutoConfigureMockMvc
 class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
@@ -100,10 +110,10 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
     private PaymentRepository paymentRepository;
 
     @Autowired
-    private BookingService bookingService;
+    private PayosProperties payosProperties;
 
-    @Autowired
-    private VnpayService vnpayService;
+    @MockitoSpyBean
+    private PayosService payosService;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -116,6 +126,20 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
 
     private final List<Long> createdUserIds = new ArrayList<>();
     private final List<Long> createdServiceIds = new ArrayList<>();
+
+    @BeforeEach
+    void stubPayosGatewayCalls() {
+        doAnswer(invocation -> {
+            long orderCode = invocation.getArgument(0);
+            return new PayosPaymentLinkResult(
+                    orderCode,
+                    "pl-" + orderCode,
+                    "https://pay.payos.vn/web/pl-" + orderCode,
+                    "000201010212-" + orderCode,
+                    "PENDING"
+            );
+        }).when(payosService).createPaymentLink(anyLong(), anyLong(), anyString());
+    }
 
     @AfterEach
     void cleanUp() {
@@ -149,7 +173,7 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void endToEndBookingPaymentFlow_depositVnpayThenCashBalance_completesAt100PercentRevenue() throws Exception {
+    void endToEndBookingPaymentFlow_depositPayosThenCashBalance_completesAt100PercentRevenue() throws Exception {
         TestUser customer = createTestUser("bkgpay.e2e.cust", UserRole.CUSTOMER);
         TestUser otherCustomer = createTestUser("bkgpay.e2e.other", UserRole.CUSTOMER);
         TestUser groomer = createTestUser("bkgpay.e2e.groomer", UserRole.GROOMER);
@@ -165,15 +189,15 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
 
         String bookingCode = createBookingViaApi(customer, pet.getId(), service.getId(), startTime, groomer.user().getId());
 
-        // XOR validation on /vnpay/create: neither or both -> 400 VALIDATION_ERROR
-        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+        // XOR validation on /payos/create: neither or both -> 400 VALIDATION_ERROR
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
 
-        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -184,27 +208,29 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
 
         // Non-owner customer -> 404, non-CUSTOMER -> 403
-        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(otherCustomer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("bookingCode", bookingCode))))
                 .andExpect(status().isNotFound());
 
-        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(sales))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("bookingCode", bookingCode))))
                 .andExpect(status().isForbidden());
 
-        // 1. Create VNPay 30% deposit payment (90,000 VND)
-        MvcResult firstCreate = mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+        // 1. Create PayOS 30% deposit payment (90,000 VND)
+        MvcResult firstCreate = mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("bookingCode", bookingCode))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.paymentUrl").isNotEmpty())
+                .andExpect(jsonPath("$.data.checkoutUrl").isNotEmpty())
+                .andExpect(jsonPath("$.data.qrCode").isNotEmpty())
                 .andExpect(jsonPath("$.data.txnRef").isNotEmpty())
+                .andExpect(jsonPath("$.data.payosOrderCode").isNumber())
                 .andExpect(jsonPath("$.data.amount").value(90_000))
                 .andExpect(jsonPath("$.data.orderCode").doesNotExist())
                 .andExpect(jsonPath("$.data.bookingCode").value(bookingCode))
@@ -212,23 +238,16 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode createData = readData(firstCreate);
         String firstTxnRef = createData.path("txnRef").asText();
-        String paymentUrl = createData.path("paymentUrl").asText();
-        Map<String, String> urlParams = parseQueryParams(paymentUrl);
-        assertThat(urlParams.get("vnp_Amount")).isEqualTo("9000000");
-        assertThat(urlParams.get("vnp_OrderInfo")).contains(bookingCode);
-        assertThat(vnpayService.verifySignature(urlParams)).isTrue();
+        long firstPayosOrderCode = createData.path("payosOrderCode").asLong();
 
-        // Failed deposit IPN marks payment FAILED but leaves booking PENDING_DEPOSIT so customer can retry
-        Map<String, String> failedDepositIpn = vnpayService.signParams(Map.of(
-                "vnp_TmnCode", "TESTTMN1",
-                "vnp_TxnRef", firstTxnRef,
-                "vnp_Amount", "9000000",
-                "vnp_ResponseCode", "24",
-                "vnp_TransactionStatus", "02"
-        ));
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), failedDepositIpn))
+        // Failed deposit webhook marks payment FAILED but leaves booking PENDING_DEPOSIT so customer can retry
+        PayosWebhookRequest failedDepositWebhook = signedWebhook("01", "cancelled", false,
+                webhookData(firstPayosOrderCode, 90_000L, "24", "FT-DEP-FAIL"));
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(failedDepositWebhook)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("00"));
+                .andExpect(jsonPath("$.success").value(true));
 
         assertThat(paymentRepository.findByTxnRef(firstTxnRef).orElseThrow().getStatus())
                 .isEqualTo(PaymentStatus.FAILED);
@@ -236,12 +255,8 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo(BookingStatus.PENDING_DEPOSIT);
 
         // Retry create deposit payment
-        String depositTxnRef = readData(mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("bookingCode", bookingCode))))
-                .andExpect(status().isCreated())
-                .andReturn()).path("txnRef").asText();
+        long depositPayosCode = createDepositPaymentOrderCode(customer, bookingCode);
+        String depositTxnRef = String.valueOf(depositPayosCode);
 
         // GET /payments/{txnRef} allows owner, sales, admin and forbids stranger
         mockMvc.perform(get(PAYMENTS_ENDPOINT + "/" + depositTxnRef)
@@ -259,36 +274,29 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer(otherCustomer)))
                 .andExpect(status().isForbidden());
 
-        // 2. Return URL does NOT confirm booking
-        Map<String, String> signedReturn = vnpayService.signParams(Map.of(
-                "vnp_TmnCode", "TESTTMN1",
-                "vnp_Amount", "9000000",
-                "vnp_TxnRef", depositTxnRef,
-                "vnp_ResponseCode", "00",
-                "vnp_TransactionStatus", "00"
-        ));
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/return"), signedReturn))
+        // 2. Return URL with PENDING PayOS status does NOT confirm booking
+        doReturn(new PayosPaymentInfo(depositPayosCode, "pl-" + depositPayosCode, 90_000L, 0L, 90_000L, "PENDING"))
+                .when(payosService).getPaymentLinkInfo(depositPayosCode);
+        mockMvc.perform(get(PAYMENTS_ENDPOINT + "/payos/return")
+                        .param("orderCode", String.valueOf(depositPayosCode)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.verified").value(true))
-                .andExpect(jsonPath("$.data.success").value(true))
+                .andExpect(jsonPath("$.data.success").value(false))
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
                 .andExpect(jsonPath("$.data.bookingCode").value(bookingCode))
                 .andExpect(jsonPath("$.data.orderCode").doesNotExist());
 
         assertThat(bookingRepository.findByCode(bookingCode).orElseThrow().getStatus())
                 .isEqualTo(BookingStatus.PENDING_DEPOSIT);
 
-        // 3. IPN confirms booking (00 -> CONFIRMED; duplicate -> 02)
-        Map<String, String> depositSuccessIpn = vnpayService.signParams(Map.of(
-                "vnp_TmnCode", "TESTTMN1",
-                "vnp_TxnRef", depositTxnRef,
-                "vnp_Amount", "9000000",
-                "vnp_ResponseCode", "00",
-                "vnp_TransactionStatus", "00",
-                "vnp_TransactionNo", "14600001"
-        ));
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), depositSuccessIpn))
+        // 3. Webhook confirms booking (CONFIRMED; duplicate -> Order already confirmed)
+        PayosWebhookRequest depositSuccessWebhook = signedWebhook("00", "success", true,
+                webhookData(depositPayosCode, 90_000L, "00", "FT-14600001"));
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(depositSuccessWebhook)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("00"));
+                .andExpect(jsonPath("$.success").value(true));
 
         Booking confirmed = bookingRepository.findByCode(bookingCode).orElseThrow();
         assertThat(confirmed.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
@@ -296,9 +304,11 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
         assertThat(depositPayment.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
         assertThat(depositPayment.getPaidAt()).isNotNull();
 
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), depositSuccessIpn))
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(depositSuccessWebhook)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("02"));
+                .andExpect(jsonPath("$.message").value("Order already confirmed"));
 
         // 4. CONFIRMED -> CHECKED_IN -> IN_PROGRESS
         mockMvc.perform(put(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/status")
@@ -326,6 +336,7 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.paymentUrl").doesNotExist())
+                .andExpect(jsonPath("$.data.qrCode").doesNotExist())
                 .andExpect(jsonPath("$.data.payment.paymentType").value("BOOKING_BALANCE"))
                 .andExpect(jsonPath("$.data.payment.provider").value("CASH"))
                 .andExpect(jsonPath("$.data.payment.status").value("SUCCESS"))
@@ -351,30 +362,30 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void balancePayment_vnpayFlow_settlesViaIpnAndAllowsCompletion() throws Exception {
-        TestUser customer = createTestUser("bkgpay.vnp.cust", UserRole.CUSTOMER);
-        TestUser groomer = createTestUser("bkgpay.vnp.groomer", UserRole.GROOMER);
-        TestUser sales = createTestUser("bkgpay.vnp.sales", UserRole.SALES);
+    void balancePayment_payosFlow_settlesViaWebhookAndAllowsCompletion() throws Exception {
+        TestUser customer = createTestUser("bkgpay.pos.cust", UserRole.CUSTOMER);
+        TestUser groomer = createTestUser("bkgpay.pos.groomer", UserRole.GROOMER);
+        TestUser sales = createTestUser("bkgpay.pos.sales", UserRole.SALES);
 
         Pet pet = createPet(customer.user(), "Bong", PetSpecies.DOG, new BigDecimal("8.00"));
-        ServiceItem service = createServiceWithDogRule("Grooming VNP Balance", 400_000L, 60);
+        ServiceItem service = createServiceWithDogRule("Grooming PayOS Balance", 400_000L, 60);
 
         LocalDate targetDate = LocalDate.now(VN_ZONE).plusDays(2);
         saveShift(groomer.user(), (short) targetDate.getDayOfWeek().getValue(), LocalTime.of(9, 0), LocalTime.of(17, 0));
         Instant startTime = targetDate.atTime(14, 0).atZone(VN_ZONE).toInstant();
 
         String bookingCode = createBookingViaApi(customer, pet.getId(), service.getId(), startTime, groomer.user().getId());
-        String depositTxnRef = createDepositPaymentTxnRef(customer, bookingCode);
+        long depositPayosCode = createDepositPaymentOrderCode(customer, bookingCode);
 
-        // Settle 30% deposit (120,000) via IPN
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), vnpayService.signParams(Map.of(
-                        "vnp_TxnRef", depositTxnRef,
-                        "vnp_Amount", "12000000",
-                        "vnp_ResponseCode", "00",
-                        "vnp_TransactionStatus", "00"
-                ))))
+        // Settle 30% deposit (120,000) via webhook
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(signedWebhook(
+                                "00", "success", true,
+                                webhookData(depositPayosCode, 120_000L, "00", "FT-DEP-POS")
+                        ))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("00"));
+                .andExpect(jsonPath("$.success").value(true));
 
         mockMvc.perform(put(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/status")
                         .header(HttpHeaders.AUTHORIZATION, bearer(sales))
@@ -385,73 +396,72 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer(groomer)))
                 .andExpect(status().isOk());
 
-        // Create VNPAY 70% balance payment (280,000)
+        // Create PAYOS 70% balance payment (280,000)
         MvcResult firstBalance = mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
                         .header(HttpHeaders.AUTHORIZATION, bearer(sales))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"provider\":\"VNPAY\"}"))
+                        .content("{\"provider\":\"PAYOS\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.paymentUrl").isNotEmpty())
+                .andExpect(jsonPath("$.data.qrCode").isNotEmpty())
                 .andExpect(jsonPath("$.data.payment.paymentType").value("BOOKING_BALANCE"))
-                .andExpect(jsonPath("$.data.payment.provider").value("VNPAY"))
+                .andExpect(jsonPath("$.data.payment.provider").value("PAYOS"))
                 .andExpect(jsonPath("$.data.payment.status").value("PENDING"))
                 .andExpect(jsonPath("$.data.payment.amount").value(280_000))
                 .andReturn();
 
         JsonNode firstBalanceData = readData(firstBalance);
         String firstBalanceTxnRef = firstBalanceData.path("payment").path("txnRef").asText();
-        Map<String, String> balanceUrlParams = parseQueryParams(firstBalanceData.path("paymentUrl").asText());
-        assertThat(balanceUrlParams.get("vnp_Amount")).isEqualTo("28000000");
-        assertThat(vnpayService.verifySignature(balanceUrlParams)).isTrue();
+        assertThat(firstBalanceData.path("paymentUrl").asText())
+                .isEqualTo("https://pay.payos.vn/web/pl-" + firstBalanceTxnRef);
 
-        // Still 409 before balance IPN confirms
+        // Still 409 before balance webhook confirms
         mockMvc.perform(post(STAFF_BOOKINGS_ENDPOINT + "/" + bookingCode + "/complete")
                         .header(HttpHeaders.AUTHORIZATION, bearer(groomer)))
                 .andExpect(status().isConflict());
 
-        // Creating second VNPAY balance marks first PENDING balance FAILED
+        // Creating second PAYOS balance marks first PENDING balance FAILED
         MvcResult secondBalance = mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
                         .header(HttpHeaders.AUTHORIZATION, bearer(sales))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"provider\":\"VNPAY\"}"))
+                        .content("{\"provider\":\"PAYOS\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
         String failedBalanceTxnRef = readData(secondBalance).path("payment").path("txnRef").asText();
         assertThat(paymentRepository.findByTxnRef(firstBalanceTxnRef).orElseThrow().getStatus())
                 .isEqualTo(PaymentStatus.FAILED);
 
-        // Failed balance IPN (code 24) marks payment FAILED while keeping booking IN_PROGRESS for retry
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), vnpayService.signParams(Map.of(
-                        "vnp_TxnRef", failedBalanceTxnRef,
-                        "vnp_Amount", "28000000",
-                        "vnp_ResponseCode", "24",
-                        "vnp_TransactionStatus", "02"
-                ))))
+        // Failed balance webhook marks payment FAILED while keeping booking IN_PROGRESS for retry
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(signedWebhook(
+                                "01", "cancelled", false,
+                                webhookData(Long.parseLong(failedBalanceTxnRef), 280_000L, "24", "FT-BAL-FAIL")
+                        ))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("00"));
+                .andExpect(jsonPath("$.success").value(true));
         assertThat(paymentRepository.findByTxnRef(failedBalanceTxnRef).orElseThrow().getStatus())
                 .isEqualTo(PaymentStatus.FAILED);
         assertThat(bookingRepository.findByCode(bookingCode).orElseThrow().getStatus())
                 .isEqualTo(BookingStatus.IN_PROGRESS);
 
-        // Third balance attempt succeeds via IPN -> complete succeeds
+        // Third balance attempt succeeds via webhook -> complete succeeds
         MvcResult thirdBalance = mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
                         .header(HttpHeaders.AUTHORIZATION, bearer(sales))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"provider\":\"VNPAY\"}"))
+                        .content("{\"provider\":\"PAYOS\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
         String balanceTxnRef = readData(thirdBalance).path("payment").path("txnRef").asText();
 
-        // Settle 70% balance via IPN -> complete succeeds
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), vnpayService.signParams(Map.of(
-                        "vnp_TxnRef", balanceTxnRef,
-                        "vnp_Amount", "28000000",
-                        "vnp_ResponseCode", "00",
-                        "vnp_TransactionStatus", "00"
-                ))))
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(signedWebhook(
+                                "00", "success", true,
+                                webhookData(Long.parseLong(balanceTxnRef), 280_000L, "00", "FT-BAL-OK")
+                        ))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("00"));
+                .andExpect(jsonPath("$.success").value(true));
 
         Booking booking = bookingRepository.findByCode(bookingCode).orElseThrow();
         assertThat(paymentRepository.sumSuccessfulAmountByBookingId(booking.getId())).isEqualTo(400_000L);
@@ -492,16 +502,16 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
                         .content("{\"provider\":\"CASH\"}"))
                 .andExpect(status().isConflict());
 
-        // Confirm booking via deposit IPN, then test invalid COD and null provider
-        String depositTxnRef = createDepositPaymentTxnRef(customer, bookingCode);
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), vnpayService.signParams(Map.of(
-                        "vnp_TxnRef", depositTxnRef,
-                        "vnp_Amount", "6000000",
-                        "vnp_ResponseCode", "00",
-                        "vnp_TransactionStatus", "00"
-                ))))
+        // Confirm booking via deposit webhook, then test invalid COD and null provider
+        long depositPayosCode = createDepositPaymentOrderCode(customer, bookingCode);
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(signedWebhook(
+                                "00", "success", true,
+                                webhookData(depositPayosCode, 60_000L, "00", "FT-RBAC-DEP")
+                        ))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("00"));
+                .andExpect(jsonPath("$.success").value(true));
 
         mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
@@ -519,7 +529,7 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void lateDepositIpn_forExpiredBooking_doesNotResurrectAndMarksPaymentFailed() throws Exception {
+    void lateDepositWebhook_forExpiredBooking_doesNotResurrectAndMarksPaymentFailed() throws Exception {
         TestUser customer = createTestUser("bkgpay.exp.cust", UserRole.CUSTOMER);
         TestUser groomer = createTestUser("bkgpay.exp.groomer", UserRole.GROOMER);
 
@@ -530,7 +540,7 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
         saveShift(groomer.user(), (short) targetDate.getDayOfWeek().getValue(), LocalTime.of(9, 0), LocalTime.of(17, 0));
         Instant startTime = targetDate.atTime(15, 0).atZone(VN_ZONE).toInstant();
 
-        // Expired hold -> /vnpay/create rejects with 409 CONFLICT
+        // Expired hold -> /payos/create rejects with 409 CONFLICT
         Booking overdueBooking = createDirectBooking(
                 "BKG-EXP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
                 customer.user(),
@@ -545,33 +555,34 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
                 Instant.now().minus(5, ChronoUnit.MINUTES)
         );
 
-        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("bookingCode", overdueBooking.getCode()))))
                 .andExpect(status().isConflict());
 
-        // Booking transitioned to EXPIRED while a PENDING deposit payment still exists -> late 00 IPN fails payment & returns 02
+        // Booking transitioned to EXPIRED while a PENDING deposit payment still exists -> late webhook fails payment
         overdueBooking.setStatus(BookingStatus.EXPIRED);
         bookingRepository.saveAndFlush(overdueBooking);
+        long lateOrderCode = 179999999900001L;
+        String txnRef = String.valueOf(lateOrderCode);
         Payment pendingDeposit = new Payment();
         pendingDeposit.setBooking(overdueBooking);
         pendingDeposit.setPaymentType(PaymentType.BOOKING_DEPOSIT);
-        pendingDeposit.setProvider(PaymentProvider.VNPAY);
-        String txnRef = "VNP-LATE-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        pendingDeposit.setProvider(PaymentProvider.PAYOS);
         pendingDeposit.setTxnRef(txnRef);
         pendingDeposit.setAmount(60_000L);
         pendingDeposit.setStatus(PaymentStatus.PENDING);
         paymentRepository.saveAndFlush(pendingDeposit);
 
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), vnpayService.signParams(Map.of(
-                        "vnp_TxnRef", txnRef,
-                        "vnp_Amount", "6000000",
-                        "vnp_ResponseCode", "00",
-                        "vnp_TransactionStatus", "00"
-                ))))
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(signedWebhook(
+                                "00", "success", true,
+                                webhookData(lateOrderCode, 60_000L, "00", "FT-LATE")
+                        ))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("02"));
+                .andExpect(jsonPath("$.message").value("Order already confirmed"));
 
         assertThat(bookingRepository.findById(overdueBooking.getId()).orElseThrow().getStatus())
                 .isEqualTo(BookingStatus.EXPIRED);
@@ -594,16 +605,17 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
         Instant startTime = targetDate.atTime(10, 0).atZone(VN_ZONE).toInstant();
 
         String bookingCode = createBookingViaApi(customer, pet.getId(), service.getId(), startTime, groomer.user().getId());
-        String depositTxnRef = createDepositPaymentTxnRef(customer, bookingCode);
+        long depositPayosCode = createDepositPaymentOrderCode(customer, bookingCode);
+        String depositTxnRef = String.valueOf(depositPayosCode);
 
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), vnpayService.signParams(Map.of(
-                        "vnp_TxnRef", depositTxnRef,
-                        "vnp_Amount", "9000000",
-                        "vnp_ResponseCode", "00",
-                        "vnp_TransactionStatus", "00"
-                ))))
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(signedWebhook(
+                                "00", "success", true,
+                                webhookData(depositPayosCode, 90_000L, "00", "FT-REF-DEP")
+                        ))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("00"));
+                .andExpect(jsonPath("$.success").value(true));
 
         mockMvc.perform(post("/api/v1/bookings/" + bookingCode + "/cancel")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
@@ -660,14 +672,49 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
         return readData(result).path("code").asText();
     }
 
-    private String createDepositPaymentTxnRef(TestUser customer, String bookingCode) throws Exception {
-        MvcResult result = mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+    private long createDepositPaymentOrderCode(TestUser customer, String bookingCode) throws Exception {
+        MvcResult result = mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("bookingCode", bookingCode))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return readData(result).path("txnRef").asText();
+        return readData(result).path("payosOrderCode").asLong();
+    }
+
+    private Map<String, Object> webhookData(long orderCode, long amount, String code, String reference) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("orderCode", orderCode);
+        data.put("amount", amount);
+        data.put("description", "MochiPet test");
+        data.put("accountNumber", "12345678");
+        data.put("reference", reference);
+        data.put("transactionDateTime", "2026-12-21 10:00:00");
+        data.put("currency", "VND");
+        data.put("paymentLinkId", "pl-" + orderCode);
+        data.put("code", code);
+        data.put("desc", "00".equals(code) ? "success" : "cancelled");
+        return data;
+    }
+
+    private PayosWebhookRequest signedWebhook(String code, String desc, boolean success, Map<String, Object> data)
+            throws Exception {
+        TreeMap<String, String> sorted = new TreeMap<>();
+        for (Map.Entry<String, Object> entry : data.entrySet()) {
+            Object val = entry.getValue();
+            sorted.put(entry.getKey(), val == null ? "" : String.valueOf(val));
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> entry : sorted.entrySet()) {
+            if (sb.length() > 0) {
+                sb.append('&');
+            }
+            sb.append(entry.getKey()).append('=').append(entry.getValue());
+        }
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(payosProperties.getChecksumKey().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        String signature = HexFormat.of().formatHex(mac.doFinal(sb.toString().getBytes(StandardCharsets.UTF_8)));
+        return new PayosWebhookRequest(code, desc, success, data, signature);
     }
 
     private Booking createDirectBooking(
@@ -696,33 +743,6 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
         booking.setDepositAmount(depositAmount);
         booking.setHoldExpiresAt(holdExpiresAt);
         return bookingRepository.saveAndFlush(booking);
-    }
-
-    private MockHttpServletRequestBuilder withQueryParams(
-            MockHttpServletRequestBuilder builder,
-            Map<String, String> params
-    ) {
-        for (Map.Entry<String, String> entry : params.entrySet()) {
-            builder.param(entry.getKey(), entry.getValue());
-        }
-        return builder;
-    }
-
-    private Map<String, String> parseQueryParams(String url) {
-        String rawQuery = URI.create(url).getRawQuery();
-        Map<String, String> result = new LinkedHashMap<>();
-        if (rawQuery == null || rawQuery.isBlank()) {
-            return result;
-        }
-        for (String pair : rawQuery.split("&")) {
-            int idx = pair.indexOf('=');
-            if (idx > 0) {
-                String key = URLDecoder.decode(pair.substring(0, idx), StandardCharsets.US_ASCII);
-                String value = URLDecoder.decode(pair.substring(idx + 1), StandardCharsets.US_ASCII);
-                result.put(key, value);
-            }
-        }
-        return result;
     }
 
     private JsonNode readData(MvcResult result) throws Exception {

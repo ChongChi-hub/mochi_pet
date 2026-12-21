@@ -1,16 +1,16 @@
 package com.petcare.payment.dto;
 
 /**
- * Non-mutating VNPay return URL verification payload for frontend display only.
+ * PayOS return URL verification and synchronization payload for frontend display.
  */
-public record VnpayReturnResponse(
+public record PayosReturnResponse(
         boolean verified,
         boolean success,
+        String status,
         String orderCode,
         String bookingCode,
         String txnRef,
         Long amount,
-        String responseCode,
         String message
 ) {
 }

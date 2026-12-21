@@ -79,8 +79,6 @@ public class SecurityConfig {
                                 "/api/v1/products/**",
                                 "/api/v1/services",
                                 "/api/v1/services/*",
-                                "/api/v1/payments/vnpay/return",
-                                "/api/v1/payments/vnpay/ipn",
                                 "/api/v1/payments/payos/return"
                         ).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/payments/payos/webhook").permitAll()

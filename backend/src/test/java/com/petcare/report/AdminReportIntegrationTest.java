@@ -209,13 +209,13 @@ class AdminReportIntegrationTest extends AbstractIntegrationTest {
         Order codCompleted = createOrder(activeCustomer, "RPT-ORD-1-" + suffix, OrderStatus.COMPLETED, PaymentMethod.COD, OrderPaymentStatus.PAID, 420_000L, dec01MorningVn);
         createOrderPayment(codCompleted, PaymentType.ORDER_FULL, PaymentProvider.COD, PaymentStatus.SUCCESS, 420_000L, dec01MorningVn, dec01MorningVn);
 
-        // 2) VNPay PENDING_PAYMENT order -> ORDER_FULL PENDING (500_000) - MUST BE EXCLUDED
-        Order vnpayPending = createOrder(activeCustomer, "RPT-ORD-2-" + suffix, OrderStatus.PENDING_PAYMENT, PaymentMethod.VNPAY, OrderPaymentStatus.PENDING, 500_000L, dec01MorningVn);
-        createOrderPayment(vnpayPending, PaymentType.ORDER_FULL, PaymentProvider.VNPAY, PaymentStatus.PENDING, 500_000L, null, dec01MorningVn);
+        // 2) PayOS PENDING_PAYMENT order -> ORDER_FULL PENDING (500_000) - MUST BE EXCLUDED
+        Order payosPending = createOrder(activeCustomer, "RPT-ORD-2-" + suffix, OrderStatus.PENDING_PAYMENT, PaymentMethod.PAYOS, OrderPaymentStatus.PENDING, 500_000L, dec01MorningVn);
+        createOrderPayment(payosPending, PaymentType.ORDER_FULL, PaymentProvider.PAYOS, PaymentStatus.PENDING, 500_000L, null, dec01MorningVn);
 
         // 3) Cancelled order with FAILED payment -> MUST BE EXCLUDED
-        Order vnpayFailed = createOrder(activeCustomer, "RPT-ORD-3-" + suffix, OrderStatus.CANCELLED, PaymentMethod.VNPAY, OrderPaymentStatus.FAILED, 300_000L, dec02AfternoonVn);
-        createOrderPayment(vnpayFailed, PaymentType.ORDER_FULL, PaymentProvider.VNPAY, PaymentStatus.FAILED, 300_000L, null, dec02AfternoonVn);
+        Order payosFailed = createOrder(activeCustomer, "RPT-ORD-3-" + suffix, OrderStatus.CANCELLED, PaymentMethod.PAYOS, OrderPaymentStatus.FAILED, 300_000L, dec02AfternoonVn);
+        createOrderPayment(payosFailed, PaymentType.ORDER_FULL, PaymentProvider.PAYOS, PaymentStatus.FAILED, 300_000L, null, dec02AfternoonVn);
 
         // 4) Spa booking COMPLETED -> BOOKING_DEPOSIT SUCCESS (90_000) + BOOKING_BALANCE SUCCESS (210_000)
         Pet pet = createPet(activeCustomer, "Bong " + suffix);
@@ -233,7 +233,7 @@ class AdminReportIntegrationTest extends AbstractIntegrationTest {
                 dec01MorningVn.plusSeconds(3600),
                 dec01MorningVn
         );
-        createBookingPayment(completedBooking, PaymentType.BOOKING_DEPOSIT, PaymentProvider.VNPAY, PaymentStatus.SUCCESS, 90_000L, dec01MorningVn, dec01MorningVn);
+        createBookingPayment(completedBooking, PaymentType.BOOKING_DEPOSIT, PaymentProvider.PAYOS, PaymentStatus.SUCCESS, 90_000L, dec01MorningVn, dec01MorningVn);
         createBookingPayment(completedBooking, PaymentType.BOOKING_BALANCE, PaymentProvider.CASH, PaymentStatus.SUCCESS, 210_000L, dec02AfternoonVn, dec02AfternoonVn);
 
         // 5) Cancelled booking with REFUNDED deposit (150_000) -> MUST BE EXCLUDED from totalRevenue & reported in refundedAmount
@@ -250,7 +250,7 @@ class AdminReportIntegrationTest extends AbstractIntegrationTest {
                 dec02AfternoonVn.plusSeconds(3600),
                 dec02AfternoonVn
         );
-        createBookingPayment(refundedBooking, PaymentType.BOOKING_DEPOSIT, PaymentProvider.VNPAY, PaymentStatus.REFUNDED, 150_000L, dec02AfternoonVn, dec02AfternoonVn);
+        createBookingPayment(refundedBooking, PaymentType.BOOKING_DEPOSIT, PaymentProvider.PAYOS, PaymentStatus.REFUNDED, 150_000L, dec02AfternoonVn, dec02AfternoonVn);
 
         // 6) Cancelled booking with REFUND_PENDING deposit (120_000) -> MUST BE EXCLUDED from both totalRevenue and refundedAmount
         Booking refundPendingBooking = createBooking(
@@ -266,7 +266,7 @@ class AdminReportIntegrationTest extends AbstractIntegrationTest {
                 dec02AfternoonVn.plusSeconds(10800),
                 dec02AfternoonVn
         );
-        createBookingPayment(refundPendingBooking, PaymentType.BOOKING_DEPOSIT, PaymentProvider.VNPAY, PaymentStatus.REFUND_PENDING, 120_000L, dec02AfternoonVn, dec02AfternoonVn);
+        createBookingPayment(refundPendingBooking, PaymentType.BOOKING_DEPOSIT, PaymentProvider.PAYOS, PaymentStatus.REFUND_PENDING, 120_000L, dec02AfternoonVn, dec02AfternoonVn);
 
         mockMvc.perform(get("/api/v1/admin/dashboard/summary")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
@@ -321,7 +321,7 @@ class AdminReportIntegrationTest extends AbstractIntegrationTest {
                 dec02EarlyVn.plusSeconds(3600),
                 dec02EarlyVn
         );
-        createBookingPayment(booking, PaymentType.BOOKING_DEPOSIT, PaymentProvider.VNPAY, PaymentStatus.SUCCESS, 90_000L, dec02EarlyVn, dec02EarlyVn);
+        createBookingPayment(booking, PaymentType.BOOKING_DEPOSIT, PaymentProvider.PAYOS, PaymentStatus.SUCCESS, 90_000L, dec02EarlyVn, dec02EarlyVn);
         createBookingPayment(booking, PaymentType.BOOKING_BALANCE, PaymentProvider.CASH, PaymentStatus.SUCCESS, 210_000L, dec02EarlyVn.plusSeconds(1200), dec02EarlyVn);
 
         // Daily time-series with zero-filled 2025-12-03
@@ -385,13 +385,13 @@ class AdminReportIntegrationTest extends AbstractIntegrationTest {
         createOrderItem(completed, variantA, product.getName(), variantA.getName(), variantA.getSku(), 100_000L, 3);
         createOrderItem(completed, variantB, product.getName(), variantB.getName(), variantB.getSku(), 200_000L, 1);
 
-        Order confirmed = createOrder(customer, "TOP-ORD-2-" + suffix, OrderStatus.CONFIRMED, PaymentMethod.VNPAY, OrderPaymentStatus.PAID, 400_000L, dec10Vn.plusSeconds(600));
+        Order confirmed = createOrder(customer, "TOP-ORD-2-" + suffix, OrderStatus.CONFIRMED, PaymentMethod.PAYOS, OrderPaymentStatus.PAID, 400_000L, dec10Vn.plusSeconds(600));
         createOrderItem(confirmed, variantB, product.getName(), variantB.getName(), variantB.getSku(), 200_000L, 2);
 
         Order cancelled = createOrder(customer, "TOP-ORD-3-" + suffix, OrderStatus.CANCELLED, PaymentMethod.COD, OrderPaymentStatus.FAILED, 500_000L, dec10Vn.plusSeconds(1200));
         createOrderItem(cancelled, variantC, product.getName(), variantC.getName(), variantC.getSku(), 50_000L, 10);
 
-        Order pendingPayment = createOrder(customer, "TOP-ORD-4-" + suffix, OrderStatus.PENDING_PAYMENT, PaymentMethod.VNPAY, OrderPaymentStatus.PENDING, 400_000L, dec10Vn.plusSeconds(1800));
+        Order pendingPayment = createOrder(customer, "TOP-ORD-4-" + suffix, OrderStatus.PENDING_PAYMENT, PaymentMethod.PAYOS, OrderPaymentStatus.PENDING, 400_000L, dec10Vn.plusSeconds(1800));
         createOrderItem(pendingPayment, variantC, product.getName(), variantC.getName(), variantC.getSku(), 50_000L, 8);
 
         // Both B and A have 3 unitsSold; B has higher grossRevenue (600_000 > 300_000); C is excluded.

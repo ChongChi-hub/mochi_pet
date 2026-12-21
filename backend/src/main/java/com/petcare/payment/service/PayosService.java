@@ -23,6 +23,8 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -36,6 +38,7 @@ import org.springframework.web.client.RestClientException;
 @Service
 public class PayosService {
 
+    private static final Logger log = LoggerFactory.getLogger(PayosService.class);
     private static final String HMAC_SHA256 = "HmacSHA256";
     private static final HexFormat HEX_FORMAT = HexFormat.of();
     private static final long EXPIRE_SECONDS = 15L * 60L;
@@ -157,9 +160,10 @@ public class PayosService {
                     .retrieve()
                     .body(JsonNode.class);
         } catch (RestClientException ex) {
+            log.error("Failed to create PayOS payment link for orderCode={}", orderCode, ex);
             throw new AppException(
                     ErrorCode.BAD_GATEWAY,
-                    "Failed to create PayOS payment link: " + ex.getMessage()
+                    "Failed to communicate with PayOS gateway"
             );
         }
 
@@ -213,9 +217,10 @@ public class PayosService {
                     "PayOS payment link not found for orderCode: " + orderCode
             );
         } catch (RestClientException ex) {
+            log.error("Failed to query PayOS payment link for orderCode={}", orderCode, ex);
             throw new AppException(
                     ErrorCode.BAD_GATEWAY,
-                    "Failed to query PayOS payment link: " + ex.getMessage()
+                    "Failed to communicate with PayOS gateway"
             );
         }
 
@@ -301,7 +306,11 @@ public class PayosService {
     }
 
     private static String normalizeBaseUrl(String baseUrl) {
-        return baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        String normalized = baseUrl;
+        while (normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        return normalized;
     }
 
     private static String textOrNull(JsonNode node) {

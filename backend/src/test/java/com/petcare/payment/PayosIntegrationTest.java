@@ -1,6 +1,10 @@
 package com.petcare.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -27,35 +31,42 @@ import com.petcare.order.domain.OrderStatus;
 import com.petcare.order.dto.OrderDetailResponse;
 import com.petcare.order.repository.OrderRepository;
 import com.petcare.order.service.OrderService;
+import com.petcare.payment.config.PayosProperties;
 import com.petcare.payment.domain.Payment;
 import com.petcare.payment.domain.PaymentProvider;
 import com.petcare.payment.domain.PaymentStatus;
 import com.petcare.payment.domain.PaymentType;
-import com.petcare.payment.dto.VnpayIpnResponse;
+import com.petcare.payment.dto.PayosPaymentInfo;
+import com.petcare.payment.dto.PayosPaymentLinkResult;
+import com.petcare.payment.dto.PayosWebhookRequest;
+import com.petcare.payment.dto.PayosWebhookResponse;
 import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.payment.service.PaymentService;
-import com.petcare.payment.service.VnpayService;
+import com.petcare.payment.service.PayosService;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
 import com.petcare.user.domain.UserRole;
 import com.petcare.user.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
-import java.net.URI;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -63,12 +74,12 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @AutoConfigureMockMvc
-class VnpayIntegrationTest extends AbstractIntegrationTest {
+class PayosIntegrationTest extends AbstractIntegrationTest {
 
     private static final String CART_ITEMS_ENDPOINT = "/api/v1/cart/items";
     private static final String ORDERS_ENDPOINT = "/api/v1/orders";
@@ -115,13 +126,30 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
     private OrderService orderService;
 
     @Autowired
-    private VnpayService vnpayService;
+    private PayosProperties payosProperties;
+
+    @MockitoSpyBean
+    private PayosService payosService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
     private final List<Long> createdUserIds = new ArrayList<>();
     private final List<Long> createdProductIds = new ArrayList<>();
+
+    @BeforeEach
+    void stubPayosGatewayCalls() {
+        doAnswer(invocation -> {
+            long orderCode = invocation.getArgument(0);
+            return new PayosPaymentLinkResult(
+                    orderCode,
+                    "pl-" + orderCode,
+                    "https://pay.payos.vn/web/pl-" + orderCode,
+                    "000201010212-" + orderCode,
+                    "PENDING"
+            );
+        }).when(payosService).createPaymentLink(anyLong(), anyLong(), anyString());
+    }
 
     @AfterEach
     void cleanUpTestData() {
@@ -164,50 +192,50 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void createVnpayPayment_createsPendingPaymentWithValidSignedUrlAndEnforcesAuthorizationAndState() throws Exception {
-        TestUser owner = createTestUser("vnpay.owner", UserRole.CUSTOMER);
-        TestUser otherCustomer = createTestUser("vnpay.other", UserRole.CUSTOMER);
-        TestUser sales = createTestUser("vnpay.sales", UserRole.SALES);
+    void createPayosPayment_createsPendingPaymentWithQrLinkAndEnforcesAuthorizationAndState() throws Exception {
+        TestUser owner = createTestUser("payos.owner", UserRole.CUSTOMER);
+        TestUser otherCustomer = createTestUser("payos.other", UserRole.CUSTOMER);
+        TestUser sales = createTestUser("payos.sales", UserRole.SALES);
 
-        Product product = createTestProduct("Mochi VNPay Kibble", ProductStatus.ACTIVE, null);
+        Product product = createTestProduct("Mochi PayOS Kibble", ProductStatus.ACTIVE, null);
         ProductVariant variant = createVariant(product, "1.5kg", 200_000L, 10);
 
         addCartItem(owner, variant.getId(), 1); // 200k + 30k shipping = 230k
-        String vnpayOrderCode = checkoutAndReturnCode(owner, "VNPAY");
+        String payosOrderCode = checkoutAndReturnCode(owner, "PAYOS");
 
-        MvcResult createResult = mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+        MvcResult createResult = mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("orderCode", vnpayOrderCode))))
+                        .content(objectMapper.writeValueAsString(Map.of("orderCode", payosOrderCode))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.paymentUrl").isNotEmpty())
+                .andExpect(jsonPath("$.data.checkoutUrl").isNotEmpty())
+                .andExpect(jsonPath("$.data.qrCode").isNotEmpty())
+                .andExpect(jsonPath("$.data.paymentLinkId").isNotEmpty())
                 .andExpect(jsonPath("$.data.txnRef").isNotEmpty())
+                .andExpect(jsonPath("$.data.payosOrderCode").isNumber())
                 .andExpect(jsonPath("$.data.amount").value(230_000))
-                .andExpect(jsonPath("$.data.orderCode").value(vnpayOrderCode))
+                .andExpect(jsonPath("$.data.orderCode").value(payosOrderCode))
                 .andReturn();
 
         JsonNode data = readData(createResult);
-        String paymentUrl = data.path("paymentUrl").asText();
         String firstTxnRef = data.path("txnRef").asText();
-
-        Map<String, String> urlParams = parseQueryParams(paymentUrl);
-        assertThat(urlParams.get("vnp_Amount")).isEqualTo("23000000");
-        assertThat(urlParams.get("vnp_TxnRef")).isEqualTo(firstTxnRef);
-        assertThat(urlParams.get("vnp_SecureHash")).isNotBlank();
-        assertThat(vnpayService.verifySignature(urlParams)).isTrue();
+        long numericCode = data.path("payosOrderCode").asLong();
+        assertThat(firstTxnRef).isEqualTo(String.valueOf(numericCode));
+        assertThat(numericCode).isPositive();
+        assertThat(data.path("checkoutUrl").asText()).isEqualTo("https://pay.payos.vn/web/pl-" + numericCode);
 
         Payment firstPayment = paymentRepository.findByTxnRef(firstTxnRef).orElseThrow();
         assertThat(firstPayment.getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(firstPayment.getPaymentType()).isEqualTo(PaymentType.ORDER_FULL);
-        assertThat(firstPayment.getProvider()).isEqualTo(PaymentProvider.VNPAY);
+        assertThat(firstPayment.getProvider()).isEqualTo(PaymentProvider.PAYOS);
         assertThat(firstPayment.getAmount()).isEqualTo(230_000L);
 
         // Retrying create marks previous PENDING payment FAILED and creates a fresh PENDING one
-        MvcResult retryResult = mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+        MvcResult retryResult = mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("orderCode", vnpayOrderCode))))
+                        .content(objectMapper.writeValueAsString(Map.of("orderCode", payosOrderCode))))
                 .andExpect(status().isCreated())
                 .andReturn();
         String secondTxnRef = readData(retryResult).path("txnRef").asText();
@@ -218,157 +246,174 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo(PaymentStatus.PENDING);
 
         // Foreign customer -> 404
-        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(otherCustomer))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("orderCode", vnpayOrderCode))))
+                        .content(objectMapper.writeValueAsString(Map.of("orderCode", payosOrderCode))))
                 .andExpect(status().isNotFound());
 
         // Non-CUSTOMER role -> 403
-        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(sales))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("orderCode", vnpayOrderCode))))
+                        .content(objectMapper.writeValueAsString(Map.of("orderCode", payosOrderCode))))
                 .andExpect(status().isForbidden());
 
         // COD order -> 409 CONFLICT
         addCartItem(owner, variant.getId(), 1);
         String codOrderCode = checkoutAndReturnCode(owner, "COD");
-        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("orderCode", codOrderCode))))
                 .andExpect(status().isConflict());
 
-        // Cancelled (non-PENDING_PAYMENT) VNPay order -> 409 CONFLICT
-        mockMvc.perform(post(ORDERS_ENDPOINT + "/" + vnpayOrderCode + "/cancel")
+        // Cancelled (non-PENDING_PAYMENT) PayOS order -> 409 CONFLICT
+        mockMvc.perform(post(ORDERS_ENDPOINT + "/" + payosOrderCode + "/cancel")
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
                 .andExpect(status().isOk());
-        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("orderCode", vnpayOrderCode))))
+                        .content(objectMapper.writeValueAsString(Map.of("orderCode", payosOrderCode))))
                 .andExpect(status().isConflict());
     }
 
     @Test
-    void vnpayReturn_isPublicVerifiesSignatureAndDoesNotMutateDatabase() throws Exception {
-        TestUser owner = createTestUser("vnpay.ret", UserRole.CUSTOMER);
+    void payosReturn_isPublicVerifiesViaPayosApiAndSyncsAuthoritativeTerminalStates() throws Exception {
+        TestUser owner = createTestUser("payos.ret", UserRole.CUSTOMER);
         Product product = createTestProduct("Mochi Return Toy", ProductStatus.ACTIVE, null);
         ProductVariant variant = createVariant(product, "Standard", 150_000L, 6);
 
-        addCartItem(owner, variant.getId(), 1); // 150k + 30k = 180k
-        String orderCode = checkoutAndReturnCode(owner, "VNPAY");
-        String txnRef = createVnpayTxnRef(owner, orderCode);
+        // Unknown orderCode -> verified=false, status=NOT_FOUND
+        mockMvc.perform(get(PAYMENTS_ENDPOINT + "/payos/return")
+                        .param("orderCode", "999999999999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.verified").value(false))
+                .andExpect(jsonPath("$.data.success").value(false))
+                .andExpect(jsonPath("$.data.status").value("NOT_FOUND"));
 
-        Map<String, String> signedReturn = vnpayService.signParams(Map.of(
-                "vnp_TmnCode", "TESTTMN1",
-                "vnp_Amount", "18000000",
-                "vnp_TxnRef", txnRef,
-                "vnp_ResponseCode", "00",
-                "vnp_TransactionStatus", "00",
-                "vnp_OrderInfo", "Thanh toan don hang " + orderCode
-        ));
+        addCartItem(owner, variant.getId(), 1); // 150k + 30k = 180k, stock becomes 5
+        String orderCode = checkoutAndReturnCode(owner, "PAYOS");
+        long payosOrderCode = createPayosOrderCode(owner, orderCode);
 
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/return"), signedReturn))
+        // 1. Gateway still PENDING even when cancel=true -> non-mutating
+        doReturn(new PayosPaymentInfo(payosOrderCode, "pl-" + payosOrderCode, 180_000L, 0L, 180_000L, "PENDING"))
+                .when(payosService).getPaymentLinkInfo(payosOrderCode);
+
+        mockMvc.perform(get(PAYMENTS_ENDPOINT + "/payos/return")
+                        .param("orderCode", String.valueOf(payosOrderCode))
+                        .param("cancel", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.verified").value(true))
-                .andExpect(jsonPath("$.data.success").value(true))
+                .andExpect(jsonPath("$.data.success").value(false))
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
                 .andExpect(jsonPath("$.data.orderCode").value(orderCode))
-                .andExpect(jsonPath("$.data.txnRef").value(txnRef))
-                .andExpect(jsonPath("$.data.amount").value(180_000))
-                .andExpect(jsonPath("$.data.responseCode").value("00"));
+                .andExpect(jsonPath("$.data.txnRef").value(String.valueOf(payosOrderCode)))
+                .andExpect(jsonPath("$.data.amount").value(180_000));
 
-        // Tampered hash -> verified = false, success = false
-        Map<String, String> tampered = new LinkedHashMap<>(signedReturn);
-        tampered.put("vnp_Amount", "100000");
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/return"), tampered))
+        assertThat(orderRepository.findByCode(orderCode).orElseThrow().getStatus())
+                .isEqualTo(OrderStatus.PENDING_PAYMENT);
+        assertThat(paymentRepository.findByTxnRef(String.valueOf(payosOrderCode)).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.PENDING);
+
+        // 2. Gateway returns PAID -> settles order CONFIRMED/PAID and payment SUCCESS
+        doReturn(new PayosPaymentInfo(payosOrderCode, "pl-" + payosOrderCode, 180_000L, 180_000L, 0L, "PAID"))
+                .when(payosService).getPaymentLinkInfo(payosOrderCode);
+
+        mockMvc.perform(get(PAYMENTS_ENDPOINT + "/payos/return")
+                        .param("orderCode", String.valueOf(payosOrderCode)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.verified").value(false))
-                .andExpect(jsonPath("$.data.success").value(false));
+                .andExpect(jsonPath("$.data.verified").value(true))
+                .andExpect(jsonPath("$.data.success").value(true))
+                .andExpect(jsonPath("$.data.status").value("PAID"))
+                .andExpect(jsonPath("$.data.orderCode").value(orderCode))
+                .andExpect(jsonPath("$.data.amount").value(180_000));
 
-        // Signed failed return -> verified = true, success = false
-        Map<String, String> signedFailedReturn = vnpayService.signParams(Map.of(
-                "vnp_TmnCode", "TESTTMN1",
-                "vnp_Amount", "18000000",
-                "vnp_TxnRef", txnRef,
-                "vnp_ResponseCode", "24",
-                "vnp_TransactionStatus", "02"
-        ));
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/return"), signedFailedReturn))
+        Order confirmedOrder = orderRepository.findByCode(orderCode).orElseThrow();
+        Payment paidPayment = paymentRepository.findByTxnRef(String.valueOf(payosOrderCode)).orElseThrow();
+        assertThat(confirmedOrder.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+        assertThat(confirmedOrder.getPaymentStatus()).isEqualTo(OrderPaymentStatus.PAID);
+        assertThat(paidPayment.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
+        assertThat(paidPayment.getPaidAt()).isNotNull();
+
+        // 3. Second order where PayOS reports CANCELLED -> settles CANCELLED/FAILED and restores stock
+        addCartItem(owner, variant.getId(), 1); // stock becomes 4
+        String cancelledOrderCode = checkoutAndReturnCode(owner, "PAYOS");
+        long cancelledPayosCode = createPayosOrderCode(owner, cancelledOrderCode);
+
+        doReturn(new PayosPaymentInfo(cancelledPayosCode, "pl-" + cancelledPayosCode, 180_000L, 0L, 180_000L, "CANCELLED"))
+                .when(payosService).getPaymentLinkInfo(cancelledPayosCode);
+
+        mockMvc.perform(get(PAYMENTS_ENDPOINT + "/payos/return")
+                        .param("orderCode", String.valueOf(cancelledPayosCode))
+                        .param("cancel", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.verified").value(true))
                 .andExpect(jsonPath("$.data.success").value(false))
-                .andExpect(jsonPath("$.data.responseCode").value("24"));
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"));
 
-        // Return URL MUST NOT mutate Order or Payment
-        Order unchangedOrder = orderRepository.findByCode(orderCode).orElseThrow();
-        Payment unchangedPayment = paymentRepository.findByTxnRef(txnRef).orElseThrow();
-        assertThat(unchangedOrder.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
-        assertThat(unchangedOrder.getPaymentStatus()).isEqualTo(OrderPaymentStatus.PENDING);
-        assertThat(unchangedPayment.getStatus()).isEqualTo(PaymentStatus.PENDING);
-        assertThat(unchangedPayment.getPaidAt()).isNull();
+        Order cancelledOrder = orderRepository.findByCode(cancelledOrderCode).orElseThrow();
+        Payment failedPayment = paymentRepository.findByTxnRef(String.valueOf(cancelledPayosCode)).orElseThrow();
+        assertThat(cancelledOrder.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(cancelledOrder.getPaymentStatus()).isEqualTo(OrderPaymentStatus.FAILED);
+        assertThat(failedPayment.getStatus()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(productVariantRepository.findById(variant.getId()).orElseThrow().getStockQty()).isEqualTo(5);
     }
 
     @Test
-    void vnpayIpn_validatesSignatureTxnRefAmountAndIsIdempotentOnSuccess() throws Exception {
-        TestUser owner = createTestUser("vnpay.ipn.ok", UserRole.CUSTOMER);
-        Product product = createTestProduct("Mochi IPN Treats", ProductStatus.ACTIVE, null);
+    void payosWebhook_validatesRealHmacSignatureAmountAndIsIdempotentOnSuccess() throws Exception {
+        TestUser owner = createTestUser("payos.wh.ok", UserRole.CUSTOMER);
+        Product product = createTestProduct("Mochi Webhook Treats", ProductStatus.ACTIVE, null);
         ProductVariant variant = createVariant(product, "Pack", 550_000L, 8);
 
         addCartItem(owner, variant.getId(), 1); // 550k >= 500k -> shipping = 0, total = 550k
-        String orderCode = checkoutAndReturnCode(owner, "VNPAY");
-        String txnRef = createVnpayTxnRef(owner, orderCode);
+        String orderCode = checkoutAndReturnCode(owner, "PAYOS");
+        long payosOrderCode = createPayosOrderCode(owner, orderCode);
+        String txnRef = String.valueOf(payosOrderCode);
 
-        // 1. Invalid signature -> RspCode = "97"
-        Map<String, String> badSignature = new LinkedHashMap<>();
-        badSignature.put("vnp_TxnRef", txnRef);
-        badSignature.put("vnp_Amount", "55000000");
-        badSignature.put("vnp_ResponseCode", "00");
-        badSignature.put("vnp_TransactionStatus", "00");
-        badSignature.put("vnp_SecureHash", "0000deadbeef");
+        // 1. Invalid HMAC signature -> 400 VALIDATION_ERROR
+        PayosWebhookRequest badSignature = new PayosWebhookRequest(
+                "00",
+                "success",
+                true,
+                webhookData(payosOrderCode, 550_000L, "00", "FT-BAD"),
+                "0000deadbeef"
+        );
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(badSignature)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
 
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), badSignature))
+        // 2. Unknown orderCode with valid HMAC -> 200 OK {success: false}
+        PayosWebhookRequest unknownOrder = signedWebhook("00", "success", true,
+                webhookData(888888888888L, 550_000L, "00", "FT-MISSING"));
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(unknownOrder)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("97"))
-                .andExpect(jsonPath("$.success").doesNotExist());
+                .andExpect(jsonPath("$.success").value(false));
 
-        // 2. Unknown txnRef -> RspCode = "01"
-        Map<String, String> unknownTxn = vnpayService.signParams(Map.of(
-                "vnp_TxnRef", "VNP-DOES-NOT-EXIST",
-                "vnp_Amount", "55000000",
-                "vnp_ResponseCode", "00",
-                "vnp_TransactionStatus", "00"
-        ));
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), unknownTxn))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("01"));
+        // 3. Amount mismatch with valid HMAC -> 400 VALIDATION_ERROR
+        PayosWebhookRequest wrongAmount = signedWebhook("00", "success", true,
+                webhookData(payosOrderCode, 100_000L, "00", "FT-MISMATCH"));
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(wrongAmount)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
 
-        // 3. Amount mismatch -> RspCode = "04"
-        Map<String, String> wrongAmount = vnpayService.signParams(Map.of(
-                "vnp_TxnRef", txnRef,
-                "vnp_Amount", "10000000",
-                "vnp_ResponseCode", "00",
-                "vnp_TransactionStatus", "00"
-        ));
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), wrongAmount))
+        // 4. Valid success webhook -> 200 OK {success: true} + CONFIRMED + PAID + SUCCESS + rawResponse
+        PayosWebhookRequest validSuccess = signedWebhook("00", "success", true,
+                webhookData(payosOrderCode, 550_000L, "00", "FT-14599999"));
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validSuccess)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("04"));
-
-        // 4. Valid success IPN -> RspCode = "00" + CONFIRMED + PAID + SUCCESS + rawResponse
-        Map<String, String> validSuccess = vnpayService.signParams(Map.of(
-                "vnp_TmnCode", "TESTTMN1",
-                "vnp_TxnRef", txnRef,
-                "vnp_Amount", "55000000",
-                "vnp_ResponseCode", "00",
-                "vnp_TransactionStatus", "00",
-                "vnp_TransactionNo", "14599999"
-        ));
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), validSuccess))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("00"))
-                .andExpect(jsonPath("$.Message").value("Confirm Success"));
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("Webhook processed"));
 
         Order confirmedOrder = orderRepository.findByCode(orderCode).orElseThrow();
         Payment succeededPayment = paymentRepository.findByTxnRef(txnRef).orElseThrow();
@@ -376,43 +421,43 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
         assertThat(confirmedOrder.getPaymentStatus()).isEqualTo(OrderPaymentStatus.PAID);
         assertThat(succeededPayment.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
         assertThat(succeededPayment.getPaidAt()).isNotNull();
-        assertThat(succeededPayment.getRawResponse()).contains("14599999");
+        assertThat(succeededPayment.getRawResponse()).contains("FT-14599999");
 
         Instant firstPaidAt = succeededPayment.getPaidAt();
 
-        // 5. Replayed/duplicate IPN -> RspCode = "02" and no second mutation
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), validSuccess))
+        // 5. Replayed/duplicate webhook -> 200 OK {success: true, message: "Order already confirmed"} and no second mutation
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validSuccess)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("02"))
-                .andExpect(jsonPath("$.Message").value("Order already confirmed"));
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.message").value("Order already confirmed"));
 
         assertThat(paymentRepository.findByTxnRef(txnRef).orElseThrow().getPaidAt()).isEqualTo(firstPaidAt);
         assertThat(productVariantRepository.findById(variant.getId()).orElseThrow().getStockQty()).isEqualTo(7);
     }
 
     @Test
-    void vnpayIpn_failedPaymentCancelsOrderRestoresStockAndRecordsCancelMovement() throws Exception {
-        TestUser owner = createTestUser("vnpay.ipn.fail", UserRole.CUSTOMER);
+    void payosWebhook_failedPaymentCancelsOrderRestoresStockAndRecordsCancelMovement() throws Exception {
+        TestUser owner = createTestUser("payos.wh.fail", UserRole.CUSTOMER);
         Product product = createTestProduct("Mochi Failed Bed", ProductStatus.ACTIVE, null);
         ProductVariant variant = createVariant(product, "Large", 300_000L, 5);
 
         addCartItem(owner, variant.getId(), 2); // 600k -> free shipping, stock becomes 3
-        String orderCode = checkoutAndReturnCode(owner, "VNPAY");
-        String txnRef = createVnpayTxnRef(owner, orderCode);
+        String orderCode = checkoutAndReturnCode(owner, "PAYOS");
+        long payosOrderCode = createPayosOrderCode(owner, orderCode);
+        String txnRef = String.valueOf(payosOrderCode);
 
         assertThat(productVariantRepository.findById(variant.getId()).orElseThrow().getStockQty()).isEqualTo(3);
 
-        Map<String, String> failedIpn = vnpayService.signParams(Map.of(
-                "vnp_TmnCode", "TESTTMN1",
-                "vnp_TxnRef", txnRef,
-                "vnp_Amount", "60000000",
-                "vnp_ResponseCode", "24",
-                "vnp_TransactionStatus", "02"
-        ));
+        PayosWebhookRequest failedWebhook = signedWebhook("01", "cancelled", false,
+                webhookData(payosOrderCode, 600_000L, "24", "FT-FAIL-24"));
 
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), failedIpn))
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(failedWebhook)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("00"));
+                .andExpect(jsonPath("$.success").value(true));
 
         Order cancelledOrder = orderRepository.findByCode(orderCode).orElseThrow();
         Payment failedPayment = paymentRepository.findByTxnRef(txnRef).orElseThrow();
@@ -431,25 +476,27 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
         assertThat(cancelMovements.get(0).getDelta()).isEqualTo(2);
         assertThat(cancelMovements.get(0).getRefId()).isEqualTo(cancelledOrder.getId());
 
-        // Replaying failed IPN must be idempotent (02) without double-restoring stock
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), failedIpn))
+        // Replaying failed webhook must be idempotent without double-restoring stock
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(failedWebhook)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("02"));
+                .andExpect(jsonPath("$.message").value("Order already confirmed"));
         assertThat(productVariantRepository.findById(variant.getId()).orElseThrow().getStockQty()).isEqualTo(5);
     }
 
     @Test
     void getPayment_allowsOwnerAdminSalesAndRejectsOtherCustomer() throws Exception {
-        TestUser owner = createTestUser("vnpay.get.owner", UserRole.CUSTOMER);
-        TestUser stranger = createTestUser("vnpay.get.stranger", UserRole.CUSTOMER);
-        TestUser sales = createTestUser("vnpay.get.sales", UserRole.SALES);
-        TestUser admin = createTestUser("vnpay.get.admin", UserRole.ADMIN);
+        TestUser owner = createTestUser("payos.get.owner", UserRole.CUSTOMER);
+        TestUser stranger = createTestUser("payos.get.stranger", UserRole.CUSTOMER);
+        TestUser sales = createTestUser("payos.get.sales", UserRole.SALES);
+        TestUser admin = createTestUser("payos.get.admin", UserRole.ADMIN);
 
         Product product = createTestProduct("Mochi Collar", ProductStatus.ACTIVE, null);
         ProductVariant variant = createVariant(product, "Small", 100_000L, 4);
         addCartItem(owner, variant.getId(), 1);
-        String orderCode = checkoutAndReturnCode(owner, "VNPAY");
-        String txnRef = createVnpayTxnRef(owner, orderCode);
+        String orderCode = checkoutAndReturnCode(owner, "PAYOS");
+        String txnRef = String.valueOf(createPayosOrderCode(owner, orderCode));
 
         mockMvc.perform(get(PAYMENTS_ENDPOINT + "/" + txnRef)
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
@@ -473,33 +520,31 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer(stranger)))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(get(PAYMENTS_ENDPOINT + "/VNP-MISSING-999")
+        mockMvc.perform(get(PAYMENTS_ENDPOINT + "/999999999999")
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void adminConfirmRefund_requiresAdminTransitionsRefundPendingAndRejectsInvalidStates() throws Exception {
-        TestUser owner = createTestUser("vnpay.ref.owner", UserRole.CUSTOMER);
-        TestUser sales = createTestUser("vnpay.ref.sales", UserRole.SALES);
-        TestUser admin = createTestUser("vnpay.ref.admin", UserRole.ADMIN);
+        TestUser owner = createTestUser("payos.ref.owner", UserRole.CUSTOMER);
+        TestUser sales = createTestUser("payos.ref.sales", UserRole.SALES);
+        TestUser admin = createTestUser("payos.ref.admin", UserRole.ADMIN);
 
         Product product = createTestProduct("Mochi Refund Bowl", ProductStatus.ACTIVE, null);
         ProductVariant variant = createVariant(product, "Medium", 250_000L, 5);
         addCartItem(owner, variant.getId(), 1);
-        String orderCode = checkoutAndReturnCode(owner, "VNPAY");
-        String txnRef = createVnpayTxnRef(owner, orderCode);
+        String orderCode = checkoutAndReturnCode(owner, "PAYOS");
+        long payosOrderCode = createPayosOrderCode(owner, orderCode);
+        String txnRef = String.valueOf(payosOrderCode);
 
-        // Confirm via IPN then cancel order -> Payment becomes REFUND_PENDING
-        Map<String, String> validSuccess = vnpayService.signParams(Map.of(
-                "vnp_TxnRef", txnRef,
-                "vnp_Amount", "28000000",
-                "vnp_ResponseCode", "00",
-                "vnp_TransactionStatus", "00"
-        ));
-        mockMvc.perform(withQueryParams(get(PAYMENTS_ENDPOINT + "/vnpay/ipn"), validSuccess))
+        PayosWebhookRequest validSuccess = signedWebhook("00", "success", true,
+                webhookData(payosOrderCode, 280_000L, "00", "FT-REFUND"));
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validSuccess)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("00"));
+                .andExpect(jsonPath("$.success").value(true));
 
         mockMvc.perform(post(ORDERS_ENDPOINT + "/" + orderCode + "/cancel")
                         .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
@@ -538,8 +583,8 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void concurrentIpnAndCustomerCancel_noDeadlockAndConsistentState() throws Exception {
-        TestUser owner = createTestUser("vnpay.race", UserRole.CUSTOMER);
+    void concurrentWebhookAndCustomerCancel_noDeadlockAndConsistentState() throws Exception {
+        TestUser owner = createTestUser("payos.race", UserRole.CUSTOMER);
         Product product = createTestProduct("Mochi Race Toy", ProductStatus.ACTIVE, null);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -547,25 +592,20 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
             for (int round = 0; round < 5; round++) {
                 ProductVariant variant = createVariant(product, "Round-" + round, 300_000L, 10);
                 addCartItem(owner, variant.getId(), 2); // 600k -> free shipping, stock becomes 8
-                String orderCode = checkoutAndReturnCode(owner, "VNPAY");
-                String txnRef = createVnpayTxnRef(owner, orderCode);
+                String orderCode = checkoutAndReturnCode(owner, "PAYOS");
+                long payosOrderCode = createPayosOrderCode(owner, orderCode);
+                String txnRef = String.valueOf(payosOrderCode);
 
-                Map<String, String> validSuccess = vnpayService.signParams(Map.of(
-                        "vnp_TmnCode", "TESTTMN1",
-                        "vnp_TxnRef", txnRef,
-                        "vnp_Amount", "60000000",
-                        "vnp_ResponseCode", "00",
-                        "vnp_TransactionStatus", "00",
-                        "vnp_TransactionNo", "RACE-" + round
-                ));
+                PayosWebhookRequest validSuccess = signedWebhook("00", "success", true,
+                        webhookData(payosOrderCode, 600_000L, "00", "RACE-" + round));
 
                 CountDownLatch ready = new CountDownLatch(2);
                 CountDownLatch start = new CountDownLatch(1);
 
-                Future<VnpayIpnResponse> ipnFuture = pool.submit(() -> {
+                Future<PayosWebhookResponse> webhookFuture = pool.submit(() -> {
                     ready.countDown();
                     start.await();
-                    return paymentService.handleIpn(validSuccess);
+                    return paymentService.handlePayosWebhook(validSuccess);
                 });
                 Future<OrderDetailResponse> cancelFuture = pool.submit(() -> {
                     ready.countDown();
@@ -576,10 +616,11 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
                 assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
                 start.countDown();
 
-                VnpayIpnResponse ipnResponse = ipnFuture.get(15, TimeUnit.SECONDS);
+                PayosWebhookResponse webhookResponse = webhookFuture.get(15, TimeUnit.SECONDS);
                 OrderDetailResponse cancelResponse = cancelFuture.get(15, TimeUnit.SECONDS);
 
                 assertThat(cancelResponse.status()).isEqualTo(OrderStatus.CANCELLED);
+                assertThat(webhookResponse.success()).isTrue();
 
                 Order finalOrder = orderRepository.findByCode(orderCode).orElseThrow();
                 Payment finalPayment = paymentRepository.findByTxnRef(txnRef).orElseThrow();
@@ -596,14 +637,12 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
                 assertThat(cancelMovements.get(0).getDelta()).isEqualTo(2);
                 assertThat(cancelMovements.get(0).getRefId()).isEqualTo(finalOrder.getId());
 
-                if ("00".equals(ipnResponse.rspCode())) {
-                    // IPN settled CONFIRMED/PAID first, then cancel moved SUCCESS -> REFUND_PENDING
+                if ("Webhook processed".equals(webhookResponse.message())) {
                     assertThat(finalOrder.getPaymentStatus()).isEqualTo(OrderPaymentStatus.PAID);
                     assertThat(finalPayment.getStatus()).isEqualTo(PaymentStatus.REFUND_PENDING);
                     assertThat(finalPayment.getPaidAt()).isNotNull();
                 } else {
-                    // Cancel settled PENDING_PAYMENT -> CANCELLED/FAILED first, then IPN saw non-PENDING -> 02
-                    assertThat(ipnResponse.rspCode()).isEqualTo("02");
+                    assertThat(webhookResponse.message()).isEqualTo("Order already confirmed");
                     assertThat(finalOrder.getPaymentStatus()).isEqualTo(OrderPaymentStatus.FAILED);
                     assertThat(finalPayment.getStatus()).isEqualTo(PaymentStatus.FAILED);
                     assertThat(finalPayment.getPaidAt()).isNull();
@@ -614,41 +653,59 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    private String createVnpayTxnRef(TestUser customer, String orderCode) throws Exception {
-        MvcResult result = mockMvc.perform(post(PAYMENTS_ENDPOINT + "/vnpay/create")
+    private long createPayosOrderCode(TestUser customer, String orderCode) throws Exception {
+        MvcResult result = mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("orderCode", orderCode))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return readData(result).path("txnRef").asText();
+        return readData(result).path("payosOrderCode").asLong();
     }
 
-    private MockHttpServletRequestBuilder withQueryParams(
-            MockHttpServletRequestBuilder builder,
-            Map<String, String> params
-    ) {
-        for (Map.Entry<String, String> entry : params.entrySet()) {
-            builder.param(entry.getKey(), entry.getValue());
-        }
-        return builder;
+    private Map<String, Object> webhookData(long orderCode, long amount, String code, String reference) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("orderCode", orderCode);
+        data.put("amount", amount);
+        data.put("description", "MochiPet test");
+        data.put("accountNumber", "12345678");
+        data.put("reference", reference);
+        data.put("transactionDateTime", "2026-12-21 10:00:00");
+        data.put("currency", "VND");
+        data.put("paymentLinkId", "pl-" + orderCode);
+        data.put("code", code);
+        data.put("desc", "00".equals(code) ? "success" : "cancelled");
+        data.put("counterAccountBankId", null);
+        data.put("counterAccountBankName", "null");
+        data.put("counterAccountName", "undefined");
+        return data;
     }
 
-    private Map<String, String> parseQueryParams(String url) {
-        String rawQuery = URI.create(url).getRawQuery();
-        Map<String, String> result = new LinkedHashMap<>();
-        if (rawQuery == null || rawQuery.isBlank()) {
-            return result;
-        }
-        for (String pair : rawQuery.split("&")) {
-            int idx = pair.indexOf('=');
-            if (idx > 0) {
-                String key = URLDecoder.decode(pair.substring(0, idx), StandardCharsets.US_ASCII);
-                String value = URLDecoder.decode(pair.substring(idx + 1), StandardCharsets.US_ASCII);
-                result.put(key, value);
+    private PayosWebhookRequest signedWebhook(String code, String desc, boolean success, Map<String, Object> data)
+            throws Exception {
+        TreeMap<String, String> sorted = new TreeMap<>();
+        for (Map.Entry<String, Object> entry : data.entrySet()) {
+            Object val = entry.getValue();
+            String normalized;
+            if (val == null) {
+                normalized = "";
+            } else {
+                String text = String.valueOf(val);
+                normalized = ("null".equals(text) || "undefined".equals(text)) ? "" : text;
             }
+            sorted.put(entry.getKey(), normalized);
         }
-        return result;
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> entry : sorted.entrySet()) {
+            if (sb.length() > 0) {
+                sb.append('&');
+            }
+            sb.append(entry.getKey()).append('=').append(entry.getValue());
+        }
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(payosProperties.getChecksumKey().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        String signature = HexFormat.of().formatHex(mac.doFinal(sb.toString().getBytes(StandardCharsets.UTF_8)));
+        return new PayosWebhookRequest(code, desc, success, data, signature);
     }
 
     private void addCartItem(TestUser customer, Long variantId, int quantity) throws Exception {
@@ -708,8 +765,8 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
         Product product = new Product();
         product.setCategory(category);
         product.setName(name);
-        product.setSlug("test-vnpay-" + suffix);
-        product.setDescription("Test product for VNPay integration tests");
+        product.setSlug("test-payos-" + suffix);
+        product.setDescription("Test product for PayOS integration tests");
         product.setTargetSpecies(TargetSpecies.DOG);
         product.setTargetAgeGroup(TargetAgeGroup.ALL);
         product.setConsumable(true);
@@ -725,7 +782,7 @@ class VnpayIntegrationTest extends AbstractIntegrationTest {
         ProductVariant variant = new ProductVariant();
         variant.setProduct(product);
         variant.setName(name);
-        variant.setSku("SKU-VNP-" + suffix);
+        variant.setSku("SKU-POS-" + suffix);
         variant.setPrice(price);
         variant.setStockQty(stockQty);
         return productVariantRepository.saveAndFlush(variant);

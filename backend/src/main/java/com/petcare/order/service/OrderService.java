@@ -62,7 +62,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Business logic for customer order checkout, atomic stock deduction, cancellation,
- * admin/sales fulfillment transitions, and overdue VNPay expiration.
+ * admin/sales fulfillment transitions, and overdue PayOS expiration.
  */
 @Service
 public class OrderService {
@@ -263,7 +263,7 @@ public class OrderService {
             publishOrderNotification(
                     savedOrder,
                     "Đơn hàng chờ thanh toán",
-                    "Đơn hàng " + savedOrder.getCode() + " đã được tạo. Vui lòng hoàn tất thanh toán VNPay."
+                    "Đơn hàng " + savedOrder.getCode() + " đã được tạo. Vui lòng hoàn tất thanh toán PayOS."
             );
         }
 
@@ -423,7 +423,7 @@ public class OrderService {
 
     /**
      * Restores inventory stock for all items in an order and records immutable CANCEL ledger entries.
-     * Reused by cancellation, overdue VNPay expiration, and failed VNPay IPN callbacks.
+     * Reused by cancellation, overdue PayOS expiration, and failed PayOS webhook/return callbacks.
      */
     @Transactional
     public void restoreStockForOrder(Order order, User actor, String note) {
@@ -460,14 +460,14 @@ public class OrderService {
     }
 
     /**
-     * Cancels overdue PENDING_PAYMENT VNPay orders older than {@code cutoff}, marks pending payments FAILED,
+     * Cancels overdue PENDING_PAYMENT PayOS orders older than {@code cutoff}, marks pending payments FAILED,
      * and restores reserved stock.
      */
     @Transactional
-    public int expireOverduePendingVnpayOrders(Instant cutoff) {
+    public int expireOverduePendingPayosOrders(Instant cutoff) {
         List<Order> candidates = orderRepository.findByStatusAndPaymentMethodAndCreatedAtBefore(
                 OrderStatus.PENDING_PAYMENT,
-                PaymentMethod.VNPAY,
+                PaymentMethod.PAYOS,
                 cutoff
         );
         if (candidates.isEmpty()) {
@@ -480,7 +480,7 @@ public class OrderService {
             Order order = orderRepository.findByIdForUpdate(orderId).orElse(null);
             if (order == null
                     || order.getStatus() != OrderStatus.PENDING_PAYMENT
-                    || order.getPaymentMethod() != PaymentMethod.VNPAY) {
+                    || order.getPaymentMethod() != PaymentMethod.PAYOS) {
                 continue;
             }
 
@@ -489,11 +489,11 @@ public class OrderService {
             order.setPaymentStatus(OrderPaymentStatus.FAILED);
             // Flush Order and Payment before restoreStockForOrder invokes clearAutomatically=true bulk stock update.
             Order savedOrder = orderRepository.saveAndFlush(order);
-            restoreStockForOrder(savedOrder, null, "Expired pending VNPay order " + savedOrder.getCode());
+            restoreStockForOrder(savedOrder, null, "Expired pending PayOS order " + savedOrder.getCode());
             publishOrderNotification(
                     savedOrder,
                     "Đơn hàng hết hạn thanh toán",
-                    "Đơn hàng " + savedOrder.getCode() + " đã tự động hủy do quá thời hạn thanh toán VNPay."
+                    "Đơn hàng " + savedOrder.getCode() + " đã tự động hủy do quá thời hạn thanh toán PayOS."
             );
             expiredCount++;
         }

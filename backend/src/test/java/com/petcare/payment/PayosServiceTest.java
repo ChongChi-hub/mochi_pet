@@ -110,11 +110,16 @@ class PayosServiceTest {
 
     @Test
     void verifyWebhookSignatureHandlesNestedCollectionsAndMapsCleanly() {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("name", "Spa");
+        item.put("qty", 1);
         Map<String, Object> webhookData = new LinkedHashMap<>();
         webhookData.put("orderCode", 999L);
-        webhookData.put("items", List.of(Map.of("name", "Spa", "qty", 1)));
+        webhookData.put("items", List.of(item));
         webhookData.put("extra", Map.of("k", "v"));
 
+        String expected = "333da95807ebedb7314cec745883c993ce137e60913b210c5c47cc9c069b7abd";
+        assertThat(payosService.verifyWebhookSignature(webhookData, expected)).isTrue();
         assertThat(payosService.verifyWebhookSignature(webhookData, "deadbeef")).isFalse();
     }
 
@@ -197,7 +202,75 @@ class PayosServiceTest {
     void createPaymentLinkThrowsBadGatewayOnHttp5xx() {
         mockServer.expect(requestTo("https://api-merchant.payos.vn/v2/payment-requests"))
                 .andExpect(method(HttpMethod.POST))
-                .andRespond(withStatus(HttpStatus.BAD_GATEWAY).body("Upstream error"));
+                .andRespond(withStatus(HttpStatus.BAD_GATEWAY).body("Sensitive upstream secret trace"));
+
+        assertThatThrownBy(() -> payosService.createPaymentLink(1734768000001L, 100_000L, "Don hang DH1"))
+                .isInstanceOf(AppException.class)
+                .hasMessage("Failed to communicate with PayOS gateway")
+                .extracting(ex -> ((AppException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.BAD_GATEWAY);
+
+        mockServer.verify();
+    }
+
+    @Test
+    void createPaymentLinkStripsMultipleTrailingSlashesAndFallsBackOnBlankOrEmojiDescription() {
+        properties.setBaseUrl("https://api-merchant.payos.vn///");
+        long orderCode = 1734768000002L;
+        long amount = 120_000L;
+        String expectedDescription = "Thanh toan 1734768000002";
+        String expectedSignature = payosService.computeCreateSignature(
+                amount,
+                properties.getCancelUrl(),
+                expectedDescription,
+                orderCode,
+                properties.getReturnUrl()
+        );
+
+        String responseBody = """
+                {
+                  "code": "00",
+                  "desc": "success",
+                  "data": {
+                    "paymentLinkId": "pl-emoji-1",
+                    "checkoutUrl": "https://pay.payos.vn/web/pl-emoji-1",
+                    "qrCode": "qr-emoji-1",
+                    "orderCode": 1734768000002,
+                    "status": "PENDING"
+                  }
+                }
+                """;
+
+        mockServer.expect(requestTo("https://api-merchant.payos.vn/v2/payment-requests"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.description").value(expectedDescription))
+                .andExpect(jsonPath("$.signature").value(expectedSignature))
+                .andRespond(withSuccess(responseBody, MediaType.APPLICATION_JSON));
+
+        PayosPaymentLinkResult result = payosService.createPaymentLink(orderCode, amount, "   🎉✨  ");
+        assertThat(result.checkoutUrl()).isEqualTo("https://pay.payos.vn/web/pl-emoji-1");
+        mockServer.verify();
+    }
+
+    @Test
+    void createPaymentLinkThrowsBadGatewayWhenCheckoutUrlIsBlank() {
+        String responseBody = """
+                {
+                  "code": "00",
+                  "desc": "success",
+                  "data": {
+                    "paymentLinkId": "pl-blank",
+                    "checkoutUrl": "   ",
+                    "qrCode": "qr-blank",
+                    "orderCode": 1734768000001,
+                    "status": "PENDING"
+                  }
+                }
+                """;
+
+        mockServer.expect(requestTo("https://api-merchant.payos.vn/v2/payment-requests"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(responseBody, MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> payosService.createPaymentLink(1734768000001L, 100_000L, "Don hang DH1"))
                 .isInstanceOf(AppException.class)
@@ -268,12 +341,32 @@ class PayosServiceTest {
 
         mockServer.expect(requestTo("https://api-merchant.payos.vn/v2/payment-requests/999"))
                 .andExpect(method(HttpMethod.GET))
-                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE).body("Internal stack trace"));
 
         assertThatThrownBy(() -> payosService.getPaymentLinkInfo(999L))
                 .isInstanceOf(AppException.class)
+                .hasMessage("Failed to communicate with PayOS gateway")
                 .extracting(ex -> ((AppException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.BAD_GATEWAY);
+
+        mockServer.verify();
+        mockServer.reset();
+
+        String code101Body = """
+                {
+                  "code": "101",
+                  "desc": "Payment link does not exist",
+                  "data": null
+                }
+                """;
+        mockServer.expect(requestTo("https://api-merchant.payos.vn/v2/payment-requests/888"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(code101Body, MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> payosService.getPaymentLinkInfo(888L))
+                .isInstanceOf(AppException.class)
+                .extracting(ex -> ((AppException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.NOT_FOUND);
 
         mockServer.verify();
     }

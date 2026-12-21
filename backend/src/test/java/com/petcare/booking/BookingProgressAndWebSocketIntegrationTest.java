@@ -1,6 +1,9 @@
 package com.petcare.booking;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -24,7 +27,10 @@ import com.petcare.common.security.JwtService;
 import com.petcare.notification.domain.NotificationType;
 import com.petcare.notification.dto.NotificationResponse;
 import com.petcare.notification.event.StaffScheduleEvent;
-import com.petcare.payment.service.VnpayService;
+import com.petcare.payment.config.PayosProperties;
+import com.petcare.payment.dto.PayosPaymentLinkResult;
+import com.petcare.payment.dto.PayosWebhookRequest;
+import com.petcare.payment.service.PayosService;
 import com.petcare.pet.domain.Pet;
 import com.petcare.pet.domain.PetSpecies;
 import com.petcare.pet.repository.PetRepository;
@@ -35,21 +41,27 @@ import com.petcare.user.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -65,9 +77,9 @@ import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
@@ -109,7 +121,10 @@ class BookingProgressAndWebSocketIntegrationTest extends AbstractIntegrationTest
     private JwtService jwtService;
 
     @Autowired
-    private VnpayService vnpayService;
+    private PayosProperties payosProperties;
+
+    @MockitoSpyBean
+    private PayosService payosService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -118,6 +133,20 @@ class BookingProgressAndWebSocketIntegrationTest extends AbstractIntegrationTest
     private final List<Long> createdServiceIds = new ArrayList<>();
     private final List<StompSession> activeSessions = new ArrayList<>();
     private final List<WebSocketStompClient> activeClients = new ArrayList<>();
+
+    @BeforeEach
+    void stubPayosGatewayCalls() {
+        doAnswer(invocation -> {
+            long orderCode = invocation.getArgument(0);
+            return new PayosPaymentLinkResult(
+                    orderCode,
+                    "pl-" + orderCode,
+                    "https://pay.payos.vn/web/pl-" + orderCode,
+                    "000201010212-" + orderCode,
+                    "PENDING"
+            );
+        }).when(payosService).createPaymentLink(anyLong(), anyLong(), anyString());
+    }
 
     @AfterEach
     void cleanUp() {
@@ -704,25 +733,26 @@ class BookingProgressAndWebSocketIntegrationTest extends AbstractIntegrationTest
                 .andExpect(status().isCreated())
                 .andReturn());
         String code = bookingData.path("code").asText();
-        long depositAmountVnp = bookingData.path("depositAmount").asLong() * 100L;
+        long depositAmount = bookingData.path("depositAmount").asLong();
 
-        String txnRef = readData(mockMvc.perform(post("/api/v1/payments/vnpay/create")
+        long payosOrderCode = readData(mockMvc.perform(post("/api/v1/payments/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("bookingCode", code))))
                 .andExpect(status().isCreated())
-                .andReturn()).path("txnRef").asText();
+                .andReturn()).path("payosOrderCode").asLong();
 
-        Map<String, String> depositIpn = vnpayService.signParams(Map.of(
-                "vnp_TmnCode", "TESTTMN1",
-                "vnp_TxnRef", txnRef,
-                "vnp_Amount", String.valueOf(depositAmountVnp),
-                "vnp_ResponseCode", "00",
-                "vnp_TransactionStatus", "00"
+        PayosWebhookRequest depositWebhook = signedWebhook("00", "success", true, Map.of(
+                "orderCode", payosOrderCode,
+                "amount", depositAmount,
+                "code", "00",
+                "desc", "success"
         ));
-        mockMvc.perform(withQueryParams(get("/api/v1/payments/vnpay/ipn"), depositIpn))
+        mockMvc.perform(post("/api/v1/payments/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(depositWebhook)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("00"));
+                .andExpect(jsonPath("$.success").value(true));
 
         return code;
     }
@@ -788,12 +818,24 @@ class BookingProgressAndWebSocketIntegrationTest extends AbstractIntegrationTest
         return "Bearer " + user.token();
     }
 
-    private static MockHttpServletRequestBuilder withQueryParams(
-            MockHttpServletRequestBuilder builder,
-            Map<String, String> params
-    ) {
-        params.forEach(builder::param);
-        return builder;
+    private PayosWebhookRequest signedWebhook(String code, String desc, boolean success, Map<String, Object> data)
+            throws Exception {
+        TreeMap<String, String> sorted = new TreeMap<>();
+        for (Map.Entry<String, Object> entry : data.entrySet()) {
+            Object val = entry.getValue();
+            sorted.put(entry.getKey(), val == null ? "" : String.valueOf(val));
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> entry : sorted.entrySet()) {
+            if (sb.length() > 0) {
+                sb.append('&');
+            }
+            sb.append(entry.getKey()).append('=').append(entry.getValue());
+        }
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(payosProperties.getChecksumKey().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        String signature = HexFormat.of().formatHex(mac.doFinal(sb.toString().getBytes(StandardCharsets.UTF_8)));
+        return new PayosWebhookRequest(code, desc, success, data, signature);
     }
 
     private static String placeholders(int count) {

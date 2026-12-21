@@ -1,6 +1,9 @@
 package com.petcare.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -32,8 +35,11 @@ import com.petcare.notification.domain.Notification;
 import com.petcare.notification.domain.NotificationType;
 import com.petcare.notification.repository.NotificationRepository;
 import com.petcare.order.service.OrderService;
+import com.petcare.payment.config.PayosProperties;
+import com.petcare.payment.dto.PayosPaymentLinkResult;
+import com.petcare.payment.dto.PayosWebhookRequest;
 import com.petcare.payment.repository.PaymentRepository;
-import com.petcare.payment.service.VnpayService;
+import com.petcare.payment.service.PayosService;
 import com.petcare.pet.domain.Pet;
 import com.petcare.pet.domain.PetSpecies;
 import com.petcare.pet.repository.PetRepository;
@@ -43,6 +49,7 @@ import com.petcare.user.domain.UserRole;
 import com.petcare.user.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -50,11 +57,16 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -63,9 +75,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @AutoConfigureMockMvc
 class NotificationIntegrationTest extends AbstractIntegrationTest {
@@ -121,7 +133,10 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
     private BookingService bookingService;
 
     @Autowired
-    private VnpayService vnpayService;
+    private PayosProperties payosProperties;
+
+    @MockitoSpyBean
+    private PayosService payosService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -129,6 +144,20 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
     private final List<Long> createdUserIds = new ArrayList<>();
     private final List<Long> createdProductIds = new ArrayList<>();
     private final List<Long> createdServiceIds = new ArrayList<>();
+
+    @BeforeEach
+    void stubPayosGatewayCalls() {
+        doAnswer(invocation -> {
+            long orderCode = invocation.getArgument(0);
+            return new PayosPaymentLinkResult(
+                    orderCode,
+                    "pl-" + orderCode,
+                    "https://pay.payos.vn/web/pl-" + orderCode,
+                    "000201010212-" + orderCode,
+                    "PENDING"
+            );
+        }).when(payosService).createPaymentLink(anyLong(), anyLong(), anyString());
+    }
 
     @AfterEach
     void cleanUp() {
@@ -217,9 +246,9 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk());
 
         addCartItem(customer, variant.getId(), 1);
-        String vnpayOrderCode = checkout(customer, "VNPAY");
+        String payosOrderCode = checkout(customer, "PAYOS");
 
-        mockMvc.perform(post("/api/v1/orders/" + vnpayOrderCode + "/cancel")
+        mockMvc.perform(post("/api/v1/orders/" + payosOrderCode + "/cancel")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
                 .andExpect(status().isOk());
 
@@ -236,7 +265,7 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
             assertThat(notification.getLink()).startsWith("/orders/");
         });
         assertThat(notifications.stream().map(Notification::getLink).toList())
-                .contains("/orders/" + codOrderCode, "/orders/" + vnpayOrderCode);
+                .contains("/orders/" + codOrderCode, "/orders/" + payosOrderCode);
     }
 
     @Test
@@ -255,23 +284,24 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
         Instant slot1 = targetDate.atTime(10, 0).atZone(VN_ZONE).toInstant();
         String bookingCode = createBookingViaApi(customer, pet.getId(), service.getId(), slot1, groomer.user().getId());
 
-        String txnRef = readData(mockMvc.perform(post("/api/v1/payments/vnpay/create")
+        long payosOrderCode = readData(mockMvc.perform(post("/api/v1/payments/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("bookingCode", bookingCode))))
                 .andExpect(status().isCreated())
-                .andReturn()).path("txnRef").asText();
+                .andReturn()).path("payosOrderCode").asLong();
 
-        Map<String, String> depositIpn = vnpayService.signParams(Map.of(
-                "vnp_TmnCode", "TESTTMN1",
-                "vnp_TxnRef", txnRef,
-                "vnp_Amount", "9000000",
-                "vnp_ResponseCode", "00",
-                "vnp_TransactionStatus", "00"
+        PayosWebhookRequest depositWebhook = signedWebhook("00", "success", true, Map.of(
+                "orderCode", payosOrderCode,
+                "amount", 90_000L,
+                "code", "00",
+                "desc", "success"
         ));
-        mockMvc.perform(withQueryParams(get("/api/v1/payments/vnpay/ipn"), depositIpn))
+        mockMvc.perform(post("/api/v1/payments/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(depositWebhook)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("00"));
+                .andExpect(jsonPath("$.success").value(true));
 
         mockMvc.perform(put("/api/v1/admin/bookings/" + bookingCode + "/status")
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
@@ -454,26 +484,28 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
         Product product = createTestProduct("Mochi Toy");
         ProductVariant variant = createVariant(product, "Size M", 200_000L, 10);
 
-        // 1. Order VNPay IPN success -> cancel -> confirmRefund
+        // 1. Order PayOS webhook success -> cancel -> confirmRefund
         addCartItem(customer, variant.getId(), 1);
-        String paidOrderCode = checkout(customer, "VNPAY");
-        String orderTxnRef = readData(mockMvc.perform(post("/api/v1/payments/vnpay/create")
+        String paidOrderCode = checkout(customer, "PAYOS");
+        long orderPayosCode = readData(mockMvc.perform(post("/api/v1/payments/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("orderCode", paidOrderCode))))
                 .andExpect(status().isCreated())
-                .andReturn()).path("txnRef").asText();
+                .andReturn()).path("payosOrderCode").asLong();
+        String orderTxnRef = String.valueOf(orderPayosCode);
 
-        long orderTotalVnp = 230_000L * 100L; // 200k + 30k shipping
-        mockMvc.perform(withQueryParams(get("/api/v1/payments/vnpay/ipn"), vnpayService.signParams(Map.of(
-                        "vnp_TmnCode", "TESTTMN1",
-                        "vnp_TxnRef", orderTxnRef,
-                        "vnp_Amount", String.valueOf(orderTotalVnp),
-                        "vnp_ResponseCode", "00",
-                        "vnp_TransactionStatus", "00"
-                ))))
+        long orderTotal = 230_000L; // 200k + 30k shipping
+        mockMvc.perform(post("/api/v1/payments/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(signedWebhook("00", "success", true, Map.of(
+                                "orderCode", orderPayosCode,
+                                "amount", orderTotal,
+                                "code", "00",
+                                "desc", "success"
+                        )))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.RspCode").value("00"));
+                .andExpect(jsonPath("$.success").value(true));
 
         mockMvc.perform(post("/api/v1/orders/" + paidOrderCode + "/cancel")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
@@ -484,40 +516,41 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isOk());
 
-        // 2. Order VNPay IPN fail & overdue VNPay order expiry
+        // 2. Order PayOS webhook fail & overdue PayOS order expiry
         addCartItem(customer, variant.getId(), 1);
-        String failedOrderCode = checkout(customer, "VNPAY");
-        String failTxnRef = readData(mockMvc.perform(post("/api/v1/payments/vnpay/create")
+        String failedOrderCode = checkout(customer, "PAYOS");
+        long failPayosCode = readData(mockMvc.perform(post("/api/v1/payments/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("orderCode", failedOrderCode))))
                 .andExpect(status().isCreated())
-                .andReturn()).path("txnRef").asText();
-        mockMvc.perform(withQueryParams(get("/api/v1/payments/vnpay/ipn"), vnpayService.signParams(Map.of(
-                        "vnp_TmnCode", "TESTTMN1",
-                        "vnp_TxnRef", failTxnRef,
-                        "vnp_Amount", String.valueOf(orderTotalVnp),
-                        "vnp_ResponseCode", "24",
-                        "vnp_TransactionStatus", "02"
-                ))))
+                .andReturn()).path("payosOrderCode").asLong();
+        mockMvc.perform(post("/api/v1/payments/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(signedWebhook("01", "cancelled", false, Map.of(
+                                "orderCode", failPayosCode,
+                                "amount", orderTotal,
+                                "code", "24",
+                                "desc", "cancelled"
+                        )))))
                 .andExpect(status().isOk());
 
         addCartItem(customer, variant.getId(), 1);
-        checkout(customer, "VNPAY");
-        assertThat(orderService.expireOverduePendingVnpayOrders(Instant.now().plus(1, ChronoUnit.DAYS))).isGreaterThanOrEqualTo(1);
+        checkout(customer, "PAYOS");
+        assertThat(orderService.expireOverduePendingPayosOrders(Instant.now().plus(1, ChronoUnit.DAYS))).isGreaterThanOrEqualTo(1);
 
         List<Notification> orderNotifications = notificationRepository
                 .findByUserIdOrderByCreatedAtDescIdDesc(customer.user().getId(), PageRequest.of(0, 30))
                 .getContent();
-        // paidOrder: checkout + IPN 00 + cancel + refund (4)
-        // failedOrder: checkout + IPN fail (2)
+        // paidOrder: checkout + webhook 00 + cancel + refund (4)
+        // failedOrder: checkout + webhook fail (2)
         // expiredOrder: checkout + expire (2) => 8 ORDER notifications
         assertThat(orderNotifications).hasSize(8);
         assertThat(orderNotifications.stream().map(Notification::getTitle).toList())
                 .contains("Thanh toán đơn hàng thành công", "Hoàn tiền đơn hàng thành công",
                         "Thanh toán đơn hàng thất bại", "Đơn hàng hết hạn thanh toán");
 
-        // 3. Booking reschedule, assign groomer, NO_SHOW, VNPay balance IPN, and expiry
+        // 3. Booking reschedule, assign groomer, NO_SHOW, PayOS balance webhook, and expiry
         Pet pet = createPet(customer.user(), "Mochi Extra", PetSpecies.DOG, new BigDecimal("6.00"));
         ServiceItem service = createServiceWithDogRule("Spa Extra", 300_000L, 60);
         LocalDate targetDate = LocalDate.now(VN_ZONE).plusDays(3);
@@ -528,23 +561,24 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
         Instant slot2 = targetDate.atTime(11, 0).atZone(VN_ZONE).toInstant();
         String bkgCode = createBookingViaApi(customer, pet.getId(), service.getId(), slot1, groomer1.user().getId());
 
-        // Deposit IPN 00
-        String depTxnRef = readData(mockMvc.perform(post("/api/v1/payments/vnpay/create")
+        // Deposit webhook 00
+        long depPayosCode = readData(mockMvc.perform(post("/api/v1/payments/payos/create")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("bookingCode", bkgCode))))
                 .andExpect(status().isCreated())
-                .andReturn()).path("txnRef").asText();
-        mockMvc.perform(withQueryParams(get("/api/v1/payments/vnpay/ipn"), vnpayService.signParams(Map.of(
-                        "vnp_TmnCode", "TESTTMN1",
-                        "vnp_TxnRef", depTxnRef,
-                        "vnp_Amount", "9000000",
-                        "vnp_ResponseCode", "00",
-                        "vnp_TransactionStatus", "00"
-                ))))
+                .andReturn()).path("payosOrderCode").asLong();
+        mockMvc.perform(post("/api/v1/payments/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(signedWebhook("00", "success", true, Map.of(
+                                "orderCode", depPayosCode,
+                                "amount", 90_000L,
+                                "code", "00",
+                                "desc", "success"
+                        )))))
                 .andExpect(status().isOk());
 
-        // Reschedule + Assign + Balance VNPay IPN 00 + NO_SHOW
+        // Reschedule + Assign + Balance PayOS webhook 00 + NO_SHOW
         mockMvc.perform(post("/api/v1/bookings/" + bkgCode + "/reschedule")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -560,16 +594,17 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
         String balTxnRef = readData(mockMvc.perform(post("/api/v1/admin/bookings/" + bkgCode + "/balance-payment")
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("provider", "VNPAY"))))
+                        .content(objectMapper.writeValueAsString(Map.of("provider", "PAYOS"))))
                 .andExpect(status().isOk())
                 .andReturn()).path("payment").path("txnRef").asText();
-        mockMvc.perform(withQueryParams(get("/api/v1/payments/vnpay/ipn"), vnpayService.signParams(Map.of(
-                        "vnp_TmnCode", "TESTTMN1",
-                        "vnp_TxnRef", balTxnRef,
-                        "vnp_Amount", "21000000",
-                        "vnp_ResponseCode", "00",
-                        "vnp_TransactionStatus", "00"
-                ))))
+        mockMvc.perform(post("/api/v1/payments/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(signedWebhook("00", "success", true, Map.of(
+                                "orderCode", Long.parseLong(balTxnRef),
+                                "amount", 210_000L,
+                                "code", "00",
+                                "desc", "success"
+                        )))))
                 .andExpect(status().isOk());
 
         mockMvc.perform(put("/api/v1/admin/bookings/" + bkgCode + "/status")
@@ -721,12 +756,24 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
         return "Bearer " + user.token();
     }
 
-    private static MockHttpServletRequestBuilder withQueryParams(
-            MockHttpServletRequestBuilder builder,
-            Map<String, String> params
-    ) {
-        params.forEach(builder::param);
-        return builder;
+    private PayosWebhookRequest signedWebhook(String code, String desc, boolean success, Map<String, Object> data)
+            throws Exception {
+        TreeMap<String, String> sorted = new TreeMap<>();
+        for (Map.Entry<String, Object> entry : data.entrySet()) {
+            Object val = entry.getValue();
+            sorted.put(entry.getKey(), val == null ? "" : String.valueOf(val));
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> entry : sorted.entrySet()) {
+            if (sb.length() > 0) {
+                sb.append('&');
+            }
+            sb.append(entry.getKey()).append('=').append(entry.getValue());
+        }
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(payosProperties.getChecksumKey().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        String signature = HexFormat.of().formatHex(mac.doFinal(sb.toString().getBytes(StandardCharsets.UTF_8)));
+        return new PayosWebhookRequest(code, desc, success, data, signature);
     }
 
     private static String placeholders(int count) {
