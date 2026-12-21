@@ -18,6 +18,29 @@ export type BookingStatus =
   | 'EXPIRED'
   | 'NO_SHOW'
 
+export type BookingProgressStep =
+  | 'CHECKED_IN'
+  | 'BATHING'
+  | 'DRYING'
+  | 'TRIMMING'
+  | 'DONE'
+
+export const PROGRESS_STEP_ORDER: readonly BookingProgressStep[] = [
+  'CHECKED_IN',
+  'BATHING',
+  'DRYING',
+  'TRIMMING',
+  'DONE',
+] as const
+
+export const PROGRESS_STEP_LABELS: Record<BookingProgressStep, string> = {
+  CHECKED_IN: 'Đã check-in',
+  BATHING: 'Tắm & Vệ sinh',
+  DRYING: 'Sấy khô & Tạo phồng',
+  TRIMMING: 'Cắt tỉa & Chăm sóc',
+  DONE: 'Hoàn tất Spa',
+}
+
 export const SERVICE_TYPE_LABELS: Record<ServiceType, string> = {
   SPA: 'Spa thư giãn',
   GROOMING: 'Cắt tỉa lông',
@@ -171,6 +194,23 @@ export interface BookingSummary {
   createdAt: string
 }
 
+export interface BookingProgress {
+  id: number
+  bookingCode: string
+  step: BookingProgressStep
+  note: string | null
+  mediaUrl: string | null
+  updatedById: number | null
+  updatedByName: string | null
+  createdAt: string
+}
+
+export interface UpdateBookingProgressPayload {
+  step: BookingProgressStep
+  note?: string
+  mediaUrl?: string
+}
+
 export interface BookingDetail {
   id: number
   code: string
@@ -195,6 +235,7 @@ export interface BookingDetail {
   canCancel: boolean
   canReschedule: boolean
   payments: BookingPaymentSummary[]
+  progressSteps?: BookingProgress[]
   createdAt: string
   updatedAt: string
 }
@@ -302,6 +343,41 @@ export function formatBookingWindowVi(startIso: string, endIso: string): string 
     hour12: false,
   })
   return `${datePart} · ${timeFmt.format(start)} – ${timeFmt.format(end)}`
+}
+
+/**
+ * Merges a newly received progress entry into an existing list, deduplicating by id and sorting chronologically.
+ */
+export function mergeBookingProgress(
+  existing: readonly BookingProgress[] | undefined,
+  incoming: BookingProgress,
+): BookingProgress[] {
+  const map = new Map<number, BookingProgress>()
+  for (const item of existing ?? []) {
+    map.set(item.id, item)
+  }
+  map.set(incoming.id, incoming)
+  return [...map.values()].sort((a, b) => {
+    const timeDiff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    if (!Number.isNaN(timeDiff) && timeDiff !== 0) {
+      return timeDiff
+    }
+    return a.id - b.id
+  })
+}
+
+/**
+ * Merges multiple progress lists, deduplicating by id and sorting chronologically.
+ */
+export function mergeBookingProgressList(
+  existing: readonly BookingProgress[] | undefined,
+  incomingList: readonly BookingProgress[] | undefined,
+): BookingProgress[] {
+  let acc = [...(existing ?? [])]
+  for (const item of incomingList ?? []) {
+    acc = mergeBookingProgress(acc, item)
+  }
+  return acc
 }
 
 /**

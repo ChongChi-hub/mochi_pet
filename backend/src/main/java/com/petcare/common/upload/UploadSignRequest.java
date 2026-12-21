@@ -13,8 +13,8 @@ import java.util.Locale;
 public record UploadSignRequest(
         @NotBlank(message = "Folder is required")
         @Pattern(
-                regexp = "^(pets|vaccinations|avatars|products)$",
-                message = "Folder must be one of: pets, vaccinations, avatars, products"
+                regexp = "^(pets|vaccinations|avatars|products|progress)$",
+                message = "Folder must be one of: pets, vaccinations, avatars, products, progress"
         )
         String folder,
 

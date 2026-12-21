@@ -8,6 +8,9 @@ import com.petcare.booking.repository.BookingRepository;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.common.validation.InputValidationSupport;
+import com.petcare.notification.event.BookingNotificationEvent;
+import com.petcare.notification.event.OrderNotificationEvent;
+import com.petcare.notification.event.StaffScheduleEvent;
 import com.petcare.order.domain.Order;
 import com.petcare.order.domain.OrderPaymentStatus;
 import com.petcare.order.domain.OrderStatus;
@@ -39,6 +42,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,8 +68,8 @@ public class PaymentService {
     private final VnpayService vnpayService;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
 
-    @Autowired
     public PaymentService(
             PaymentRepository paymentRepository,
             OrderRepository orderRepository,
@@ -81,7 +85,8 @@ public class PaymentService {
                 orderService,
                 vnpayService,
                 objectMapper,
-                Clock.systemUTC()
+                Clock.systemUTC(),
+                event -> {}
         );
     }
 
@@ -94,6 +99,50 @@ public class PaymentService {
             ObjectMapper objectMapper,
             Clock clock
     ) {
+        this(
+                paymentRepository,
+                orderRepository,
+                bookingRepository,
+                orderService,
+                vnpayService,
+                objectMapper,
+                clock,
+                event -> {}
+        );
+    }
+
+    @Autowired
+    public PaymentService(
+            PaymentRepository paymentRepository,
+            OrderRepository orderRepository,
+            BookingRepository bookingRepository,
+            OrderService orderService,
+            VnpayService vnpayService,
+            ObjectMapper objectMapper,
+            ApplicationEventPublisher eventPublisher
+    ) {
+        this(
+                paymentRepository,
+                orderRepository,
+                bookingRepository,
+                orderService,
+                vnpayService,
+                objectMapper,
+                Clock.systemUTC(),
+                eventPublisher
+        );
+    }
+
+    public PaymentService(
+            PaymentRepository paymentRepository,
+            OrderRepository orderRepository,
+            BookingRepository bookingRepository,
+            OrderService orderService,
+            VnpayService vnpayService,
+            ObjectMapper objectMapper,
+            Clock clock,
+            ApplicationEventPublisher eventPublisher
+    ) {
         this.paymentRepository = paymentRepository;
         this.orderRepository = orderRepository;
         this.bookingRepository = bookingRepository;
@@ -101,6 +150,7 @@ public class PaymentService {
         this.vnpayService = vnpayService;
         this.objectMapper = objectMapper;
         this.clock = clock;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -262,6 +312,12 @@ public class PaymentService {
             payment.setStatus(PaymentStatus.SUCCESS);
             payment.setPaidAt(Instant.now(clock));
             Payment saved = paymentRepository.saveAndFlush(payment);
+            publishBookingNotification(
+                    booking,
+                    "Đã thanh toán số dư tại quầy",
+                    "Thanh toán tiền mặt số dư cho lịch hẹn " + booking.getCode() + " đã được ghi nhận."
+            );
+            publishStaffScheduleEvent(booking, "BALANCE_PAID");
             return new BalancePaymentResponse(PaymentResponse.from(saved), null);
         }
 
@@ -320,11 +376,12 @@ public class PaymentService {
         Long bookingId = orderId == null ? paymentRepository.findBookingIdById(paymentId).orElse(null) : null;
 
         Order order = null;
+        Booking booking = null;
         if (orderId != null) {
             order = orderRepository.findByIdForUpdate(orderId)
                     .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Order not found"));
         } else if (bookingId != null) {
-            bookingRepository.findByIdForUpdate(bookingId)
+            booking = bookingRepository.findByIdForUpdate(bookingId)
                     .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
         }
 
@@ -345,6 +402,19 @@ public class PaymentService {
         }
 
         Payment saved = paymentRepository.saveAndFlush(payment);
+        if (order != null) {
+            publishOrderNotification(
+                    order,
+                    "Hoàn tiền đơn hàng thành công",
+                    "Khoản hoàn tiền cho đơn hàng " + order.getCode() + " đã được xác nhận."
+            );
+        } else if (booking != null) {
+            publishBookingNotification(
+                    booking,
+                    "Hoàn tiền cọc lịch hẹn thành công",
+                    "Khoản hoàn tiền cọc cho lịch hẹn " + booking.getCode() + " đã được xác nhận."
+            );
+        }
         return PaymentResponse.from(saved);
     }
 
@@ -438,6 +508,11 @@ public class PaymentService {
             order.setPaymentStatus(OrderPaymentStatus.PAID);
             paymentRepository.saveAndFlush(payment);
             orderRepository.saveAndFlush(order);
+            publishOrderNotification(
+                    order,
+                    "Thanh toán đơn hàng thành công",
+                    "Đơn hàng " + order.getCode() + " đã thanh toán VNPay thành công và được xác nhận."
+            );
         } else {
             payment.setStatus(PaymentStatus.FAILED);
             order.setStatus(OrderStatus.CANCELLED);
@@ -448,6 +523,11 @@ public class PaymentService {
 
             String note = "Hủy/thất bại thanh toán VNPay (" + (responseCode != null ? responseCode : "unknown") + ")";
             orderService.restoreStockForOrder(order, order.getUser(), note);
+            publishOrderNotification(
+                    order,
+                    "Thanh toán đơn hàng thất bại",
+                    "Thanh toán VNPay cho đơn hàng " + order.getCode() + " không thành công. Đơn hàng đã được hủy."
+            );
         }
 
         return new VnpayIpnResponse("00", "Confirm Success");
@@ -499,7 +579,51 @@ public class PaymentService {
 
         paymentRepository.saveAndFlush(payment);
         bookingRepository.saveAndFlush(booking);
+        if (payment.getPaymentType() == PaymentType.BOOKING_DEPOSIT && gatewaySuccess) {
+            publishBookingNotification(
+                    booking,
+                    "Đặt cọc lịch hẹn thành công",
+                    "Lịch hẹn " + booking.getCode() + " đã được xác nhận sau khi thanh toán tiền cọc."
+            );
+            publishStaffScheduleEvent(booking, "DEPOSIT_PAID");
+        } else if (payment.getPaymentType() == PaymentType.BOOKING_BALANCE && gatewaySuccess) {
+            publishBookingNotification(
+                    booking,
+                    "Thanh toán phần còn lại thành công",
+                    "Số dư lịch hẹn " + booking.getCode() + " đã được thanh toán thành công qua VNPay."
+            );
+            publishStaffScheduleEvent(booking, "BALANCE_PAID");
+        }
         return new VnpayIpnResponse("00", "Confirm Success");
+    }
+
+    private void publishOrderNotification(Order order, String title, String content) {
+        eventPublisher.publishEvent(new OrderNotificationEvent(
+                order.getUser().getId(),
+                title,
+                content,
+                "/orders/" + order.getCode()
+        ));
+    }
+
+    private void publishBookingNotification(Booking booking, String title, String content) {
+        eventPublisher.publishEvent(new BookingNotificationEvent(
+                booking.getCustomer().getId(),
+                title,
+                content,
+                "/bookings/" + booking.getCode()
+        ));
+    }
+
+    private void publishStaffScheduleEvent(Booking booking, String action) {
+        Long groomerId = booking.getGroomer() != null ? booking.getGroomer().getId() : null;
+        eventPublisher.publishEvent(new StaffScheduleEvent(
+                booking.getCode(),
+                groomerId,
+                booking.getStatus(),
+                action,
+                Instant.now(clock)
+        ));
     }
 
     private void markPendingPaymentsFailed(List<Payment> existing, PaymentType typeFilter) {

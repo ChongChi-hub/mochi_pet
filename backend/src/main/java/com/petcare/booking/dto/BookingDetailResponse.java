@@ -33,6 +33,7 @@ public record BookingDetailResponse(
         boolean canCancel,
         boolean canReschedule,
         List<BookingPaymentSummaryResponse> payments,
+        List<BookingProgressResponse> progressSteps,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -42,6 +43,17 @@ public record BookingDetailResponse(
             boolean canCancel,
             boolean canReschedule,
             List<BookingPaymentSummaryResponse> payments
+    ) {
+        return from(booking, paidAmount, canCancel, canReschedule, payments, List.of());
+    }
+
+    public static BookingDetailResponse from(
+            Booking booking,
+            long paidAmount,
+            boolean canCancel,
+            boolean canReschedule,
+            List<BookingPaymentSummaryResponse> payments,
+            List<BookingProgressResponse> progressSteps
     ) {
         long remainingAmount = Math.max(0L, booking.getTotalAmount() - paidAmount);
         return new BookingDetailResponse(
@@ -68,6 +80,7 @@ public record BookingDetailResponse(
                 canCancel,
                 canReschedule,
                 payments,
+                progressSteps != null ? List.copyOf(progressSteps) : List.of(),
                 booking.getCreatedAt(),
                 booking.getUpdatedAt()
         );

@@ -15,6 +15,8 @@ import {
 import { browserNavigation } from '../lib/api'
 import { bookingApi } from '../lib/bookingApi'
 import { paymentApi } from '../lib/paymentApi'
+import { SpaProgressTimeline } from '../components/SpaProgressTimeline'
+import { useWebSocket, useWebSocketSubscription } from '../contexts/WebSocketContext'
 import {
   BOOKING_PAYMENT_PROVIDER_LABELS,
   BOOKING_PAYMENT_TYPE_LABELS,
@@ -23,14 +25,19 @@ import {
   formatBookingWindowVi,
   getBookingErrorMessage,
   getTodayDateStr,
+  mergeBookingProgress,
   SERVICE_TYPE_LABELS,
+  type BookingDetail,
+  type BookingProgress,
 } from '../types/booking'
 import { formatVnd } from '../types/catalog'
 import { formatDateTimeVi, LATEST_PAYMENT_STATUS_LABELS } from '../types/commerce'
+import type { NotificationItem } from '../types/notification'
 
 export function BookingDetailPage() {
   const { code = '' } = useParams()
   const queryClient = useQueryClient()
+  const { connected: wsConnected } = useWebSocket()
 
   const [actionMsg, setActionMsg] = useState<string | null>(null)
   const [actionErr, setActionErr] = useState<string | null>(null)
@@ -46,6 +53,37 @@ export function BookingDetailPage() {
   })
 
   const booking = bookingQuery.data ?? null
+  const activeCode = booking?.code || code
+
+  useWebSocketSubscription<BookingProgress>(
+    activeCode ? `/user/queue/bookings/${activeCode}` : null,
+    (incoming) => {
+      if (!incoming || typeof incoming.id !== 'number') {
+        return
+      }
+      queryClient.setQueryData<BookingDetail>(['booking', code], (prev) => {
+        if (!prev) {
+          return prev
+        }
+        return {
+          ...prev,
+          progressSteps: mergeBookingProgress(prev.progressSteps, incoming),
+        }
+      })
+      void queryClient.invalidateQueries({ queryKey: ['booking', code] })
+    },
+    Boolean(activeCode),
+  )
+
+  useWebSocketSubscription<NotificationItem>(
+    '/user/queue/notifications',
+    (notification) => {
+      if (notification?.link === `/bookings/${activeCode}`) {
+        void queryClient.invalidateQueries({ queryKey: ['booking', code] })
+      }
+    },
+    Boolean(activeCode),
+  )
 
   const availabilityQuery = useQuery({
     queryKey: [
@@ -441,6 +479,13 @@ export function BookingDetailPage() {
           </div>
         </section>
       </div>
+
+      {/* Realtime Spa Progress Timeline */}
+      <SpaProgressTimeline
+        steps={booking.progressSteps ?? []}
+        bookingStatus={booking.status}
+        realtimeConnected={wsConnected}
+      />
 
       {/* Payment Ledger */}
       <section className="rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-xs space-y-3">

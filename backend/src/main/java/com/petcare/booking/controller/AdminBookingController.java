@@ -3,11 +3,13 @@ package com.petcare.booking.controller;
 import com.petcare.booking.domain.BookingStatus;
 import com.petcare.booking.dto.AssignGroomerRequest;
 import com.petcare.booking.dto.BookingDetailResponse;
+import com.petcare.booking.dto.BookingProgressResponse;
 import com.petcare.booking.dto.BookingSummaryResponse;
 import com.petcare.booking.dto.UpdateBookingStatusRequest;
 import com.petcare.booking.service.BookingService;
 import com.petcare.common.api.ApiMeta;
 import com.petcare.common.api.ApiResponse;
+import com.petcare.common.security.AuthPrincipal;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
@@ -15,6 +17,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -55,6 +58,11 @@ public class AdminBookingController {
         return ResponseEntity.ok(ApiResponse.ok(bookingService.getAdminBooking(code)));
     }
 
+    @GetMapping("/{code}/progress")
+    public ResponseEntity<ApiResponse<List<BookingProgressResponse>>> getBookingProgress(@PathVariable String code) {
+        return ResponseEntity.ok(ApiResponse.ok(bookingService.getAdminBookingProgress(code)));
+    }
+
     @PutMapping("/{code}/assign")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<BookingDetailResponse>> assignGroomer(
@@ -67,8 +75,9 @@ public class AdminBookingController {
     @PutMapping("/{code}/status")
     public ResponseEntity<ApiResponse<BookingDetailResponse>> updateStatus(
             @PathVariable String code,
-            @Valid @RequestBody UpdateBookingStatusRequest request
+            @Valid @RequestBody UpdateBookingStatusRequest request,
+            @AuthenticationPrincipal AuthPrincipal principal
     ) {
-        return ResponseEntity.ok(ApiResponse.ok(bookingService.updateAdminBookingStatus(code, request)));
+        return ResponseEntity.ok(ApiResponse.ok(bookingService.updateAdminBookingStatus(code, request, principal)));
     }
 }

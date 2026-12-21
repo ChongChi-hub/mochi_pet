@@ -6,6 +6,7 @@ import type {
   AdminServiceRequest,
   AvailabilityResponse,
   BookingDetail,
+  BookingProgress,
   BookingSummary,
   CreateBookingRequest,
   GroomerOption,
@@ -19,6 +20,7 @@ import type {
   StaffListBookingsParams,
   StaffShift,
   StaffShiftItemRequest,
+  UpdateBookingProgressPayload,
 } from '../types/booking'
 
 /**
@@ -241,6 +243,38 @@ export const bookingApi = {
   async completeStaffBooking(code: string): Promise<BookingDetail> {
     const res = await api.post<ApiResponse<BookingDetail>>(
       `/staff/bookings/${encodeURIComponent(code)}/complete`,
+    )
+    return res.data.data
+  },
+
+  async addStaffBookingProgress(
+    code: string,
+    payload: UpdateBookingProgressPayload,
+  ): Promise<BookingProgress> {
+    const res = await api.post<ApiResponse<BookingProgress>>(
+      `/staff/bookings/${encodeURIComponent(code)}/progress`,
+      payload,
+    )
+    return res.data.data
+  },
+
+  async getStaffBookingProgress(code: string): Promise<BookingProgress[]> {
+    const res = await api.get<ApiResponse<BookingProgress[]>>(
+      `/staff/bookings/${encodeURIComponent(code)}/progress`,
+    )
+    return res.data.data
+  },
+
+  async getCustomerBookingProgress(code: string): Promise<BookingProgress[]> {
+    const res = await api.get<ApiResponse<BookingProgress[]>>(
+      `/bookings/${encodeURIComponent(code)}/progress`,
+    )
+    return res.data.data
+  },
+
+  async getAdminBookingProgress(code: string): Promise<BookingProgress[]> {
+    const res = await api.get<ApiResponse<BookingProgress[]>>(
+      `/admin/bookings/${encodeURIComponent(code)}/progress`,
     )
     return res.data.data
   },

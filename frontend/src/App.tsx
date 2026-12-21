@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { Navbar } from './components/Navbar'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { SeasonalEffectCanvas } from './components/SeasonalEffectCanvas'
+import { WebSocketProvider } from './contexts/WebSocketContext'
 import { AdminBookingsPage } from './pages/AdminBookingsPage'
 import { AdminCatalogPage } from './pages/AdminCatalogPage'
 import { AdminInventoryPage } from './pages/AdminInventoryPage'
@@ -202,7 +203,9 @@ export function AppShell() {
 export function App() {
   return (
     <BrowserRouter>
-      <AppShell />
+      <WebSocketProvider>
+        <AppShell />
+      </WebSocketProvider>
     </BrowserRouter>
   )
 }

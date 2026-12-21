@@ -1,21 +1,29 @@
 package com.petcare.booking.service;
 
 import com.petcare.booking.domain.Booking;
+import com.petcare.booking.domain.BookingProgress;
+import com.petcare.booking.domain.BookingProgressStep;
 import com.petcare.booking.domain.BookingStatus;
 import com.petcare.booking.domain.ServiceItem;
 import com.petcare.booking.domain.ServicePriceRule;
 import com.petcare.booking.dto.AssignGroomerRequest;
 import com.petcare.booking.dto.BookingDetailResponse;
 import com.petcare.booking.dto.BookingPaymentSummaryResponse;
+import com.petcare.booking.dto.BookingProgressResponse;
 import com.petcare.booking.dto.BookingSummaryResponse;
 import com.petcare.booking.dto.CreateBookingRequest;
 import com.petcare.booking.dto.RescheduleBookingRequest;
+import com.petcare.booking.dto.UpdateBookingProgressRequest;
 import com.petcare.booking.dto.UpdateBookingStatusRequest;
+import com.petcare.booking.repository.BookingProgressRepository;
 import com.petcare.booking.repository.BookingRepository;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.common.security.AuthPrincipal;
 import com.petcare.common.validation.InputValidationSupport;
+import com.petcare.notification.event.BookingNotificationEvent;
+import com.petcare.notification.event.BookingProgressEvent;
+import com.petcare.notification.event.StaffScheduleEvent;
 import com.petcare.payment.domain.Payment;
 import com.petcare.payment.domain.PaymentStatus;
 import com.petcare.payment.domain.PaymentType;
@@ -50,6 +58,7 @@ import java.util.Map;
 import java.util.Set;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -98,15 +107,16 @@ public class BookingService {
     private final PetAccessPolicy petAccessPolicy;
     private final PaymentRepository paymentRepository;
     private final UserRepository userRepository;
+    private final BookingProgressRepository bookingProgressRepository;
     private final TransactionTemplate readOnlyTxTemplate;
     private final TransactionTemplate requiredTxTemplate;
     private final TransactionTemplate requiresNewTxTemplate;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
 
     @PersistenceContext
     private EntityManager entityManager;
 
-    @Autowired
     public BookingService(
             BookingRepository bookingRepository,
             ServiceCatalogService serviceCatalogService,
@@ -124,7 +134,9 @@ public class BookingService {
                 paymentRepository,
                 userRepository,
                 transactionManager,
-                Clock.systemUTC()
+                Clock.systemUTC(),
+                event -> {},
+                null
         );
     }
 
@@ -138,12 +150,114 @@ public class BookingService {
             PlatformTransactionManager transactionManager,
             Clock clock
     ) {
+        this(
+                bookingRepository,
+                serviceCatalogService,
+                bookingAvailabilityService,
+                petAccessPolicy,
+                paymentRepository,
+                userRepository,
+                transactionManager,
+                clock,
+                event -> {},
+                null
+        );
+    }
+
+    public BookingService(
+            BookingRepository bookingRepository,
+            ServiceCatalogService serviceCatalogService,
+            BookingAvailabilityService bookingAvailabilityService,
+            PetAccessPolicy petAccessPolicy,
+            PaymentRepository paymentRepository,
+            UserRepository userRepository,
+            PlatformTransactionManager transactionManager,
+            ApplicationEventPublisher eventPublisher
+    ) {
+        this(
+                bookingRepository,
+                serviceCatalogService,
+                bookingAvailabilityService,
+                petAccessPolicy,
+                paymentRepository,
+                userRepository,
+                transactionManager,
+                Clock.systemUTC(),
+                eventPublisher,
+                null
+        );
+    }
+
+    @Autowired
+    public BookingService(
+            BookingRepository bookingRepository,
+            ServiceCatalogService serviceCatalogService,
+            BookingAvailabilityService bookingAvailabilityService,
+            PetAccessPolicy petAccessPolicy,
+            PaymentRepository paymentRepository,
+            UserRepository userRepository,
+            PlatformTransactionManager transactionManager,
+            ApplicationEventPublisher eventPublisher,
+            BookingProgressRepository bookingProgressRepository
+    ) {
+        this(
+                bookingRepository,
+                serviceCatalogService,
+                bookingAvailabilityService,
+                petAccessPolicy,
+                paymentRepository,
+                userRepository,
+                transactionManager,
+                Clock.systemUTC(),
+                eventPublisher,
+                bookingProgressRepository
+        );
+    }
+
+    public BookingService(
+            BookingRepository bookingRepository,
+            ServiceCatalogService serviceCatalogService,
+            BookingAvailabilityService bookingAvailabilityService,
+            PetAccessPolicy petAccessPolicy,
+            PaymentRepository paymentRepository,
+            UserRepository userRepository,
+            PlatformTransactionManager transactionManager,
+            Clock clock,
+            ApplicationEventPublisher eventPublisher
+    ) {
+        this(
+                bookingRepository,
+                serviceCatalogService,
+                bookingAvailabilityService,
+                petAccessPolicy,
+                paymentRepository,
+                userRepository,
+                transactionManager,
+                clock,
+                eventPublisher,
+                null
+        );
+    }
+
+    public BookingService(
+            BookingRepository bookingRepository,
+            ServiceCatalogService serviceCatalogService,
+            BookingAvailabilityService bookingAvailabilityService,
+            PetAccessPolicy petAccessPolicy,
+            PaymentRepository paymentRepository,
+            UserRepository userRepository,
+            PlatformTransactionManager transactionManager,
+            Clock clock,
+            ApplicationEventPublisher eventPublisher,
+            BookingProgressRepository bookingProgressRepository
+    ) {
         this.bookingRepository = bookingRepository;
         this.serviceCatalogService = serviceCatalogService;
         this.bookingAvailabilityService = bookingAvailabilityService;
         this.petAccessPolicy = petAccessPolicy;
         this.paymentRepository = paymentRepository;
         this.userRepository = userRepository;
+        this.bookingProgressRepository = bookingProgressRepository;
         this.readOnlyTxTemplate = new TransactionTemplate(transactionManager);
         this.readOnlyTxTemplate.setReadOnly(true);
         this.readOnlyTxTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
@@ -152,6 +266,7 @@ public class BookingService {
         this.requiresNewTxTemplate = new TransactionTemplate(transactionManager);
         this.requiresNewTxTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.clock = clock;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -346,6 +461,12 @@ public class BookingService {
 
         booking.setStatus(BookingStatus.CANCELLED);
         Booking saved = bookingRepository.saveAndFlush(booking);
+        publishBookingNotification(
+                saved,
+                "Lịch hẹn đã được hủy",
+                "Lịch hẹn " + saved.getCode() + " đã được hủy theo yêu cầu của bạn."
+        );
+        publishStaffScheduleEvent(saved, "CANCELLED");
         return buildBookingDetailResponse(saved, payments);
     }
 
@@ -397,6 +518,12 @@ public class BookingService {
 
         try {
             Booking saved = bookingRepository.saveAndFlush(booking);
+            publishBookingNotification(
+                    saved,
+                    "Đổi lịch hẹn thành công",
+                    "Lịch hẹn " + saved.getCode() + " đã được cập nhật thời gian mới."
+            );
+            publishStaffScheduleEvent(saved, "RESCHEDULED");
             return buildBookingDetailResponse(saved);
         } catch (DataAccessException | PersistenceException ex) {
             if (isSlotExclusionViolation(ex)) {
@@ -493,6 +620,12 @@ public class BookingService {
         booking.setGroomer(groomer);
         try {
             Booking saved = bookingRepository.saveAndFlush(booking);
+            publishBookingNotification(
+                    saved,
+                    "Cập nhật nhân viên chăm sóc",
+                    "Lịch hẹn " + saved.getCode() + " đã được phân công cho nhân viên " + groomer.getFullName() + "."
+            );
+            publishStaffScheduleEvent(saved, "GROOMER_ASSIGNED");
             return buildBookingDetailResponse(saved);
         } catch (DataAccessException | PersistenceException ex) {
             if (isSlotExclusionViolation(ex)) {
@@ -507,6 +640,18 @@ public class BookingService {
      */
     @Transactional
     public BookingDetailResponse updateAdminBookingStatus(String code, UpdateBookingStatusRequest request) {
+        return updateAdminBookingStatus(code, request, null);
+    }
+
+    /**
+     * Transitions a CONFIRMED booking to CHECKED_IN or NO_SHOW, recording initial CHECKED_IN progress with actor attribution.
+     */
+    @Transactional
+    public BookingDetailResponse updateAdminBookingStatus(
+            String code,
+            UpdateBookingStatusRequest request,
+            AuthPrincipal principal
+    ) {
         Booking booking = bookingRepository.findByCodeForUpdate(normalizeCode(code))
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
 
@@ -521,6 +666,30 @@ public class BookingService {
 
         booking.setStatus(target);
         Booking saved = bookingRepository.saveAndFlush(booking);
+        if (target == BookingStatus.CHECKED_IN) {
+            User actor = resolveOptionalActor(principal);
+            if (bookingProgressRepository != null) {
+                BookingProgress progress = new BookingProgress();
+                progress.setBooking(saved);
+                progress.setStep(BookingProgressStep.CHECKED_IN);
+                progress.setUpdatedBy(actor);
+                BookingProgress savedProgress = bookingProgressRepository.saveAndFlush(progress);
+                publishBookingProgressEvent(saved, savedProgress, actor);
+            }
+            publishBookingNotification(
+                    saved,
+                    "Đã check-in lịch hẹn",
+                    "Bé đã check-in cho lịch hẹn " + saved.getCode() + " và sẵn sàng làm đẹp tại Mochi Pet."
+            );
+            publishStaffScheduleEvent(saved, "CHECKED_IN");
+        } else {
+            publishBookingNotification(
+                    saved,
+                    "Lịch hẹn đánh dấu vắng mặt",
+                    "Lịch hẹn " + saved.getCode() + " đã được đánh dấu không đến (NO_SHOW)."
+            );
+            publishStaffScheduleEvent(saved, "NO_SHOW");
+        }
         return buildBookingDetailResponse(saved);
     }
 
@@ -612,7 +781,14 @@ public class BookingService {
         }
 
         booking.setStatus(BookingStatus.IN_PROGRESS);
-        return buildBookingDetailResponse(bookingRepository.saveAndFlush(booking));
+        Booking saved = bookingRepository.saveAndFlush(booking);
+        publishBookingNotification(
+                saved,
+                "Bắt đầu chăm sóc thú cưng",
+                "Nhân viên đã bắt đầu thực hiện dịch vụ cho lịch hẹn " + saved.getCode() + "."
+        );
+        publishStaffScheduleEvent(saved, "STARTED");
+        return buildBookingDetailResponse(saved);
     }
 
     /**
@@ -641,7 +817,85 @@ public class BookingService {
         }
 
         booking.setStatus(BookingStatus.COMPLETED);
-        return buildBookingDetailResponse(bookingRepository.saveAndFlush(booking));
+        Booking saved = bookingRepository.saveAndFlush(booking);
+        publishBookingNotification(
+                saved,
+                "Hoàn thành dịch vụ spa",
+                "Lịch hẹn " + saved.getCode() + " đã hoàn thành! Bé đã sẵn sàng để bạn đón về."
+        );
+        publishStaffScheduleEvent(saved, "COMPLETED");
+        return buildBookingDetailResponse(saved);
+    }
+
+    /**
+     * Records a spa/grooming progress step, emitting transactional progress and schedule events for AFTER_COMMIT broadcast.
+     */
+    @Transactional
+    public BookingProgressResponse addStaffBookingProgress(
+            String code,
+            UpdateBookingProgressRequest request,
+            AuthPrincipal principal
+    ) {
+        requirePrincipal(principal);
+        Booking booking = bookingRepository.findByCodeForUpdate(normalizeCode(code))
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+
+        enforceStaffBookingAccess(booking, principal);
+        validateProgressStepAllowed(booking.getStatus(), request.step());
+
+        String note = InputValidationSupport.normalizeOptionalText(request.note());
+        String mediaUrl = InputValidationSupport.normalizeOptionalText(request.mediaUrl());
+        if (!UpdateBookingProgressRequest.isValidMediaUrl(mediaUrl)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Media URL must start with http://, https://, or /");
+        }
+
+        User actor = userRepository.findById(principal.userId())
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Authentication required"));
+
+        BookingProgress progress = new BookingProgress();
+        progress.setBooking(booking);
+        progress.setStep(request.step());
+        progress.setNote(note);
+        progress.setMediaUrl(mediaUrl);
+        progress.setUpdatedBy(actor);
+
+        BookingProgress saved = bookingProgressRepository.saveAndFlush(progress);
+        publishBookingProgressEvent(booking, saved, actor);
+        publishStaffScheduleEvent(booking, "PROGRESS_UPDATED");
+        return BookingProgressResponse.from(saved);
+    }
+
+    /**
+     * Lists chronological spa/grooming progress entries for a customer-owned booking.
+     */
+    @Transactional(readOnly = true)
+    public List<BookingProgressResponse> getCustomerBookingProgress(String code, AuthPrincipal principal) {
+        requirePrincipal(principal);
+        Booking booking = bookingRepository.findByCodeAndCustomerId(normalizeCode(code), principal.userId())
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+        return loadProgressResponses(booking.getId());
+    }
+
+    /**
+     * Lists chronological spa/grooming progress entries of any booking for admin and sales desks.
+     */
+    @Transactional(readOnly = true)
+    public List<BookingProgressResponse> getAdminBookingProgress(String code) {
+        Booking booking = bookingRepository.findByCode(normalizeCode(code))
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+        return loadProgressResponses(booking.getId());
+    }
+
+    /**
+     * Lists chronological spa/grooming progress entries for an assigned groomer or admin.
+     */
+    @Transactional(readOnly = true)
+    public List<BookingProgressResponse> getStaffBookingProgress(String code, AuthPrincipal principal) {
+        requirePrincipal(principal);
+        Booking booking = bookingRepository.findByCode(normalizeCode(code))
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+        enforceStaffBookingAccess(booking, principal);
+        return loadProgressResponses(booking.getId());
     }
 
     /**
@@ -664,7 +918,13 @@ public class BookingService {
             List<Payment> payments = paymentRepository.findByBookingIdOrderByCreatedAtDesc(locked.getId());
             markPendingDepositsFailed(payments);
             locked.setStatus(BookingStatus.EXPIRED);
-            bookingRepository.saveAndFlush(locked);
+            Booking saved = bookingRepository.saveAndFlush(locked);
+            publishBookingNotification(
+                    saved,
+                    "Lịch hẹn hết hạn giữ chỗ",
+                    "Lịch hẹn " + saved.getCode() + " đã hết hạn do quá thời gian thanh toán tiền cọc."
+            );
+            publishStaffScheduleEvent(saved, "EXPIRED");
             expiredCount++;
         }
 
@@ -700,6 +960,13 @@ public class BookingService {
         booking.setNote(note);
 
         Booking saved = bookingRepository.saveAndFlush(booking);
+        publishBookingNotification(
+                customer.getId(),
+                saved.getCode(),
+                "Đặt lịch spa thành công",
+                "Lịch hẹn " + saved.getCode() + " cho bé " + pet.getName() + " đang chờ thanh toán cọc trong 15 phút."
+        );
+        publishStaffScheduleEvent(saved.getCode(), groomer.getId(), saved.getStatus(), "CREATED");
         return new BookingDetailResponse(
                 saved.getId(),
                 saved.getCode(),
@@ -723,6 +990,7 @@ public class BookingService {
                 saved.getNote(),
                 true,
                 true,
+                List.of(),
                 List.of(),
                 saved.getCreatedAt(),
                 saved.getUpdatedAt()
@@ -833,12 +1101,14 @@ public class BookingService {
         List<BookingPaymentSummaryResponse> paymentSummaries = payments.stream()
                 .map(BookingPaymentSummaryResponse::from)
                 .toList();
+        List<BookingProgressResponse> progressSteps = loadProgressResponses(booking.getId());
         return BookingDetailResponse.from(
                 booking,
                 paidAmount,
                 mutableByCustomer,
                 mutableByCustomer,
-                paymentSummaries
+                paymentSummaries,
+                progressSteps
         );
     }
 
@@ -914,6 +1184,82 @@ public class BookingService {
                 .replace("!", "!!")
                 .replace("%", "!%")
                 .replace("_", "!_");
+    }
+
+    private void publishBookingNotification(Booking booking, String title, String content) {
+        publishBookingNotification(booking.getCustomer().getId(), booking.getCode(), title, content);
+    }
+
+    private void publishBookingNotification(Long customerId, String bookingCode, String title, String content) {
+        eventPublisher.publishEvent(new BookingNotificationEvent(
+                customerId,
+                title,
+                content,
+                "/bookings/" + bookingCode
+        ));
+    }
+
+    private void publishStaffScheduleEvent(Booking booking, String action) {
+        Long groomerId = booking.getGroomer() != null ? booking.getGroomer().getId() : null;
+        publishStaffScheduleEvent(booking.getCode(), groomerId, booking.getStatus(), action);
+    }
+
+    private void publishStaffScheduleEvent(String bookingCode, Long groomerId, BookingStatus status, String action) {
+        eventPublisher.publishEvent(new StaffScheduleEvent(
+                bookingCode,
+                groomerId,
+                status,
+                action,
+                Instant.now(clock)
+        ));
+    }
+
+    private void publishBookingProgressEvent(Booking booking, BookingProgress progress, User actor) {
+        eventPublisher.publishEvent(new BookingProgressEvent(
+                booking.getCustomer().getId(),
+                booking.getCode(),
+                progress.getId(),
+                progress.getStep(),
+                progress.getNote(),
+                progress.getMediaUrl(),
+                actor != null ? actor.getId() : null,
+                actor != null ? actor.getFullName() : null,
+                progress.getCreatedAt()
+        ));
+    }
+
+    private User resolveOptionalActor(AuthPrincipal principal) {
+        if (principal == null || principal.userId() == null) {
+            return null;
+        }
+        return userRepository.findById(principal.userId()).orElse(null);
+    }
+
+    private List<BookingProgressResponse> loadProgressResponses(Long bookingId) {
+        if (bookingProgressRepository == null || bookingId == null) {
+            return List.of();
+        }
+        return bookingProgressRepository.findByBookingIdOrderByCreatedAtAscIdAsc(bookingId).stream()
+                .map(BookingProgressResponse::from)
+                .toList();
+    }
+
+    private static void validateProgressStepAllowed(BookingStatus status, BookingProgressStep step) {
+        if (step == BookingProgressStep.CHECKED_IN) {
+            if (status != BookingStatus.CHECKED_IN && status != BookingStatus.IN_PROGRESS) {
+                throw new AppException(
+                        ErrorCode.CONFLICT,
+                        "CHECKED_IN progress step requires booking status CHECKED_IN or IN_PROGRESS, current status: " + status
+                );
+            }
+            return;
+        }
+        if (status != BookingStatus.IN_PROGRESS) {
+            throw new AppException(
+                    ErrorCode.CONFLICT,
+                    "Progress step " + step + " requires booking status IN_PROGRESS, current status: " + status
+            );
+        }
     }
 
     private record PreparedBookingCreation(
