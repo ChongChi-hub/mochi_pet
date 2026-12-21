@@ -11,6 +11,7 @@ import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.common.security.AuthPrincipal;
 import com.petcare.common.validation.InputValidationSupport;
+import com.petcare.notification.event.OrderNotificationEvent;
 import com.petcare.order.domain.Cart;
 import com.petcare.order.domain.CartItem;
 import com.petcare.order.domain.Order;
@@ -49,6 +50,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -93,6 +96,7 @@ public class OrderService {
     private final InventoryMovementRepository inventoryMovementRepository;
     private final AddressRepository addressRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public OrderService(
             CartRepository cartRepository,
@@ -105,6 +109,33 @@ public class OrderService {
             AddressRepository addressRepository,
             UserRepository userRepository
     ) {
+        this(
+                cartRepository,
+                cartItemRepository,
+                orderRepository,
+                orderItemRepository,
+                paymentRepository,
+                productVariantRepository,
+                inventoryMovementRepository,
+                addressRepository,
+                userRepository,
+                event -> {}
+        );
+    }
+
+    @Autowired
+    public OrderService(
+            CartRepository cartRepository,
+            CartItemRepository cartItemRepository,
+            OrderRepository orderRepository,
+            OrderItemRepository orderItemRepository,
+            PaymentRepository paymentRepository,
+            ProductVariantRepository productVariantRepository,
+            InventoryMovementRepository inventoryMovementRepository,
+            AddressRepository addressRepository,
+            UserRepository userRepository,
+            ApplicationEventPublisher eventPublisher
+    ) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
         this.orderRepository = orderRepository;
@@ -114,6 +145,7 @@ public class OrderService {
         this.inventoryMovementRepository = inventoryMovementRepository;
         this.addressRepository = addressRepository;
         this.userRepository = userRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -220,6 +252,20 @@ public class OrderService {
 
         cartItemRepository.deleteByCartId(cartId);
         cartItemRepository.flush();
+
+        if (savedOrder.getPaymentMethod() == PaymentMethod.COD) {
+            publishOrderNotification(
+                    savedOrder,
+                    "Đặt hàng thành công",
+                    "Đơn hàng " + savedOrder.getCode() + " đã được xác nhận thanh toán khi nhận hàng (COD)."
+            );
+        } else {
+            publishOrderNotification(
+                    savedOrder,
+                    "Đơn hàng chờ thanh toán",
+                    "Đơn hàng " + savedOrder.getCode() + " đã được tạo. Vui lòng hoàn tất thanh toán VNPay."
+            );
+        }
 
         List<OrderItemResponse> itemResponses = savedItems.stream()
                 .map(OrderItemResponse::from)
@@ -371,6 +417,7 @@ public class OrderService {
         }
 
         Order savedOrder = orderRepository.saveAndFlush(order);
+        publishAdminOrderStatusNotification(savedOrder, targetStatus);
         return buildOrderDetailResponse(savedOrder);
     }
 
@@ -443,6 +490,11 @@ public class OrderService {
             // Flush Order and Payment before restoreStockForOrder invokes clearAutomatically=true bulk stock update.
             Order savedOrder = orderRepository.saveAndFlush(order);
             restoreStockForOrder(savedOrder, null, "Expired pending VNPay order " + savedOrder.getCode());
+            publishOrderNotification(
+                    savedOrder,
+                    "Đơn hàng hết hạn thanh toán",
+                    "Đơn hàng " + savedOrder.getCode() + " đã tự động hủy do quá thời hạn thanh toán VNPay."
+            );
             expiredCount++;
         }
         return expiredCount;
@@ -474,7 +526,45 @@ public class OrderService {
         Order savedOrder = orderRepository.saveAndFlush(order);
 
         restoreStockForOrder(savedOrder, actor, note);
+        String cancelContent = currentPaymentStatus == OrderPaymentStatus.PAID
+                ? "Đơn hàng " + savedOrder.getCode() + " đã được hủy và đang chờ hoàn tiền."
+                : "Đơn hàng " + savedOrder.getCode() + " đã được hủy.";
+        publishOrderNotification(savedOrder, "Đơn hàng đã bị hủy", cancelContent);
         return buildOrderDetailResponse(savedOrder);
+    }
+
+    private void publishAdminOrderStatusNotification(Order order, OrderStatus targetStatus) {
+        switch (targetStatus) {
+            case PROCESSING -> publishOrderNotification(
+                    order,
+                    "Đơn hàng đang được xử lý",
+                    "Đơn hàng " + order.getCode() + " đang được chuẩn bị tại Mochi Pet."
+            );
+            case SHIPPING -> publishOrderNotification(
+                    order,
+                    "Đơn hàng đang giao",
+                    "Đơn hàng " + order.getCode() + " đã được bàn giao cho đơn vị vận chuyển."
+            );
+            case COMPLETED -> publishOrderNotification(
+                    order,
+                    "Đơn hàng hoàn tất",
+                    "Đơn hàng " + order.getCode() + " đã giao thành công. Cảm ơn bạn đã mua sắm tại Mochi Pet!"
+            );
+            default -> publishOrderNotification(
+                    order,
+                    "Cập nhật trạng thái đơn hàng",
+                    "Đơn hàng " + order.getCode() + " đã chuyển sang trạng thái " + targetStatus + "."
+            );
+        }
+    }
+
+    private void publishOrderNotification(Order order, String title, String content) {
+        eventPublisher.publishEvent(new OrderNotificationEvent(
+                order.getUser().getId(),
+                title,
+                content,
+                "/orders/" + order.getCode()
+        ));
     }
 
     private void markPendingPaymentsFailed(Long orderId) {
