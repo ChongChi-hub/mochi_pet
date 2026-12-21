@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@stomp/stompjs": "^7.5.0",
     "@tanstack/react-query": "^5.108.8",
     "axios": "^1.22.0",
     "lucide-react": "^0.469.0",
