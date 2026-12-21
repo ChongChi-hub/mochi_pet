@@ -3,7 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { adminCatalogApi } from '../lib/adminCatalogApi'
+import { reportApi } from '../lib/reportApi'
 import type { InventoryItemResponse } from '../types/catalog'
+import type { LowStockReportItem } from '../types/report'
 import { AdminInventoryPage } from './AdminInventoryPage'
 
 const SAMPLE_ITEM: InventoryItemResponse = {
@@ -93,5 +95,44 @@ describe('AdminInventoryPage', () => {
       'Biến động điều chỉnh (delta) phải là số nguyên khác 0.',
     )
     expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('calls reportApi.getLowStock when toggling "Chỉ hiện sắp hết (<= 5)" without search text and falls back to listInventory when searching', async () => {
+    const lowStockItem: LowStockReportItem = {
+      variantId: 2002,
+      productId: 202,
+      productName: 'Pate Whiskas Cá Ngừ',
+      productSlug: 'pate-whiskas-ca-ngu',
+      variantName: 'Gói 80g',
+      sku: 'WHK-TUNA-80G',
+      stockQty: 2,
+      price: 18000,
+      productStatus: 'ACTIVE',
+    }
+    const lowStockSpy = vi.spyOn(reportApi, 'getLowStock').mockResolvedValue({
+      items: [lowStockItem],
+      meta: { page: 0, size: 20, total: 1 },
+    })
+
+    renderAdminInventoryPage()
+    await screen.findByText('RC-PUP-1KG')
+
+    const checkbox = screen.getByRole('checkbox', { name: /Chỉ hiện sắp hết/i })
+    fireEvent.click(checkbox)
+
+    await waitFor(() => {
+      expect(lowStockSpy).toHaveBeenCalledWith({ threshold: 5, page: 0, size: 20 })
+    })
+    expect(await screen.findByText('WHK-TUNA-80G')).toBeTruthy()
+
+    // Searching while lowStockOnly is checked falls back to adminCatalogApi.listInventory
+    const searchInput = screen.getByLabelText(/Tìm SKU hoặc tên sản phẩm/i)
+    fireEvent.change(searchInput, { target: { value: 'RC' } })
+
+    await waitFor(() => {
+      expect(adminCatalogApi.listInventory).toHaveBeenCalledWith(
+        expect.objectContaining({ lowStockThreshold: 5, q: 'RC', page: 0, size: 20 }),
+      )
+    })
   })
 })

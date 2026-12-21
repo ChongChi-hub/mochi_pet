@@ -123,6 +123,9 @@ export function Navbar() {
           )}
           {isAdmin && (
             <>
+              <NavLink to="/admin/dashboard" className={navLinkClass}>
+                Dashboard
+              </NavLink>
               <NavLink to="/admin/services" className={navLinkClass}>
                 Dịch vụ &amp; Ca
               </NavLink>
@@ -302,6 +305,13 @@ export function Navbar() {
             )}
             {isAdmin && (
               <>
+                <NavLink
+                  to="/admin/dashboard"
+                  className={navLinkClass}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Dashboard
+                </NavLink>
                 <NavLink
                   to="/admin/services"
                   className={navLinkClass}

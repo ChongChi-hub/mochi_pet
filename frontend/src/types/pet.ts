@@ -124,6 +124,30 @@ export interface VaccinationResponse {
 
 export type ReminderStatus = 'OVERDUE' | 'DUE_SOON' | 'UPCOMING'
 
+export type ScheduledReminderChannel = 'EMAIL' | 'IN_APP'
+
+export type ScheduledReminderStatus = 'PENDING' | 'SENT' | 'CANCELLED' | 'FAILED'
+
+export const SCHEDULED_REMINDER_CHANNEL_LABELS: Record<ScheduledReminderChannel, string> = {
+  EMAIL: 'Email',
+  IN_APP: 'Trong ứng dụng',
+}
+
+export const SCHEDULED_REMINDER_STATUS_LABELS: Record<ScheduledReminderStatus, string> = {
+  PENDING: 'Đã lên lịch',
+  SENT: 'Đã gửi',
+  FAILED: 'Gửi lỗi',
+  CANCELLED: 'Đã hủy',
+}
+
+export interface ScheduledReminderSummary {
+  id: number
+  remindAt: string
+  channel: ScheduledReminderChannel
+  status: ScheduledReminderStatus
+  sentAt: string | null
+}
+
 export interface PetReminderResponse {
   vaccinationId: number
   vaccineName: string
@@ -131,6 +155,7 @@ export interface PetReminderResponse {
   nextDueAt: string
   daysRemaining: number
   status: ReminderStatus
+  scheduledReminders?: ScheduledReminderSummary[]
 }
 
 export type UploadFolder = 'pets' | 'vaccinations' | 'avatars' | 'products' | 'progress'

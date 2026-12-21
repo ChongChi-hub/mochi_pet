@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { adminCatalogApi } from '../lib/adminCatalogApi'
 import { getApiErrorMessage } from '../lib/api'
+import { reportApi } from '../lib/reportApi'
 import {
   formatVnd,
   MOVEMENT_REASON_LABELS,
@@ -43,15 +44,21 @@ export function AdminInventoryPage() {
   const [historyItem, setHistoryItem] = useState<InventoryItemResponse | null>(null)
   const [historyPage, setHistoryPage] = useState(0)
 
+  const isUsingLowStockReport = lowStockOnly && !searchText.trim()
+
   const inventoryQuery = useQuery({
-    queryKey: ['admin', 'inventory', { lowStockOnly, q: searchText, page }],
+    queryKey: isUsingLowStockReport
+      ? ['admin', 'reports', 'low-stock', { threshold: 5, page, size: PAGE_SIZE }]
+      : ['admin', 'inventory', { lowStockOnly, q: searchText, page }],
     queryFn: () =>
-      adminCatalogApi.listInventory({
-        lowStockThreshold: lowStockOnly ? 5 : undefined,
-        q: searchText,
-        page,
-        size: PAGE_SIZE,
-      }),
+      isUsingLowStockReport
+        ? reportApi.getLowStock({ threshold: 5, page, size: PAGE_SIZE })
+        : adminCatalogApi.listInventory({
+            lowStockThreshold: lowStockOnly ? 5 : undefined,
+            q: searchText,
+            page,
+            size: PAGE_SIZE,
+          }),
   })
 
   const movementsQuery = useQuery({
@@ -63,6 +70,7 @@ export function AdminInventoryPage() {
 
   const invalidateInventory = () => {
     queryClient.invalidateQueries({ queryKey: ['admin', 'inventory'] })
+    queryClient.invalidateQueries({ queryKey: ['admin', 'reports', 'low-stock'] })
     queryClient.invalidateQueries({ queryKey: ['admin', 'products'] })
     queryClient.invalidateQueries({ queryKey: ['catalog'] })
   }
