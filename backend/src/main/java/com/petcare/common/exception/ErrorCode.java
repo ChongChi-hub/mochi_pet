@@ -18,6 +18,7 @@ public enum ErrorCode {
     EMAIL_EXISTS(HttpStatus.CONFLICT, "EMAIL_EXISTS"),
     TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "TOKEN_INVALID"),
     RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED"),
+    BAD_GATEWAY(HttpStatus.BAD_GATEWAY, "BAD_GATEWAY"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR");
 
     private final HttpStatus httpStatus;

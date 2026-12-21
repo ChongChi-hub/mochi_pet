@@ -80,8 +80,10 @@ public class SecurityConfig {
                                 "/api/v1/services",
                                 "/api/v1/services/*",
                                 "/api/v1/payments/vnpay/return",
-                                "/api/v1/payments/vnpay/ipn"
+                                "/api/v1/payments/vnpay/ipn",
+                                "/api/v1/payments/payos/return"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/payos/webhook").permitAll()
                         .requestMatchers(HttpMethod.DELETE,
                                 "/api/v1/admin/categories/*",
                                 "/api/v1/admin/products/*"
