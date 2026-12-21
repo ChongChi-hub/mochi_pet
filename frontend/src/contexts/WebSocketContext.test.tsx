@@ -219,7 +219,11 @@ describe('WebSocketContext', () => {
     expect(invalidatedKeys).toContainEqual(['booking'])
     expect(invalidatedKeys).toContainEqual(['bookings'])
     expect(invalidatedKeys).toContainEqual(['admin-bookings'])
+    expect(invalidatedKeys).toContainEqual(['admin', 'bookings'])
+    expect(invalidatedKeys).toContainEqual(['admin', 'booking'])
     expect(invalidatedKeys).toContainEqual(['staff-bookings'])
+    expect(invalidatedKeys).toContainEqual(['staff', 'bookings'])
+    expect(invalidatedKeys).toContainEqual(['staff-booking'])
 
     expect(client.subscribe).toHaveBeenCalledWith('/user/queue/notifications', expect.any(Function))
     expect(client.subscribe).toHaveBeenCalledWith(
@@ -290,5 +294,71 @@ describe('WebSocketContext', () => {
       </QueryClientProvider>,
     )
     expect(bookingSub?.unsubscribe).toHaveBeenCalled()
+  })
+
+  it('isolates subscriber errors and ignores stale client disconnect callbacks', () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    useAuthStore.getState().setAuth({
+      accessToken: 'jwt-user-1',
+      refreshToken: 'refresh-1',
+      expiresInSeconds: 900,
+      user: SAMPLE_USER,
+    })
+
+    const throwingListener = vi.fn(() => {
+      throw new Error('subscriber boom')
+    })
+    const healthyListener = vi.fn()
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <WebSocketProvider>
+          <StatusProbe destination="/topic/staff/schedule" onMessage={throwingListener} />
+          <StatusProbe destination="/topic/staff/schedule" onMessage={healthyListener} />
+        </WebSocketProvider>
+      </QueryClientProvider>,
+    )
+
+    const client1 = mockClients[0]
+    act(() => {
+      client1.onConnect?.({})
+    })
+    expect(screen.getAllByTestId('ws-connected')[0].textContent).toBe('connected')
+
+    // First listener throws, second listener still receives payload without crash
+    expect(() => {
+      act(() => {
+        client1.handlers.get('/topic/staff/schedule')?.({
+          body: JSON.stringify({ bookingCode: 'BK-777', action: 'CHECKED_IN' }),
+        })
+      })
+    }).not.toThrow()
+    expect(throwingListener).toHaveBeenCalledTimes(1)
+    expect(healthyListener).toHaveBeenCalledWith({
+      bookingCode: 'BK-777',
+      action: 'CHECKED_IN',
+    })
+
+    // User switches -> new client2 connects; stale client1 disconnect must not flip connected=false
+    act(() => {
+      useAuthStore.getState().setAuth({
+        accessToken: 'jwt-user-2',
+        refreshToken: 'refresh-2',
+        expiresInSeconds: 900,
+        user: { ...SAMPLE_USER, id: 99 },
+      })
+    })
+    expect(mockClients).toHaveLength(2)
+    const client2 = mockClients[1]
+
+    act(() => {
+      client2.onConnect?.({})
+    })
+    expect(screen.getAllByTestId('ws-connected')[0].textContent).toBe('connected')
+
+    act(() => {
+      client1.onWebSocketClose?.({})
+    })
+    expect(screen.getAllByTestId('ws-connected')[0].textContent).toBe('connected')
   })
 })

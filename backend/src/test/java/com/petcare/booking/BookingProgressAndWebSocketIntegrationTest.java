@@ -504,6 +504,89 @@ class BookingProgressAndWebSocketIntegrationTest extends AbstractIntegrationTest
         assertThat(staffError.isDone()).isFalse();
     }
 
+    @Test
+    void staffBookingProgress_returnsHistoricalStepsForAssignedGroomerAndAdmin_andForbidsUnassignedOrCustomer()
+            throws Exception {
+        TestUser customer = createTestUser("staff.prog.cust", UserRole.CUSTOMER, UserStatus.ACTIVE);
+        TestUser assignedGroomer = createTestUser("staff.prog.g1", UserRole.GROOMER, UserStatus.ACTIVE);
+        TestUser unassignedGroomer = createTestUser("staff.prog.g2", UserRole.GROOMER, UserStatus.ACTIVE);
+        TestUser admin = createTestUser("staff.prog.admin", UserRole.ADMIN, UserStatus.ACTIVE);
+
+        Pet pet = createPet(customer.user(), "Latte", PetSpecies.DOG, new BigDecimal("5.20"));
+        ServiceItem service = createServiceWithDogRule("Spa Staff Progress", 250_000L, 60);
+        LocalDate targetDate = LocalDate.now(VN_ZONE).plusDays(3);
+        saveShift(
+                assignedGroomer.user(),
+                (short) targetDate.getDayOfWeek().getValue(),
+                LocalTime.of(8, 0),
+                LocalTime.of(18, 0)
+        );
+
+        Instant slot = targetDate.atTime(10, 0).atZone(VN_ZONE).toInstant();
+        String bookingCode = createAndConfirmBooking(
+                customer,
+                pet.getId(),
+                service.getId(),
+                slot,
+                assignedGroomer.user().getId()
+        );
+
+        // Check-in creates CHECKED_IN step, start + add progress creates BATHING step
+        mockMvc.perform(put("/api/v1/admin/bookings/" + bookingCode + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "CHECKED_IN"))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/staff/bookings/" + bookingCode + "/start")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(assignedGroomer)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/staff/bookings/" + bookingCode + "/progress")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(assignedGroomer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "step", "BATHING",
+                                "note", "Tắm dịu nhẹ cho bé"
+                        ))))
+                .andExpect(status().isCreated());
+
+        // Assigned GROOMER -> 200 OK with persisted chronological progress
+        mockMvc.perform(get("/api/v1/staff/bookings/" + bookingCode + "/progress")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(assignedGroomer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].step").value("CHECKED_IN"))
+                .andExpect(jsonPath("$.data[1].step").value("BATHING"))
+                .andExpect(jsonPath("$.data[1].note").value("Tắm dịu nhẹ cho bé"));
+
+        // ADMIN -> 200 OK with persisted chronological progress
+        mockMvc.perform(get("/api/v1/staff/bookings/" + bookingCode + "/progress")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].step").value("CHECKED_IN"))
+                .andExpect(jsonPath("$.data[1].step").value("BATHING"));
+
+        // Unassigned GROOMER -> 403 FORBIDDEN
+        mockMvc.perform(get("/api/v1/staff/bookings/" + bookingCode + "/progress")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(unassignedGroomer)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        // CUSTOMER -> 403 FORBIDDEN
+        mockMvc.perform(get("/api/v1/staff/bookings/" + bookingCode + "/progress")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                .andExpect(status().isForbidden());
+
+        // Unknown booking code -> 404 NOT_FOUND
+        mockMvc.perform(get("/api/v1/staff/bookings/BKG-UNKNOWN-404/progress")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
     private void assertConnectRejected(String bearerToken) {
         WebSocketStompClient client = createStompClient();
         StompHeaders connectHeaders = new StompHeaders();

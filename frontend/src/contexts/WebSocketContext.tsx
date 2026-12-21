@@ -34,7 +34,11 @@ const RECONNECT_INVALIDATION_KEYS: ReadonlyArray<readonly string[]> = [
   ['booking'],
   ['bookings'],
   ['admin-bookings'],
+  ['admin', 'bookings'],
+  ['admin', 'booking'],
   ['staff-bookings'],
+  ['staff', 'bookings'],
+  ['staff-booking'],
 ]
 
 /**
@@ -64,7 +68,11 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         return
       }
       for (const handler of [...handlers]) {
-        handler(message.body)
+        try {
+          handler(message.body)
+        } catch {
+          // Isolate per-listener failures so other subscribers still receive updates
+        }
       }
     })
     stompSubsRef.current.set(destination, sub)
@@ -119,7 +127,10 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    const markDisconnected = () => {
+    const markDisconnected = (target: Client) => {
+      if (clientRef.current !== target) {
+        return
+      }
       connectedRef.current = false
       setConnected(false)
       stompSubsRef.current.clear()
@@ -142,9 +153,9 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
           void queryClient.invalidateQueries({ queryKey })
         }
       },
-      onDisconnect: markDisconnected,
-      onWebSocketClose: markDisconnected,
-      onStompError: markDisconnected,
+      onDisconnect: () => markDisconnected(client),
+      onWebSocketClose: () => markDisconnected(client),
+      onStompError: () => markDisconnected(client),
     })
 
     clientRef.current = client
@@ -211,12 +222,14 @@ export function useWebSocketSubscription<T = unknown>(
       return
     }
     return subscribe(destination, (rawPayload) => {
+      let parsed: T
       try {
-        const parsed = JSON.parse(rawPayload) as T
-        onMessageRef.current(parsed)
+        parsed = JSON.parse(rawPayload) as T
       } catch {
         // Ignore malformed JSON payloads without crashing UI
+        return
       }
+      onMessageRef.current(parsed)
     })
   }, [destination, enabled, subscribe])
 }

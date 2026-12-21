@@ -393,4 +393,134 @@ describe('StaffBookingsPage', () => {
       await screen.findByText(/Chỉ hỗ trợ ảnh định dạng JPEG, PNG hoặc WebP\./i),
     ).toBeTruthy()
   })
+
+  it('loads historical progress steps for GROOMER via getStaffBookingProgress and resets draft state on booking change', async () => {
+    setGroomerAuth()
+    vi.spyOn(bookingApi, 'listStaffTodayBookings').mockResolvedValue([
+      BOOKING_CHECKED_IN,
+      BOOKING_IN_PROGRESS_UNPAID,
+    ])
+    vi.spyOn(bookingApi, 'listStaffBookings').mockResolvedValue({
+      items: [],
+      meta: { page: 0, size: 20, total: 0 },
+    })
+    const staffProgressSpy = vi
+      .spyOn(bookingApi, 'getStaffBookingProgress')
+      .mockResolvedValueOnce([
+        {
+          id: 1,
+          bookingCode: 'BK-20261220-STF1',
+          step: 'CHECKED_IN',
+          note: 'Bé đã check-in tại quầy',
+          mediaUrl: null,
+          updatedById: 2,
+          updatedByName: 'Lễ tân An',
+          createdAt: '2026-12-20T01:55:00Z',
+        },
+        {
+          id: 2,
+          bookingCode: 'BK-20261220-STF1',
+          step: 'BATHING',
+          note: 'Đang tắm yến mạch',
+          mediaUrl: null,
+          updatedById: 31,
+          updatedByName: 'Minh Anh',
+          createdAt: '2026-12-20T02:05:00Z',
+        },
+      ])
+      .mockResolvedValueOnce([])
+
+    vi.spyOn(uploadApi, 'uploadImage')
+      .mockResolvedValueOnce('https://res.cloudinary.com/mochipet/image/upload/v1/progress/draft.jpg')
+      .mockRejectedValueOnce(new Error('Lỗi tải ảnh tạm'))
+
+    renderStaffBookingsPage()
+
+    const progressButtons = await screen.findAllByRole('button', { name: /Tiến trình Spa/i })
+    fireEvent.click(progressButtons[0])
+
+    await waitFor(() => {
+      expect(staffProgressSpy).toHaveBeenCalledWith('BK-20261220-STF1')
+    })
+    expect(await screen.findByText('Bé đã check-in tại quầy')).toBeTruthy()
+    expect(screen.getByText('Đang tắm yến mạch')).toBeTruthy()
+
+    // Enter draft note, upload photo, and trigger upload error on first booking
+    const noteInput = screen.getByLabelText(/Ghi chú tiến trình/i) as HTMLTextAreaElement
+    fireEvent.change(noteInput, { target: { value: 'Ghi chú nháp của BK1' } })
+    expect(noteInput.value).toBe('Ghi chú nháp của BK1')
+
+    const fileInput = screen.getByLabelText(/Tải ảnh tiến trình Spa/i)
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['img'], 'draft.png', { type: 'image/png' })] },
+    })
+    expect(await screen.findByAltText(/Xem trước ảnh tiến trình/i)).toBeTruthy()
+
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['bad'], 'bad.png', { type: 'image/png' })] },
+    })
+    expect(await screen.findByText('Lỗi tải ảnh tạm')).toBeTruthy()
+
+    // Switch to second booking -> draft note, photo preview, and upload error must reset
+    fireEvent.click(progressButtons[1])
+    await waitFor(() => {
+      expect(staffProgressSpy).toHaveBeenCalledWith('BK-20261220-STF2')
+    })
+
+    const nextNoteInput = (await screen.findByLabelText(
+      /Ghi chú tiến trình/i,
+    )) as HTMLTextAreaElement
+    expect(nextNoteInput.value).toBe('')
+    expect(screen.queryByAltText(/Xem trước ảnh tiến trình/i)).toBeNull()
+    expect(screen.queryByText('Lỗi tải ảnh tạm')).toBeNull()
+  })
+
+  it('invalidates staff and admin booking query keys after collecting 70% balance', async () => {
+    setGroomerAuth()
+    vi.spyOn(bookingApi, 'listStaffTodayBookings').mockResolvedValue([BOOKING_IN_PROGRESS_UNPAID])
+    vi.spyOn(bookingApi, 'listStaffBookings').mockResolvedValue({
+      items: [],
+      meta: { page: 0, size: 20, total: 0 },
+    })
+    vi.spyOn(paymentApi, 'recordBookingBalancePayment').mockResolvedValueOnce({
+      payment: {
+        id: 951,
+        orderId: null,
+        orderCode: null,
+        bookingId: 602,
+        bookingCode: 'BK-20261220-STF2',
+        paymentType: 'BOOKING_BALANCE',
+        provider: 'CASH',
+        txnRef: 'BK-20261220-STF2-BAL2',
+        amount: 210000,
+        status: 'SUCCESS',
+        paidAt: '2026-12-20T02:55:00Z',
+        createdAt: '2026-12-20T02:55:00Z',
+      },
+      paymentUrl: null,
+    })
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const invalidateSpy = vi.spyOn(client, 'invalidateQueries')
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <StaffBookingsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /Thu nốt 70% \(Tiền mặt\)/i }))
+
+    await waitFor(() => {
+      const keys = invalidateSpy.mock.calls.map((c) => c[0]?.queryKey)
+      expect(keys).toContainEqual(['staff', 'bookings'])
+      expect(keys).toContainEqual(['staff-booking', 'BK-20261220-STF2'])
+      expect(keys).toContainEqual(['admin', 'bookings'])
+      expect(keys).toContainEqual(['admin', 'booking', 'BK-20261220-STF2'])
+    })
+  })
 })

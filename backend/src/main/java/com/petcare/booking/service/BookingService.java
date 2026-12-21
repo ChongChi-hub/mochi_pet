@@ -887,6 +887,18 @@ public class BookingService {
     }
 
     /**
+     * Lists chronological spa/grooming progress entries for an assigned groomer or admin.
+     */
+    @Transactional(readOnly = true)
+    public List<BookingProgressResponse> getStaffBookingProgress(String code, AuthPrincipal principal) {
+        requirePrincipal(principal);
+        Booking booking = bookingRepository.findByCode(normalizeCode(code))
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+        enforceStaffBookingAccess(booking, principal);
+        return loadProgressResponses(booking.getId());
+    }
+
+    /**
      * Expires PENDING_DEPOSIT bookings whose holdExpiresAt is before {@code now}, freeing groomer slots.
      */
     @Transactional

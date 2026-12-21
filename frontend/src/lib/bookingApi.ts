@@ -258,6 +258,13 @@ export const bookingApi = {
     return res.data.data
   },
 
+  async getStaffBookingProgress(code: string): Promise<BookingProgress[]> {
+    const res = await api.get<ApiResponse<BookingProgress[]>>(
+      `/staff/bookings/${encodeURIComponent(code)}/progress`,
+    )
+    return res.data.data
+  },
+
   async getCustomerBookingProgress(code: string): Promise<BookingProgress[]> {
     const res = await api.get<ApiResponse<BookingProgress[]>>(
       `/bookings/${encodeURIComponent(code)}/progress`,

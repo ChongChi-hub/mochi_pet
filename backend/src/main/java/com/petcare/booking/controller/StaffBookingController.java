@@ -79,6 +79,14 @@ public class StaffBookingController {
         return ResponseEntity.ok(ApiResponse.ok(bookingService.completeStaffBooking(code, principal)));
     }
 
+    @GetMapping("/{code}/progress")
+    public ResponseEntity<ApiResponse<List<BookingProgressResponse>>> getBookingProgress(
+            @PathVariable String code,
+            @AuthenticationPrincipal AuthPrincipal principal
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(bookingService.getStaffBookingProgress(code, principal)));
+    }
+
     @PostMapping("/{code}/progress")
     public ResponseEntity<ApiResponse<BookingProgressResponse>> addProgress(
             @PathVariable String code,

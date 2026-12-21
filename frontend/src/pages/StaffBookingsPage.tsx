@@ -117,10 +117,10 @@ export function StaffBookingsPage() {
     enabled: Boolean(selectedPetId),
   })
 
-  const adminProgressQuery = useQuery({
+  const staffProgressQuery = useQuery({
     queryKey: ['staff-booking', selectedCode, 'progress'],
-    queryFn: () => bookingApi.getAdminBookingProgress(selectedCode!),
-    enabled: Boolean(isAdmin && selectedCode),
+    queryFn: () => bookingApi.getStaffBookingProgress(selectedCode!),
+    enabled: Boolean(selectedCode),
   })
 
   const startMutation = useMutation({
@@ -208,6 +208,9 @@ export function StaffBookingsPage() {
       paymentApi.recordBookingBalancePayment(code, provider),
     onSuccess: (res, variables) => {
       queryClient.invalidateQueries({ queryKey: ['staff', 'bookings'] })
+      queryClient.invalidateQueries({ queryKey: ['staff-booking', variables.code] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'bookings'] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'booking', variables.code] })
       setActionErr(null)
       if (variables.provider === 'VNPAY' && res.paymentUrl) {
         setBalanceVnpayInfo({ code: variables.code, url: res.paymentUrl })
@@ -248,8 +251,14 @@ export function StaffBookingsPage() {
     if (!selectedCode) {
       return []
     }
-    return mergeBookingProgressList(progressByCode[selectedCode], adminProgressQuery.data)
-  }, [adminProgressQuery.data, progressByCode, selectedCode])
+    return mergeBookingProgressList(progressByCode[selectedCode], staffProgressQuery.data)
+  }, [progressByCode, selectedCode, staffProgressQuery.data])
+
+  useEffect(() => {
+    setProgressNote('')
+    setProgressMediaUrl('')
+    setPhotoUploadErr(null)
+  }, [selectedCode])
 
   const allowedProgressSteps = useMemo(() => {
     if (!selectedBooking) {
