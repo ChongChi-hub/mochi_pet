@@ -7,6 +7,7 @@ import { cartApi } from '../lib/cartApi'
 import { useAuthStore } from '../stores/authStore'
 import { useSeasonalTheme } from '../themes/SeasonalContext'
 import { BrandLogo } from './BrandLogo'
+import { NotificationBell } from './NotificationBell'
 import { SeasonalHeaderDecor } from './SeasonalHeaderDecor'
 
 export function Navbar() {
@@ -132,93 +133,97 @@ export function Navbar() {
           )}
         </nav>
 
-        <div className="hidden items-center gap-2.5 md:flex">
-          {!isAdminRoute && (
-            <button
-              type="button"
-              onClick={() => setEffectsEnabled(!effectsEnabled)}
-              title={effectsEnabled ? 'Tạm dừng tuyết rơi' : 'Bật hiệu ứng tuyết rơi'}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
-            >
-              {effectsEnabled ? (
-                <>
-                  <Pause className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                  <span>Tắt tuyết</span>
-                </>
-              ) : (
-                <>
-                  <Play className="h-3.5 w-3.5 text-[var(--color-accent)]" />
-                  <span>Bật tuyết</span>
-                </>
-              )}
-            </button>
-          )}
+        <div className="flex items-center gap-2.5">
+          {isAuthenticated && <NotificationBell />}
 
-          {isCustomer && (
-            <Link
-              to="/cart"
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
-            >
-              <ShoppingCart className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-              <span>Giỏ hàng</span>
-              <span className="rounded-full bg-[var(--color-accent)] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                {cartTotalQty}
-              </span>
-            </Link>
-          )}
-
-          {isAuthenticated && user ? (
-            <>
-              <Link
-                to="/profile"
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#12303A]/12 bg-[#F4FAF9] px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
-              >
-                {user.role === 'ADMIN' ? (
-                  <Shield className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                ) : (
-                  <User className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                )}
-                <span className="max-w-[140px] truncate">{user.fullName}</span>
-                <span className="rounded-full bg-[var(--color-badge)] px-2 py-0.5 text-[10px] font-bold text-[#12303A]">
-                  {user.role}
-                </span>
-              </Link>
+          <div className="hidden items-center gap-2.5 md:flex">
+            {!isAdminRoute && (
               <button
                 type="button"
-                disabled={loggingOut}
-                onClick={handleLogout}
-                className="btn-press inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#12303A]/15 bg-white px-3.5 text-xs font-semibold text-[#12303A] hover:bg-[#FFF3F0] hover:text-[var(--color-accent)] disabled:opacity-60"
+                onClick={() => setEffectsEnabled(!effectsEnabled)}
+                title={effectsEnabled ? 'Tạm dừng tuyết rơi' : 'Bật hiệu ứng tuyết rơi'}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
               >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Đăng xuất</span>
+                {effectsEnabled ? (
+                  <>
+                    <Pause className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    <span>Tắt tuyết</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+                    <span>Bật tuyết</span>
+                  </>
+                )}
               </button>
-            </>
-          ) : (
-            <>
-              <Link
-                to="/login"
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-[#12303A]/15 bg-white px-4 text-sm font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
-              >
-                Đăng nhập
-              </Link>
-              <Link
-                to="/register"
-                className="btn-press inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
-              >
-                Đăng ký
-              </Link>
-            </>
-          )}
-        </div>
+            )}
 
-        <button
-          type="button"
-          aria-label="Mở menu điều hướng"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#12303A]/15 text-[#12303A] md:hidden"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+            {isCustomer && (
+              <Link
+                to="/cart"
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+              >
+                <ShoppingCart className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                <span>Giỏ hàng</span>
+                <span className="rounded-full bg-[var(--color-accent)] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {cartTotalQty}
+                </span>
+              </Link>
+            )}
+
+            {isAuthenticated && user ? (
+              <>
+                <Link
+                  to="/profile"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#12303A]/12 bg-[#F4FAF9] px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+                >
+                  {user.role === 'ADMIN' ? (
+                    <Shield className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                  ) : (
+                    <User className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                  )}
+                  <span className="max-w-[140px] truncate">{user.fullName}</span>
+                  <span className="rounded-full bg-[var(--color-badge)] px-2 py-0.5 text-[10px] font-bold text-[#12303A]">
+                    {user.role}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  disabled={loggingOut}
+                  onClick={handleLogout}
+                  className="btn-press inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#12303A]/15 bg-white px-3.5 text-xs font-semibold text-[#12303A] hover:bg-[#FFF3F0] hover:text-[var(--color-accent)] disabled:opacity-60"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Đăng xuất</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="inline-flex h-10 items-center justify-center rounded-xl border border-[#12303A]/15 bg-white px-4 text-sm font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+                >
+                  Đăng nhập
+                </Link>
+                <Link
+                  to="/register"
+                  className="btn-press inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
+                >
+                  Đăng ký
+                </Link>
+              </>
+            )}
+          </div>
+
+          <button
+            type="button"
+            aria-label="Mở menu điều hướng"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#12303A]/15 text-[#12303A] md:hidden"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (
