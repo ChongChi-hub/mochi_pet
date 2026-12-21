@@ -49,6 +49,21 @@ export interface RegisterRequest {
   phone?: string
 }
 
+export interface RegisterOtpResponse {
+  email: string
+  expiresInSeconds: number
+  resendCooldownSeconds: number
+}
+
+export interface VerifyRegistrationOtpRequest {
+  email: string
+  otp: string
+}
+
+export interface ResendRegistrationOtpRequest {
+  email: string
+}
+
 export interface LoginRequest {
   email: string
   password: string
