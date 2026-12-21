@@ -82,7 +82,7 @@ export const BOOKING_PAYMENT_TYPE_LABELS: Record<PaymentType, string> = {
 }
 
 export const BOOKING_PAYMENT_PROVIDER_LABELS: Record<PaymentProvider, string> = {
-  VNPAY: 'VNPay',
+  PAYOS: 'PayOS (VietQR)',
   COD: 'COD',
   CASH: 'Tiền mặt tại quầy',
 }
@@ -309,6 +309,7 @@ export interface StaffShiftItemRequest {
 export interface BalancePaymentResponse {
   payment: PaymentResponse
   paymentUrl: string | null
+  qrCode?: string | null
 }
 
 /**

@@ -70,11 +70,11 @@ export function CheckoutPage() {
       queryClient.invalidateQueries({ queryKey: ['cart'] })
       queryClient.invalidateQueries({ queryKey: ['orders'] })
 
-      if (payload.paymentMethod === 'VNPAY') {
+      if (payload.paymentMethod === 'PAYOS') {
         setRedirecting(true)
         try {
-          const vnpay = await paymentApi.createVnpayUrl(order.code)
-          browserNavigation.assign(vnpay.paymentUrl)
+          const payos = await paymentApi.createPayosPayment(order.code)
+          browserNavigation.assign(payos.checkoutUrl)
         } catch (err) {
           setRedirecting(false)
           navigate(`/orders/${order.code}`, { replace: true })
@@ -360,7 +360,7 @@ export function CheckoutPage() {
             </div>
 
             <div className="space-y-3">
-              {(['COD', 'VNPAY'] as PaymentMethod[]).map((method) => {
+              {(['COD', 'PAYOS'] as PaymentMethod[]).map((method) => {
                 const selected = paymentMethod === method
                 return (
                   <label
@@ -386,7 +386,7 @@ export function CheckoutPage() {
                       <p className="mt-0.5 text-xs text-[#4A636C]">
                         {method === 'COD'
                           ? 'Đơn hàng được xác nhận ngay, thanh toán tiền mặt khi nhận hàng.'
-                          : 'Chuyển hướng sang cổng thanh toán VNPay Sandbox để thanh toán trực tuyến.'}
+                          : 'Chuyển hướng sang cổng thanh toán PayOS (VietQR) để quét mã thanh toán trực tuyến.'}
                       </p>
                     </div>
                   </label>
@@ -447,8 +447,8 @@ export function CheckoutPage() {
             >
               {checkoutMutation.isPending || redirecting
                 ? 'Đang xử lý đơn hàng...'
-                : paymentMethod === 'VNPAY'
-                  ? 'Đặt hàng & Thanh toán VNPay'
+                : paymentMethod === 'PAYOS'
+                  ? 'Đặt hàng & Thanh toán PayOS'
                   : 'Đặt hàng'}
             </button>
           </div>

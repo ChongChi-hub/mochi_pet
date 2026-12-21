@@ -155,14 +155,14 @@ describe('api interceptors', () => {
     expect(assignSpy).toHaveBeenCalledWith('/login')
   })
 
-  it('treats /payment/vnpay-return as a public route and skips redirect on refresh failure', async () => {
+  it('treats /payment/payos-return as a public route and skips redirect on refresh failure', async () => {
     api.defaults.adapter = async (config) => {
       throw makeAxiosError(401, config)
     }
     vi.spyOn(axios, 'post').mockRejectedValueOnce(new Error('Refresh token invalid'))
     const assignSpy = vi.spyOn(browserNavigation, 'assign').mockImplementation(() => {})
 
-    window.history.pushState({}, '', '/payment/vnpay-return?vnp_ResponseCode=00')
+    window.history.pushState({}, '', '/payment/payos-return?orderCode=1734760000123&cancel=false')
     await expect(api.get('/users/me')).rejects.toThrow('Refresh token invalid')
 
     expect(useAuthStore.getState().accessToken).toBeNull()

@@ -68,7 +68,7 @@ export function StaffBookingsPage() {
   const [progressMediaUrl, setProgressMediaUrl] = useState('')
   const [photoUploading, setPhotoUploading] = useState(false)
   const [photoUploadErr, setPhotoUploadErr] = useState<string | null>(null)
-  const [balanceVnpayInfo, setBalanceVnpayInfo] = useState<{
+  const [balancePayosInfo, setBalancePayosInfo] = useState<{
     code: string
     url: string
   } | null>(null)
@@ -204,7 +204,7 @@ export function StaffBookingsPage() {
   })
 
   const balanceMutation = useMutation({
-    mutationFn: ({ code, provider }: { code: string; provider: 'CASH' | 'VNPAY' }) =>
+    mutationFn: ({ code, provider }: { code: string; provider: 'CASH' | 'PAYOS' }) =>
       paymentApi.recordBookingBalancePayment(code, provider),
     onSuccess: (res, variables) => {
       queryClient.invalidateQueries({ queryKey: ['staff', 'bookings'] })
@@ -212,13 +212,13 @@ export function StaffBookingsPage() {
       queryClient.invalidateQueries({ queryKey: ['admin', 'bookings'] })
       queryClient.invalidateQueries({ queryKey: ['admin', 'booking', variables.code] })
       setActionErr(null)
-      if (variables.provider === 'VNPAY' && res.paymentUrl) {
-        setBalanceVnpayInfo({ code: variables.code, url: res.paymentUrl })
+      if (variables.provider === 'PAYOS' && res.paymentUrl) {
+        setBalancePayosInfo({ code: variables.code, url: res.paymentUrl })
         setActionMsg(
-          `Đã tạo liên kết thanh toán VNPay 70% còn lại cho lịch ${variables.code}.`,
+          `Đã tạo liên kết thanh toán PayOS 70% còn lại cho lịch ${variables.code}.`,
         )
       } else {
-        setBalanceVnpayInfo(null)
+        setBalancePayosInfo(null)
         setActionMsg(
           `Đã thu đủ 70% tiền mặt (${formatVnd(res.payment.amount)}) cho lịch ${variables.code}.`,
         )
@@ -404,10 +404,10 @@ export function StaffBookingsPage() {
                 <button
                   type="button"
                   disabled={balanceMutation.isPending}
-                  onClick={() => balanceMutation.mutate({ code: bk.code, provider: 'VNPAY' })}
+                  onClick={() => balanceMutation.mutate({ code: bk.code, provider: 'PAYOS' })}
                   className="inline-flex h-9 items-center rounded-xl border border-[var(--color-primary)] px-3.5 text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-surface)] disabled:opacity-50"
                 >
-                  Thu nốt 70% (VNPay)
+                  Thu nốt 70% (PayOS)
                 </button>
               </>
             )}
@@ -433,16 +433,16 @@ export function StaffBookingsPage() {
           </p>
         )}
 
-        {balanceVnpayInfo && balanceVnpayInfo.code === bk.code && (
+        {balancePayosInfo && balancePayosInfo.code === bk.code && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--color-surface-alt)] px-3 py-2 text-xs">
-            <span className="font-semibold text-[#12303A]">Link thanh toán VNPay 70%:</span>
+            <span className="font-semibold text-[#12303A]">Link thanh toán PayOS 70%:</span>
             <a
-              href={balanceVnpayInfo.url}
+              href={balancePayosInfo.url}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1 font-bold text-[var(--color-primary)] underline"
             >
-              <span>Mở cổng VNPay</span>
+              <span>Mở cổng PayOS</span>
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>

@@ -1,33 +1,77 @@
 import { Link, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, CalendarCheck2, CheckCircle2, Info, PackageCheck, XCircle } from 'lucide-react'
+import {
+  AlertTriangle,
+  CalendarCheck2,
+  CheckCircle2,
+  Clock3,
+  Info,
+  PackageCheck,
+  XCircle,
+} from 'lucide-react'
 import { paymentApi } from '../lib/paymentApi'
 import { formatVnd } from '../types/catalog'
-import { getCommerceErrorMessage, type VnpayReturnResponse } from '../types/commerce'
+import { getCommerceErrorMessage, type PayosReturnResponse } from '../types/commerce'
 
-function getVnpayStatusDescription(data: VnpayReturnResponse): string {
-  if (!data.verified) {
-    return 'Không thể xác thực chữ ký phản hồi từ VNPay.'
-  }
-  if (data.success) {
-    return 'Chữ ký giao dịch hợp lệ. Hệ thống đang đối chiếu kết quả cuối cùng qua IPN từ VNPay.'
-  }
-  return `Giao dịch chưa hoàn tất hoặc đã bị hủy tại cổng VNPay (mã: ${data.responseCode ?? 'không xác định'}).`
+const PAYOS_STATUS_LABELS: Record<string, string> = {
+  PAID: 'Đã thanh toán',
+  CANCELLED: 'Đã hủy',
+  EXPIRED: 'Hết hạn',
+  PENDING: 'Đang chờ thanh toán',
+  NOT_FOUND: 'Không tìm thấy',
 }
 
-export function VnpayReturnPage() {
+function getPayosHeading(data: PayosReturnResponse): string {
+  if (!data.verified || data.status === 'NOT_FOUND') {
+    return 'Không tìm thấy giao dịch PayOS'
+  }
+  if (data.success && data.status === 'PAID') {
+    return 'Thanh toán PayOS hoàn tất'
+  }
+  if (data.status === 'EXPIRED') {
+    return 'Giao dịch PayOS đã hết hạn'
+  }
+  if (data.status === 'CANCELLED') {
+    return 'Giao dịch PayOS đã bị hủy'
+  }
+  if (data.status === 'PENDING') {
+    return 'Giao dịch PayOS đang chờ xử lý'
+  }
+  return 'Giao dịch PayOS chưa hoàn tất'
+}
+
+function getPayosDescription(data: PayosReturnResponse): string {
+  if (!data.verified || data.status === 'NOT_FOUND') {
+    return 'Không tìm thấy thông tin giao dịch hoặc không thể xác thực trạng thái thanh toán từ PayOS.'
+  }
+  if (data.success && data.status === 'PAID') {
+    return 'Giao dịch VietQR đã được xác thực thành công với PayOS và đồng bộ vào hệ thống Mochi Pet.'
+  }
+  if (data.status === 'EXPIRED') {
+    return 'Liên kết thanh toán VietQR đã hết hạn. Bạn có thể tạo lại liên kết thanh toán trong chi tiết đơn hàng hoặc lịch hẹn.'
+  }
+  if (data.status === 'CANCELLED') {
+    return 'Giao dịch thanh toán qua PayOS đã bị hủy. Bạn có thể thực hiện thanh toán lại bất cứ lúc nào nếu đơn hoặc lịch hẹn còn hiệu lực.'
+  }
+  if (data.status === 'PENDING') {
+    return 'Hệ thống đang chờ PayOS xác nhận thanh toán VietQR. Trạng thái sẽ tự động cập nhật ngay khi giao dịch hoàn tất.'
+  }
+  return 'Giao dịch chưa được ghi nhận thành công tại cổng thanh toán PayOS.'
+}
+
+export function PayosReturnPage() {
   const { search } = useLocation()
 
   const verifyQuery = useQuery({
-    queryKey: ['payments', 'vnpay', 'return', search],
-    queryFn: () => paymentApi.verifyVnpayReturn(search),
+    queryKey: ['payments', 'payos', 'return', search],
+    queryFn: () => paymentApi.verifyPayosReturn(search),
   })
 
   if (verifyQuery.isLoading) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="rounded-3xl border border-[#12303A]/10 bg-[var(--color-surface-alt)] p-10 text-center text-sm font-semibold text-[#4A636C]">
-          Đang kiểm tra chữ ký kết quả trả về từ VNPay...
+          Đang xác thực kết quả thanh toán từ PayOS...
         </div>
       </div>
     )
@@ -44,7 +88,7 @@ export function VnpayReturnPage() {
           <span>
             {getCommerceErrorMessage(
               verifyQuery.error,
-              'Không thể xác minh dữ liệu trả về từ VNPay.',
+              'Không thể xác minh dữ liệu trả về từ PayOS.',
             )}
           </span>
         </div>
@@ -59,8 +103,11 @@ export function VnpayReturnPage() {
   }
 
   const data = verifyQuery.data
-  const isPaidSuccess = data.verified && data.success
+  const normalizedStatus = data.status?.toUpperCase() ?? 'NOT_FOUND'
+  const isPaidSuccess = data.verified && data.success && normalizedStatus === 'PAID'
+  const isPending = data.verified && !data.success && normalizedStatus === 'PENDING'
   const isBookingReturn = Boolean(data.bookingCode && !data.orderCode)
+  const statusLabel = PAYOS_STATUS_LABELS[normalizedStatus] ?? normalizedStatus
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-12 sm:px-6 lg:px-8">
@@ -70,24 +117,22 @@ export function VnpayReturnPage() {
             className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${
               isPaidSuccess
                 ? 'bg-[var(--color-surface)] text-[var(--color-primary)]'
-                : 'bg-[#FFF0EB] text-[#9A3412]'
+                : isPending
+                  ? 'bg-[#FFF7E0] text-[#9A6B00]'
+                  : 'bg-[#FFF0EB] text-[#9A3412]'
             }`}
           >
             {isPaidSuccess ? (
               <CheckCircle2 className="h-7 w-7" />
+            ) : isPending ? (
+              <Clock3 className="h-7 w-7" />
             ) : (
               <XCircle className="h-7 w-7" />
             )}
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-[#12303A]">
-              {isPaidSuccess
-                ? 'Giao dịch VNPay hoàn tất'
-                : data.verified
-                  ? 'Giao dịch VNPay chưa thành công'
-                  : 'Chữ ký VNPay không hợp lệ'}
-            </h1>
-            <p className="mt-1 text-sm text-[#4A636C]">{getVnpayStatusDescription(data)}</p>
+            <h1 className="text-2xl font-bold text-[#12303A]">{getPayosHeading(data)}</h1>
+            <p className="mt-1 text-sm text-[#4A636C]">{getPayosDescription(data)}</p>
           </div>
         </div>
 
@@ -101,7 +146,7 @@ export function VnpayReturnPage() {
             </p>
           </div>
           <div>
-            <span className="text-xs text-[#4A636C]">Mã tham chiếu giao dịch</span>
+            <span className="text-xs text-[#4A636C]">Mã giao dịch PayOS</span>
             <p className="font-mono font-bold text-[#12303A]">{data.txnRef ?? '—'}</p>
           </div>
           <div>
@@ -111,21 +156,20 @@ export function VnpayReturnPage() {
             </p>
           </div>
           <div>
-            <span className="text-xs text-[#4A636C]">Mã phản hồi VNPay</span>
-            <p className="font-mono font-semibold text-[#12303A]">{data.responseCode ?? '—'}</p>
+            <span className="text-xs text-[#4A636C]">Trạng thái PayOS</span>
+            <p className="font-semibold text-[#12303A]">{statusLabel}</p>
           </div>
         </div>
 
-        {/* Display-only IPN notice */}
         <div
           role="note"
           className="flex items-start gap-2.5 rounded-2xl border border-[var(--color-primary)]/25 bg-[var(--color-surface-alt)] p-4 text-xs leading-relaxed text-[#12303A]"
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-primary)]" />
           <span>
-            <strong>Lưu ý chỉ hiển thị (Display-only):</strong> Kết quả trên trang này chỉ dùng để
-            hiển thị phản hồi từ trình duyệt. Trạng thái thanh toán chính thức được máy chủ Mochi
-            Pet cập nhật tự động qua thông báo <strong>IPN</strong> từ VNPay.
+            <strong>Đồng bộ trực tiếp với PayOS:</strong> Máy chủ Mochi Pet đã đối chiếu trực tiếp
+            trạng thái đơn thanh toán từ API PayOS và tự động đồng bộ song song qua{' '}
+            <strong>Webhook PayOS</strong>.
           </span>
         </div>
 

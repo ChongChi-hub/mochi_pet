@@ -1,9 +1,9 @@
 import { api } from './api'
 import type { ApiResponse } from '../types/auth'
 import type { BalancePaymentResponse } from '../types/booking'
-import type { PaymentResponse, VnpayCreateResponse, VnpayReturnResponse } from '../types/commerce'
+import type { PayosCreateResponse, PayosReturnResponse, PaymentResponse } from '../types/commerce'
 
-export type VnpayCreateTarget =
+export type PayosCreateTarget =
   | string
   | {
       orderCode?: string
@@ -11,23 +11,23 @@ export type VnpayCreateTarget =
     }
 
 /**
- * Payment and VNPay gateway REST client.
+ * Payment and PayOS VietQR gateway REST client.
  */
 export const paymentApi = {
-  async createVnpayUrl(target: VnpayCreateTarget): Promise<VnpayCreateResponse> {
+  async createPayosPayment(target: PayosCreateTarget): Promise<PayosCreateResponse> {
     const payload = typeof target === 'string' ? { orderCode: target } : target
-    const res = await api.post<ApiResponse<VnpayCreateResponse>>('/payments/vnpay/create', payload)
+    const res = await api.post<ApiResponse<PayosCreateResponse>>('/payments/payos/create', payload)
     return res.data.data
   },
 
-  async verifyVnpayReturn(search: string): Promise<VnpayReturnResponse> {
+  async verifyPayosReturn(search: string): Promise<PayosReturnResponse> {
     const normalizedSearch = search
       ? search.startsWith('?')
         ? search
         : `?${search}`
       : ''
-    const res = await api.get<ApiResponse<VnpayReturnResponse>>(
-      `/payments/vnpay/return${normalizedSearch}`,
+    const res = await api.get<ApiResponse<PayosReturnResponse>>(
+      `/payments/payos/return${normalizedSearch}`,
     )
     return res.data.data
   },
@@ -48,7 +48,7 @@ export const paymentApi = {
 
   async recordBookingBalancePayment(
     bookingCode: string,
-    provider: 'CASH' | 'VNPAY',
+    provider: 'CASH' | 'PAYOS',
   ): Promise<BalancePaymentResponse> {
     const res = await api.post<ApiResponse<BalancePaymentResponse>>(
       `/admin/bookings/${encodeURIComponent(bookingCode)}/balance-payment`,

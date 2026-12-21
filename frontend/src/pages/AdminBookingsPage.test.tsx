@@ -131,7 +131,7 @@ const DETAIL_CONFIRMED: BookingDetail = {
     {
       id: 901,
       paymentType: 'BOOKING_DEPOSIT',
-      provider: 'VNPAY',
+      provider: 'PAYOS',
       txnRef: 'BK-20261220-001-DEP',
       amount: 90000,
       status: 'SUCCESS',
@@ -154,7 +154,7 @@ const DETAIL_REFUND_PENDING: BookingDetail = {
     {
       id: 902,
       paymentType: 'BOOKING_DEPOSIT',
-      provider: 'VNPAY',
+      provider: 'PAYOS',
       txnRef: 'BK-20261220-REF-DEP',
       amount: 90000,
       status: 'REFUND_PENDING',
@@ -229,14 +229,15 @@ describe('AdminBookingsPage', () => {
           bookingId: 501,
           bookingCode: 'BK-20261220-001',
           paymentType: 'BOOKING_BALANCE',
-          provider: 'VNPAY',
+          provider: 'PAYOS',
           txnRef: 'BK-20261220-001-BAL',
           amount: 210000,
           status: 'PENDING',
           paidAt: null,
           createdAt: '2026-12-20T02:30:00Z',
         },
-        paymentUrl: 'https://sandbox.vnpayment.vn/balance-70',
+        paymentUrl: 'https://pay.payos.vn/web/balance-70',
+        qrCode: '000201010212...',
       })
 
     renderAdminBookingsPage()
@@ -251,13 +252,13 @@ describe('AdminBookingsPage', () => {
     expect(screen.getByRole('button', { name: /Check-in/i })).toBeTruthy()
     expect(screen.getByRole('button', { name: /No-show/i })).toBeTruthy()
 
-    // Collect 70% via VNPay link
-    fireEvent.click(screen.getByRole('button', { name: /Thu nốt 70% \(VNPay\)/i }))
+    // Collect 70% via PayOS link
+    fireEvent.click(screen.getByRole('button', { name: /Thu nốt 70% \(PayOS\)/i }))
     await waitFor(() => {
-      expect(balanceSpy).toHaveBeenCalledWith('BK-20261220-001', 'VNPAY')
+      expect(balanceSpy).toHaveBeenCalledWith('BK-20261220-001', 'PAYOS')
     })
-    const vnpayLink = await screen.findByRole('link', { name: /Mở link thanh toán VNPay/i })
-    expect(vnpayLink.getAttribute('href')).toBe('https://sandbox.vnpayment.vn/balance-70')
+    const payosLink = await screen.findByRole('link', { name: /Mở cổng PayOS/i })
+    expect(payosLink.getAttribute('href')).toBe('https://pay.payos.vn/web/balance-70')
 
     // Check-in
     fireEvent.click(screen.getByRole('button', { name: /Check-in/i }))
@@ -293,7 +294,7 @@ describe('AdminBookingsPage', () => {
       bookingId: 502,
       bookingCode: 'BK-20261220-REF',
       paymentType: 'BOOKING_DEPOSIT',
-      provider: 'VNPAY',
+      provider: 'PAYOS',
       txnRef: 'BK-20261220-REF-DEP',
       amount: 90000,
       status: 'REFUNDED',

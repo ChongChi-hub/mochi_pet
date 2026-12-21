@@ -21,6 +21,7 @@ import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { OrderDetailPage } from './pages/OrderDetailPage'
 import { OrdersPage } from './pages/OrdersPage'
+import { PayosReturnPage } from './pages/PayosReturnPage'
 import { PetDetailPage } from './pages/PetDetailPage'
 import { PetsPage } from './pages/PetsPage'
 import { ProductDetailPage } from './pages/ProductDetailPage'
@@ -29,7 +30,6 @@ import { RegisterPage } from './pages/RegisterPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { ServicesPage } from './pages/ServicesPage'
 import { StaffBookingsPage } from './pages/StaffBookingsPage'
-import { VnpayReturnPage } from './pages/VnpayReturnPage'
 
 export function AppShell() {
   const { pathname } = useLocation()
@@ -53,7 +53,7 @@ export function AppShell() {
           <Route path="/products" element={<CatalogPage />} />
           <Route path="/products/:slug" element={<ProductDetailPage />} />
           <Route path="/services" element={<ServicesPage />} />
-          <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
+          <Route path="/payment/payos-return" element={<PayosReturnPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
