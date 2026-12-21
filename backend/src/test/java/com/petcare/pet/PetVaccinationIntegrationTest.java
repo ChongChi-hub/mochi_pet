@@ -21,6 +21,7 @@ import com.petcare.user.domain.UserRole;
 import com.petcare.user.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,6 +41,7 @@ import org.springframework.test.web.servlet.MvcResult;
 class PetVaccinationIntegrationTest extends AbstractIntegrationTest {
 
     private static final String PETS_ENDPOINT = "/api/v1/pets";
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     @Autowired
     private MockMvc mockMvc;
@@ -403,7 +405,7 @@ class PetVaccinationIntegrationTest extends AbstractIntegrationTest {
         TestUser customer = createTestUser("vacc.reminders@petcare.local", "Reminder Owner", UserRole.CUSTOMER);
         Long petId = createPetForCustomer(customer.accessToken(), "Cacao", "DOG");
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(VN_ZONE);
         LocalDate vaccinatedAt = today.minusMonths(6);
 
         Long upcomingId = createVaccination(customer.accessToken(), petId, "Rabies", "VACCINE",
