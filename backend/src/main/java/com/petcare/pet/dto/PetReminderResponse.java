@@ -4,6 +4,7 @@ import com.petcare.pet.domain.PetVaccination;
 import com.petcare.pet.domain.VaccinationType;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 /**
  * Upcoming or overdue preventive care reminder derived from a vaccination record's {@code nextDueAt}.
@@ -14,9 +15,18 @@ public record PetReminderResponse(
         VaccinationType type,
         LocalDate nextDueAt,
         long daysRemaining,
-        String status
+        String status,
+        List<ScheduledReminderSummary> scheduledReminders
 ) {
     public static PetReminderResponse from(PetVaccination vaccination, LocalDate today) {
+        return from(vaccination, today, List.of());
+    }
+
+    public static PetReminderResponse from(
+            PetVaccination vaccination,
+            LocalDate today,
+            List<ScheduledReminderSummary> scheduledReminders
+    ) {
         LocalDate nextDueAt = vaccination.getNextDueAt();
         long daysRemaining = ChronoUnit.DAYS.between(today, nextDueAt);
         String status;
@@ -33,7 +43,8 @@ public record PetReminderResponse(
                 vaccination.getType(),
                 nextDueAt,
                 daysRemaining,
-                status
+                status,
+                scheduledReminders == null ? List.of() : List.copyOf(scheduledReminders)
         );
     }
 }

@@ -9,6 +9,7 @@ import com.petcare.pet.dto.PetAvatarRequest;
 import com.petcare.pet.dto.PetRequest;
 import com.petcare.pet.dto.PetResponse;
 import com.petcare.pet.repository.PetRepository;
+import com.petcare.pet.repository.ReminderRepository;
 import com.petcare.user.domain.User;
 import com.petcare.user.repository.UserRepository;
 import java.math.BigDecimal;
@@ -31,15 +32,39 @@ public class PetService {
     private final PetRepository petRepository;
     private final UserRepository userRepository;
     private final PetAccessPolicy petAccessPolicy;
+    private final ReminderRepository reminderRepository;
     private final Clock clock;
 
     @Autowired
     public PetService(
             PetRepository petRepository,
             UserRepository userRepository,
+            PetAccessPolicy petAccessPolicy,
+            ReminderRepository reminderRepository
+    ) {
+        this(petRepository, userRepository, petAccessPolicy, reminderRepository, Clock.systemUTC());
+    }
+
+    PetService(
+            PetRepository petRepository,
+            UserRepository userRepository,
+            PetAccessPolicy petAccessPolicy,
+            ReminderRepository reminderRepository,
+            Clock clock
+    ) {
+        this.petRepository = petRepository;
+        this.userRepository = userRepository;
+        this.petAccessPolicy = petAccessPolicy;
+        this.reminderRepository = reminderRepository;
+        this.clock = clock;
+    }
+
+    PetService(
+            PetRepository petRepository,
+            UserRepository userRepository,
             PetAccessPolicy petAccessPolicy
     ) {
-        this(petRepository, userRepository, petAccessPolicy, Clock.systemDefaultZone());
+        this(petRepository, userRepository, petAccessPolicy, null, Clock.systemDefaultZone());
     }
 
     PetService(
@@ -48,10 +73,7 @@ public class PetService {
             PetAccessPolicy petAccessPolicy,
             Clock clock
     ) {
-        this.petRepository = petRepository;
-        this.userRepository = userRepository;
-        this.petAccessPolicy = petAccessPolicy;
-        this.clock = clock;
+        this(petRepository, userRepository, petAccessPolicy, null, clock);
     }
 
     @Transactional(readOnly = true)
@@ -107,6 +129,9 @@ public class PetService {
         Pet pet = petAccessPolicy.requireOwnedPet(petId, principal);
         pet.setDeletedAt(Instant.now(clock));
         petRepository.save(pet);
+        if (reminderRepository != null) {
+            reminderRepository.cancelPendingByPetId(pet.getId());
+        }
     }
 
     private List<String> validateAndNormalizeRequest(PetRequest request) {

@@ -1,6 +1,7 @@
 package com.petcare.pet.repository;
 
 import com.petcare.pet.domain.Reminder;
+import com.petcare.pet.domain.ReminderChannel;
 import com.petcare.pet.domain.ReminderStatus;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
@@ -31,6 +32,13 @@ public interface ReminderRepository extends JpaRepository<Reminder, Long> {
     List<Reminder> findByPetIdOrderByRemindAtAscIdAsc(Long petId);
 
     List<Reminder> findByPetIdInOrderByRemindAtAscIdAsc(Collection<Long> petIds);
+
+    boolean existsByVaccinationIdAndRemindAtAndChannelAndStatusIn(
+            Long vaccinationId,
+            Instant remindAt,
+            ReminderChannel channel,
+            Collection<ReminderStatus> statuses
+    );
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
