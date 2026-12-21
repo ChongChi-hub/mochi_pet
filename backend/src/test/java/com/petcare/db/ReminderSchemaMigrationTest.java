@@ -346,14 +346,14 @@ class ReminderSchemaMigrationTest extends AbstractIntegrationTest {
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateAccessToken(groomer)))
                     .andExpect(status().isForbidden());
 
-            // Authorized past SecurityConfig; controller is implemented in Task 3 so current status is 404 NOT_FOUND.
+            // Authorized past SecurityConfig and handled by AdminReportController (Task 3).
             mockMvc.perform(get("/api/v1/admin/reports/low-stock")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateAccessToken(sales)))
-                    .andExpect(status().isNotFound());
+                    .andExpect(status().isOk());
 
             mockMvc.perform(get("/api/v1/admin/reports/low-stock")
                             .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtService.generateAccessToken(admin)))
-                    .andExpect(status().isNotFound());
+                    .andExpect(status().isOk());
 
             // Other /api/v1/admin/** endpoints remain ADMIN-only.
             mockMvc.perform(get("/api/v1/admin/dashboard/summary")
