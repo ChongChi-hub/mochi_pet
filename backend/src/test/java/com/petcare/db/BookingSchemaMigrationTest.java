@@ -232,7 +232,7 @@ class BookingSchemaMigrationTest extends AbstractIntegrationTest {
         Payment deposit = new Payment();
         deposit.setBooking(booking);
         deposit.setPaymentType(PaymentType.BOOKING_DEPOSIT);
-        deposit.setProvider(PaymentProvider.VNPAY);
+        deposit.setProvider(PaymentProvider.PAYOS);
         deposit.setTxnRef("BK-DEP-001");
         deposit.setAmount(75_000L);
         deposit.setStatus(PaymentStatus.SUCCESS);
@@ -242,7 +242,7 @@ class BookingSchemaMigrationTest extends AbstractIntegrationTest {
         Payment pendingBalance = new Payment();
         pendingBalance.setBooking(booking);
         pendingBalance.setPaymentType(PaymentType.BOOKING_BALANCE);
-        pendingBalance.setProvider(PaymentProvider.VNPAY);
+        pendingBalance.setProvider(PaymentProvider.PAYOS);
         pendingBalance.setTxnRef("BK-BAL-PENDING");
         pendingBalance.setAmount(175_000L);
         pendingBalance.setStatus(PaymentStatus.PENDING);

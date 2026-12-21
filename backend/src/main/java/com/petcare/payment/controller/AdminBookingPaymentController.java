@@ -4,7 +4,6 @@ import com.petcare.common.api.ApiResponse;
 import com.petcare.payment.dto.BalancePaymentRequest;
 import com.petcare.payment.dto.BalancePaymentResponse;
 import com.petcare.payment.service.PaymentService;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,12 +30,10 @@ public class AdminBookingPaymentController {
     @PostMapping("/{code}/balance-payment")
     public ResponseEntity<ApiResponse<BalancePaymentResponse>> recordBalancePayment(
             @PathVariable String code,
-            @Valid @RequestBody BalancePaymentRequest request,
-            HttpServletRequest httpRequest
+            @Valid @RequestBody BalancePaymentRequest request
     ) {
-        String clientIp = PaymentController.extractClientIp(httpRequest);
         return ResponseEntity.ok(ApiResponse.ok(
-                paymentService.recordBookingBalancePayment(code, request, clientIp)
+                paymentService.recordBookingBalancePayment(code, request)
         ));
     }
 }

@@ -4,6 +4,18 @@ spring:
   flyway:
     enabled: true
     fail-on-missing-locations: true
+  mail:
+    host: localhost
+    port: 1025
+    username: ""
+    password: ""
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+            required: false
 
 management:
   health:
@@ -21,8 +33,10 @@ app:
     api-key: demo-api-key
     api-secret: demo-api-secret
     upload-folder-prefix: mochi-pet
-  vnpay:
-    tmn-code: TESTTMN1
-    hash-secret: test-only-vnpay-hmac-sha512-hash-secret-key-for-sandbox-tests
-    pay-url: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
-    return-url: http://localhost:5173/payment/vnpay-return
+  payos:
+    client-id: test-payos-client-id
+    api-key: test-payos-api-key
+    checksum-key: test-only-payos-checksum-key-for-hmac-sha256-tests
+    base-url: https://api-merchant.payos.vn
+    return-url: http://localhost:5173/payment/payos-return
+    cancel-url: http://localhost:5173/payment/payos-return

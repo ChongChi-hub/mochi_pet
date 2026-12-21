@@ -155,14 +155,14 @@ describe('api interceptors', () => {
     expect(assignSpy).toHaveBeenCalledWith('/login')
   })
 
-  it('treats /payment/vnpay-return as a public route and skips redirect on refresh failure', async () => {
+  it('treats /payment/payos-return as a public route and skips redirect on refresh failure', async () => {
     api.defaults.adapter = async (config) => {
       throw makeAxiosError(401, config)
     }
     vi.spyOn(axios, 'post').mockRejectedValueOnce(new Error('Refresh token invalid'))
     const assignSpy = vi.spyOn(browserNavigation, 'assign').mockImplementation(() => {})
 
-    window.history.pushState({}, '', '/payment/vnpay-return?vnp_ResponseCode=00')
+    window.history.pushState({}, '', '/payment/payos-return?orderCode=1734760000123&cancel=false')
     await expect(api.get('/users/me')).rejects.toThrow('Refresh token invalid')
 
     expect(useAuthStore.getState().accessToken).toBeNull()
@@ -190,5 +190,74 @@ describe('api interceptors', () => {
     window.history.pushState({}, '', '/services/12')
     await expect(api.get('/users/me')).rejects.toThrow('Refresh token invalid')
     expect(assignSpy).not.toHaveBeenCalled()
+  })
+
+  it('treats registration OTP endpoints as public auth routes without Authorization header or 401 refresh', async () => {
+    const capturedRequests: Array<{ url: string; auth?: string }> = []
+    api.defaults.adapter = async (config) => {
+      capturedRequests.push({
+        url: config.url ?? '',
+        auth: config.headers?.Authorization as string | undefined,
+      })
+
+      if (config.url === '/auth/register/verify-otp' && config.data?.includes('000000')) {
+        throw makeAxiosError(401, config)
+      }
+
+      if (config.url === '/auth/register/verify-otp') {
+        return {
+          status: 201,
+          statusText: 'Created',
+          headers: {},
+          config,
+          data: {
+            success: true,
+            data: {
+              accessToken: 'new-access',
+              refreshToken: 'new-refresh',
+              expiresInSeconds: 900,
+              user: SAMPLE_USER,
+            },
+          },
+        }
+      }
+
+      return {
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+        data: {
+          success: true,
+          data: {
+            email: 'new@petcare.local',
+            expiresInSeconds: 300,
+            resendCooldownSeconds: 60,
+          },
+        },
+      }
+    }
+
+    const refreshSpy = vi.spyOn(axios, 'post')
+
+    const regRes = await authApi.register({
+      email: 'new@petcare.local',
+      password: 'Password123!',
+      fullName: 'Người Dùng Mới',
+    })
+    expect(regRes.email).toBe('new@petcare.local')
+
+    const resendRes = await authApi.resendRegistrationOtp({ email: 'new@petcare.local' })
+    expect(resendRes.resendCooldownSeconds).toBe(60)
+
+    const verifyRes = await authApi.verifyRegistrationOtp({ email: 'new@petcare.local', otp: '123456' })
+    expect(verifyRes.accessToken).toBe('new-access')
+
+    await expect(
+      authApi.verifyRegistrationOtp({ email: 'new@petcare.local', otp: '000000' }),
+    ).rejects.toThrow()
+
+    expect(capturedRequests.every((req) => req.auth === undefined)).toBe(true)
+    expect(refreshSpy).not.toHaveBeenCalled()
   })
 })

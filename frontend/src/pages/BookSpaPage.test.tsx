@@ -155,16 +155,20 @@ describe('BookSpaPage', () => {
     vi.restoreAllMocks()
   })
 
-  it('loads quote with 30% deposit, selects slot, creates booking, and redirects to VNPay', async () => {
+  it('loads quote with 30% deposit, selects slot, creates booking, and redirects to PayOS', async () => {
     vi.spyOn(bookingApi, 'listServices').mockResolvedValue(SAMPLE_SERVICES)
     vi.spyOn(petApi, 'listPets').mockResolvedValue([SAMPLE_PETS[0]])
     const quoteSpy = vi.spyOn(bookingApi, 'quoteService').mockResolvedValue(SAMPLE_QUOTE)
     vi.spyOn(bookingApi, 'getAvailability').mockResolvedValue(SAMPLE_AVAILABILITY)
     const createSpy = vi.spyOn(bookingApi, 'createBooking').mockResolvedValue(SAMPLE_BOOKING_DETAIL)
-    const vnpaySpy = vi.spyOn(paymentApi, 'createVnpayUrl').mockResolvedValue({
-      paymentUrl: 'https://sandbox.vnpayment.vn/spa-pay',
-      txnRef: 'VNP-BK-1',
+    const payosSpy = vi.spyOn(paymentApi, 'createPayosPayment').mockResolvedValue({
+      checkoutUrl: 'https://pay.payos.vn/web/spa-pay',
+      qrCode: '000201010212...',
+      paymentLinkId: 'link-spa-1',
+      txnRef: '1734760000501',
+      payosOrderCode: 1734760000501,
       amount: 90000,
+      orderCode: null,
       bookingCode: 'BK-20261220-001',
     })
     const assignSpy = vi.spyOn(browserNavigation, 'assign').mockImplementation(() => {})
@@ -182,7 +186,7 @@ describe('BookSpaPage', () => {
     fireEvent.change(screen.getByLabelText(/Ghi chú/i), {
       target: { value: 'Cắt móng nhẹ nhàng' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc VNPay/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc PayOS/i }))
 
     await waitFor(() => {
       expect(createSpy).toHaveBeenCalledWith({
@@ -192,8 +196,8 @@ describe('BookSpaPage', () => {
         groomerId: undefined,
         note: 'Cắt móng nhẹ nhàng',
       })
-      expect(vnpaySpy).toHaveBeenCalledWith({ bookingCode: 'BK-20261220-001' })
-      expect(assignSpy).toHaveBeenCalledWith('https://sandbox.vnpayment.vn/spa-pay')
+      expect(payosSpy).toHaveBeenCalledWith({ bookingCode: 'BK-20261220-001' })
+      expect(assignSpy).toHaveBeenCalledWith('https://pay.payos.vn/web/spa-pay')
     })
   })
 
@@ -223,7 +227,7 @@ describe('BookSpaPage', () => {
     renderBookSpaPage()
     const slotBtn = await screen.findByRole('button', { name: /09:00 - 10:00/i })
     fireEvent.click(slotBtn)
-    fireEvent.click(screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc VNPay/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc PayOS/i }))
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toMatch(/vừa có người đặt/i)
@@ -246,18 +250,18 @@ describe('BookSpaPage', () => {
     expect(quoteSpy).not.toHaveBeenCalled()
   })
 
-  it('provides fallback link to /bookings/:code if VNPay URL creation fails after booking creation', async () => {
+  it('provides fallback link to /bookings/:code if PayOS payment link creation fails after booking creation', async () => {
     vi.spyOn(bookingApi, 'listServices').mockResolvedValue(SAMPLE_SERVICES)
     vi.spyOn(petApi, 'listPets').mockResolvedValue([SAMPLE_PETS[0]])
     vi.spyOn(bookingApi, 'quoteService').mockResolvedValue(SAMPLE_QUOTE)
     vi.spyOn(bookingApi, 'getAvailability').mockResolvedValue(SAMPLE_AVAILABILITY)
     vi.spyOn(bookingApi, 'createBooking').mockResolvedValue(SAMPLE_BOOKING_DETAIL)
-    vi.spyOn(paymentApi, 'createVnpayUrl').mockRejectedValueOnce(new Error('VNPay timeout'))
+    vi.spyOn(paymentApi, 'createPayosPayment').mockRejectedValueOnce(new Error('PayOS timeout'))
 
     renderBookSpaPage()
     const slotBtn = await screen.findByRole('button', { name: /09:00 - 10:00/i })
     fireEvent.click(slotBtn)
-    fireEvent.click(screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc VNPay/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc PayOS/i }))
 
     const detailLink = await screen.findByRole('link', { name: /Xem chi tiết lịch hẹn/i })
     expect(detailLink.getAttribute('href')).toBe('/bookings/BK-20261220-001')
@@ -322,7 +326,7 @@ describe('BookSpaPage', () => {
     expect(serviceSelect.value).toBe('10')
 
     fireEvent.click(await screen.findByRole('button', { name: /09:00 - 10:00/i }))
-    const submitBtn = screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc VNPay/i }) as HTMLButtonElement
+    const submitBtn = screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc PayOS/i }) as HTMLButtonElement
     expect(submitBtn.disabled).toBe(false)
 
     fireEvent.change(serviceSelect, { target: { value: '11' } })
@@ -338,19 +342,23 @@ describe('BookSpaPage', () => {
     expect(submitBtn.disabled).toBe(true)
   })
 
-  it('retries VNPay URL creation using createdFallbackCode without creating a duplicate booking', async () => {
+  it('retries PayOS payment link creation using createdFallbackCode without creating a duplicate booking', async () => {
     vi.spyOn(bookingApi, 'listServices').mockResolvedValue(SAMPLE_SERVICES)
     vi.spyOn(petApi, 'listPets').mockResolvedValue([SAMPLE_PETS[0]])
     vi.spyOn(bookingApi, 'quoteService').mockResolvedValue(SAMPLE_QUOTE)
     vi.spyOn(bookingApi, 'getAvailability').mockResolvedValue(SAMPLE_AVAILABILITY)
     const createSpy = vi.spyOn(bookingApi, 'createBooking').mockResolvedValue(SAMPLE_BOOKING_DETAIL)
-    const vnpaySpy = vi
-      .spyOn(paymentApi, 'createVnpayUrl')
-      .mockRejectedValueOnce(new Error('VNPay timeout'))
+    const payosSpy = vi
+      .spyOn(paymentApi, 'createPayosPayment')
+      .mockRejectedValueOnce(new Error('PayOS timeout'))
       .mockResolvedValueOnce({
-        paymentUrl: 'https://sandbox.vnpayment.vn/retry-pay',
-        txnRef: 'VNP-BK-2',
+        checkoutUrl: 'https://pay.payos.vn/web/retry-pay',
+        qrCode: '000201010212...',
+        paymentLinkId: 'link-retry-2',
+        txnRef: '1734760000502',
+        payosOrderCode: 1734760000502,
         amount: 90000,
+        orderCode: null,
         bookingCode: 'BK-20261220-001',
       })
     const assignSpy = vi.spyOn(browserNavigation, 'assign').mockImplementation(() => {})
@@ -358,25 +366,25 @@ describe('BookSpaPage', () => {
     renderBookSpaPage()
 
     fireEvent.click(await screen.findByRole('button', { name: /09:00 - 10:00/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc VNPay/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc PayOS/i }))
 
     expect(await screen.findByRole('link', { name: /Xem chi tiết lịch hẹn/i })).toBeTruthy()
-    const retryBtn = await screen.findByRole('button', { name: /Thử lại thanh toán cọc VNPay/i })
+    const retryBtn = await screen.findByRole('button', { name: /Thử lại thanh toán cọc PayOS/i })
     expect((retryBtn as HTMLButtonElement).disabled).toBe(false)
     expect(createSpy).toHaveBeenCalledTimes(1)
-    expect(vnpaySpy).toHaveBeenCalledTimes(1)
+    expect(payosSpy).toHaveBeenCalledTimes(1)
 
     fireEvent.click(retryBtn)
 
     await waitFor(() => {
-      expect(vnpaySpy).toHaveBeenCalledTimes(2)
-      expect(vnpaySpy).toHaveBeenLastCalledWith({ bookingCode: 'BK-20261220-001' })
-      expect(assignSpy).toHaveBeenCalledWith('https://sandbox.vnpayment.vn/retry-pay')
+      expect(payosSpy).toHaveBeenCalledTimes(2)
+      expect(payosSpy).toHaveBeenLastCalledWith({ bookingCode: 'BK-20261220-001' })
+      expect(assignSpy).toHaveBeenCalledWith('https://pay.payos.vn/web/retry-pay')
     })
     expect(createSpy).toHaveBeenCalledTimes(1)
   })
 
-  it('resets createdFallbackCode when switching to a different service after VNPay failure', async () => {
+  it('resets createdFallbackCode when switching to a different service after PayOS failure', async () => {
     const secondService: ServiceSummary = {
       id: 11,
       name: 'Cắt Tỉa Tạo Kiểu',
@@ -394,14 +402,14 @@ describe('BookSpaPage', () => {
     vi.spyOn(bookingApi, 'quoteService').mockResolvedValue(SAMPLE_QUOTE)
     vi.spyOn(bookingApi, 'getAvailability').mockResolvedValue(SAMPLE_AVAILABILITY)
     vi.spyOn(bookingApi, 'createBooking').mockResolvedValue(SAMPLE_BOOKING_DETAIL)
-    vi.spyOn(paymentApi, 'createVnpayUrl').mockRejectedValueOnce(new Error('VNPay timeout'))
+    vi.spyOn(paymentApi, 'createPayosPayment').mockRejectedValueOnce(new Error('PayOS timeout'))
 
     renderBookSpaPage('/bookings/new?serviceId=10')
 
     fireEvent.click(await screen.findByRole('button', { name: /09:00 - 10:00/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc VNPay/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc PayOS/i }))
 
-    expect(await screen.findByRole('button', { name: /Thử lại thanh toán cọc VNPay/i })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /Thử lại thanh toán cọc PayOS/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Xem chi tiết lịch hẹn/i })).toBeTruthy()
 
     fireEvent.change(screen.getByLabelText(/Dịch vụ Spa/i), { target: { value: '11' } })
@@ -409,7 +417,7 @@ describe('BookSpaPage', () => {
     await waitFor(() => {
       expect(screen.queryByRole('link', { name: /Xem chi tiết lịch hẹn/i })).toBeNull()
       expect(
-        screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc VNPay \(30%\)/i }),
+        screen.getByRole('button', { name: /Đặt lịch & Thanh toán cọc PayOS \(30%\)/i }),
       ).toBeTruthy()
     })
   })

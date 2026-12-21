@@ -4,9 +4,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.AssertTrue;
 
 /**
- * Request payload to initiate a VNPay sandbox payment URL for an existing pending order or booking deposit.
+ * Request payload to initiate a PayOS VietQR payment link for an existing pending order or booking deposit.
  */
-public record VnpayCreateRequest(
+public record PayosCreateRequest(
         String orderCode,
         String bookingCode
 ) {

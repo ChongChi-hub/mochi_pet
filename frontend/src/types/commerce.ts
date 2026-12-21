@@ -12,13 +12,13 @@ export type OrderStatus =
 
 export type OrderPaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED'
 
-export type PaymentMethod = 'COD' | 'VNPAY'
+export type PaymentMethod = 'COD' | 'PAYOS'
 
 export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUND_PENDING' | 'REFUNDED'
 
 export type PaymentType = 'ORDER_FULL' | 'BOOKING_DEPOSIT' | 'BOOKING_BALANCE'
 
-export type PaymentProvider = 'VNPAY' | 'COD' | 'CASH'
+export type PaymentProvider = 'PAYOS' | 'COD' | 'CASH'
 
 export const FREE_SHIPPING_THRESHOLD = 500_000
 export const STANDARD_SHIPPING_FEE = 30_000
@@ -41,7 +41,7 @@ export const PAYMENT_STATUS_LABELS: Record<OrderPaymentStatus, string> = {
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   COD: 'Thanh toán khi nhận hàng (COD)',
-  VNPAY: 'Thanh toán qua VNPay',
+  PAYOS: 'Thanh toán PayOS (VietQR)',
 }
 
 export const LATEST_PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
@@ -169,22 +169,25 @@ export interface AdminListOrdersParams {
   size?: number
 }
 
-export interface VnpayCreateResponse {
-  paymentUrl: string
+export interface PayosCreateResponse {
+  checkoutUrl: string
+  qrCode: string
+  paymentLinkId: string
   txnRef: string
+  payosOrderCode: number
   amount: number
-  orderCode?: string | null
-  bookingCode?: string | null
+  orderCode: string | null
+  bookingCode: string | null
 }
 
-export interface VnpayReturnResponse {
+export interface PayosReturnResponse {
   verified: boolean
   success: boolean
+  status: string
   orderCode: string | null
-  bookingCode?: string | null
+  bookingCode: string | null
   txnRef: string | null
   amount: number | null
-  responseCode: string | null
   message: string
 }
 

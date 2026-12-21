@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.petcare.auth.domain.PasswordResetToken;
 import com.petcare.auth.domain.RefreshToken;
+import com.petcare.auth.domain.RegistrationOtp;
 import com.petcare.auth.repository.PasswordResetTokenRepository;
 import com.petcare.auth.repository.RefreshTokenRepository;
+import com.petcare.auth.repository.RegistrationOtpRepository;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.Address;
 import com.petcare.user.domain.User;
@@ -44,6 +46,9 @@ class AuthSchemaMigrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private PasswordResetTokenRepository passwordResetTokenRepository;
+
+    @Autowired
+    private RegistrationOtpRepository registrationOtpRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -92,6 +97,33 @@ class AuthSchemaMigrationTest extends AbstractIntegrationTest {
                 "idx_password_reset_user_id",
                 "uq_addresses_default_per_user"
         );
+    }
+
+    @Test
+    void flywayAppliesV13RegistrationOtpsTableAndIndex() {
+        List<String> versions = jdbcTemplate.queryForList(
+                "SELECT version FROM flyway_schema_history WHERE success = true ORDER BY installed_rank",
+                String.class
+        );
+        assertThat(versions).contains("13");
+
+        List<String> tables = jdbcTemplate.queryForList(
+                """
+                SELECT table_name FROM information_schema.tables
+                WHERE table_schema = 'public' AND table_name = 'registration_otps'
+                """,
+                String.class
+        );
+        assertThat(tables).containsExactly("registration_otps");
+
+        List<String> indexes = jdbcTemplate.queryForList(
+                """
+                SELECT indexname FROM pg_indexes
+                WHERE schemaname = 'public' AND indexname = 'idx_registration_otps_email_created'
+                """,
+                String.class
+        );
+        assertThat(indexes).containsExactly("idx_registration_otps_email_created");
     }
 
     @Test
@@ -206,5 +238,33 @@ class AuthSchemaMigrationTest extends AbstractIntegrationTest {
         passwordResetTokenRepository.invalidateActiveByUserId(customer.getId());
         assertThat(passwordResetTokenRepository.findByTokenHash("b".repeat(64)).orElseThrow().getUsedAt())
                 .isNotNull();
+
+        RegistrationOtp olderOtp = new RegistrationOtp();
+        olderOtp.setEmail("otp.repo@petcare.local");
+        olderOtp.setPasswordHash("hash1");
+        olderOtp.setFullName("OTP Repo");
+        olderOtp.setOtpHash("c".repeat(64));
+        olderOtp.setExpiresAt(Instant.now().plus(10, ChronoUnit.MINUTES));
+        olderOtp.setLastSentAt(Instant.now().minus(2, ChronoUnit.MINUTES));
+        olderOtp = registrationOtpRepository.saveAndFlush(olderOtp);
+
+        RegistrationOtp newerOtp = new RegistrationOtp();
+        newerOtp.setEmail("OTP.REPO@petcare.local");
+        newerOtp.setPasswordHash("hash2");
+        newerOtp.setFullName("OTP Repo");
+        newerOtp.setOtpHash("d".repeat(64));
+        newerOtp.setExpiresAt(Instant.now().plus(10, ChronoUnit.MINUTES));
+        newerOtp.setLastSentAt(Instant.now());
+        newerOtp = registrationOtpRepository.saveAndFlush(newerOtp);
+
+        RegistrationOtp locked = registrationOtpRepository
+                .findLatestActiveByEmailForUpdate("otp.repo@petcare.local")
+                .orElseThrow();
+        assertThat(locked.getId()).isEqualTo(newerOtp.getId());
+
+        int consumedCount = registrationOtpRepository.consumeAllActiveByEmail("otp.repo@petcare.local", Instant.now());
+        assertThat(consumedCount).isEqualTo(2);
+        assertThat(registrationOtpRepository.findLatestActiveByEmailForUpdate("otp.repo@petcare.local")).isEmpty();
+        assertThat(registrationOtpRepository.findById(olderOtp.getId()).orElseThrow().getConsumedAt()).isNotNull();
     }
 }

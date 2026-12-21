@@ -523,4 +523,43 @@ describe('StaffBookingsPage', () => {
       expect(keys).toContainEqual(['admin', 'booking', 'BK-20261220-STF2'])
     })
   })
+
+  it('creates PayOS 70% balance payment link and displays Mở cổng PayOS anchor', async () => {
+    setGroomerAuth()
+    vi.spyOn(bookingApi, 'listStaffTodayBookings').mockResolvedValue([BOOKING_IN_PROGRESS_UNPAID])
+    vi.spyOn(bookingApi, 'listStaffBookings').mockResolvedValue({
+      items: [],
+      meta: { page: 0, size: 20, total: 0 },
+    })
+    const balanceSpy = vi
+      .spyOn(paymentApi, 'recordBookingBalancePayment')
+      .mockResolvedValueOnce({
+        payment: {
+          id: 952,
+          orderId: null,
+          orderCode: null,
+          bookingId: 602,
+          bookingCode: 'BK-20261220-STF2',
+          paymentType: 'BOOKING_BALANCE',
+          provider: 'PAYOS',
+          txnRef: 'BK-20261220-STF2-PAYOS',
+          amount: 210000,
+          status: 'PENDING',
+          paidAt: null,
+          createdAt: '2026-12-20T02:56:00Z',
+        },
+        paymentUrl: 'https://pay.payos.vn/web/staff-bal-70',
+        qrCode: '000201010212...',
+      })
+
+    renderStaffBookingsPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Thu nốt 70% \(PayOS\)/i }))
+
+    await waitFor(() => {
+      expect(balanceSpy).toHaveBeenCalledWith('BK-20261220-STF2', 'PAYOS')
+    })
+    const payosLink = await screen.findByRole('link', { name: /Mở cổng PayOS/i })
+    expect(payosLink.getAttribute('href')).toBe('https://pay.payos.vn/web/staff-bal-70')
+  })
 })

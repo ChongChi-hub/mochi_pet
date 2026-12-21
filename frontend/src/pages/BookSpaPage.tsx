@@ -134,18 +134,18 @@ export function BookSpaPage() {
     setSubmitError(null)
   }, [selectedServiceId, selectedPetId, date, filterGroomerId])
 
-  const redirectToVnpay = async (bookingCode: string) => {
+  const redirectToPayos = async (bookingCode: string) => {
     try {
       setRedirecting(true)
-      const vnpay = await paymentApi.createVnpayUrl({ bookingCode })
-      browserNavigation.assign(vnpay.paymentUrl)
-    } catch (vnpayErr) {
+      const payos = await paymentApi.createPayosPayment({ bookingCode })
+      browserNavigation.assign(payos.checkoutUrl)
+    } catch (payosErr) {
       setRedirecting(false)
       setCreatedFallbackCode(bookingCode)
       setSubmitError(
         getBookingErrorMessage(
-          vnpayErr,
-          'Không thể tạo liên kết thanh toán VNPay. Vui lòng thử lại.',
+          payosErr,
+          'Không thể tạo liên kết thanh toán PayOS. Vui lòng thử lại.',
         ),
       )
     }
@@ -154,7 +154,7 @@ export function BookSpaPage() {
   const createMutation = useMutation({
     mutationFn: async () => {
       if (createdFallbackCode) {
-        await redirectToVnpay(createdFallbackCode)
+        await redirectToPayos(createdFallbackCode)
         return
       }
 
@@ -178,7 +178,7 @@ export function BookSpaPage() {
 
       queryClient.invalidateQueries({ queryKey: ['bookings'] })
 
-      await redirectToVnpay(created.code)
+      await redirectToPayos(created.code)
     },
     onError: (err) => {
       setRedirecting(false)
@@ -264,8 +264,8 @@ export function BookSpaPage() {
       <div>
         <h1 className="text-2xl font-bold text-[#12303A] sm:text-3xl">Đặt lịch Spa &amp; Chăm sóc</h1>
         <p className="mt-1 text-sm text-[#4A636C]">
-          Chọn thú cưng, ngày hẹn và khung giờ còn trống. Đặt cọc trước 30% qua VNPay để giữ chỗ
-          với Groomer.
+          Chọn thú cưng, ngày hẹn và khung giờ còn trống. Đặt cọc trước 30% qua PayOS (VietQR) để
+          giữ chỗ với Groomer.
         </p>
       </div>
 
@@ -276,7 +276,7 @@ export function BookSpaPage() {
         >
           <span>
             Lịch hẹn <strong className="font-mono">{createdFallbackCode}</strong> đã được giữ chỗ
-            trong 15 phút, nhưng chưa thể mở cổng thanh toán VNPay ngay lúc này.
+            trong 15 phút, nhưng chưa thể mở cổng thanh toán PayOS ngay lúc này.
           </span>
           <Link
             to={`/bookings/${createdFallbackCode}`}
@@ -580,7 +580,7 @@ export function BookSpaPage() {
 
             <div className="rounded-2xl bg-[var(--color-surface-alt)] p-3.5 text-xs leading-relaxed text-[#4A636C]">
               Sau khi bấm đặt lịch, khung giờ được giữ trong <strong>15 phút</strong> để bạn hoàn
-              tất thanh toán cọc 30% qua VNPay.
+              tất thanh toán cọc 30% qua PayOS (VietQR).
             </div>
 
             <button
@@ -594,11 +594,11 @@ export function BookSpaPage() {
             >
               {createMutation.isPending || redirecting
                 ? createdFallbackCode
-                  ? 'Đang mở cổng thanh toán VNPay...'
-                  : 'Đang giữ chỗ & chuyển hướng VNPay...'
+                  ? 'Đang mở cổng thanh toán PayOS...'
+                  : 'Đang giữ chỗ & chuyển hướng PayOS...'
                 : createdFallbackCode
-                  ? 'Thử lại thanh toán cọc VNPay'
-                  : 'Đặt lịch & Thanh toán cọc VNPay (30%)'}
+                  ? 'Thử lại thanh toán cọc PayOS'
+                  : 'Đặt lịch & Thanh toán cọc PayOS (30%)'}
             </button>
           </div>
         </aside>

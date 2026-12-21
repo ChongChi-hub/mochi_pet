@@ -258,7 +258,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
                 .andReturn();
         String pendingCode = readDataCode(pendingRes);
         Booking pendingBooking = bookingRepository.findByCode(pendingCode).orElseThrow();
-        Payment pendingDeposit = saveBookingPayment(pendingBooking, PaymentType.BOOKING_DEPOSIT, PaymentProvider.VNPAY, 60_000L, PaymentStatus.PENDING);
+        Payment pendingDeposit = saveBookingPayment(pendingBooking, PaymentType.BOOKING_DEPOSIT, PaymentProvider.PAYOS, 60_000L, PaymentStatus.PENDING);
 
         mockMvc.perform(post("/api/v1/bookings/" + pendingCode + "/cancel")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
@@ -279,7 +279,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         Booking confirmedFar = bookingRepository.findByCode(confirmedFarCode).orElseThrow();
         confirmedFar.setStatus(BookingStatus.CONFIRMED);
         bookingRepository.saveAndFlush(confirmedFar);
-        Payment farDeposit = saveBookingPayment(confirmedFar, PaymentType.BOOKING_DEPOSIT, PaymentProvider.VNPAY, 60_000L, PaymentStatus.SUCCESS);
+        Payment farDeposit = saveBookingPayment(confirmedFar, PaymentType.BOOKING_DEPOSIT, PaymentProvider.PAYOS, 60_000L, PaymentStatus.SUCCESS);
 
         // 2. Cancel > 24h before startTime -> REFUND_PENDING
         mockMvc.perform(post("/api/v1/bookings/" + confirmedFarCode + "/cancel")
@@ -312,7 +312,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         nearBooking.setDepositAmount(60_000L);
         nearBooking.setHoldExpiresAt(Instant.now().plus(15, ChronoUnit.MINUTES));
         nearBooking = bookingRepository.saveAndFlush(nearBooking);
-        Payment nearDeposit = saveBookingPayment(nearBooking, PaymentType.BOOKING_DEPOSIT, PaymentProvider.VNPAY, 60_000L, PaymentStatus.SUCCESS);
+        Payment nearDeposit = saveBookingPayment(nearBooking, PaymentType.BOOKING_DEPOSIT, PaymentProvider.PAYOS, 60_000L, PaymentStatus.SUCCESS);
 
         mockMvc.perform(post("/api/v1/bookings/" + nearBooking.getCode() + "/cancel")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
@@ -415,11 +415,11 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
 
         Booking b1 = createDirectBooking("BKG-OPS-00000001", customer.user(), bookedPet, service, groomer1.user(),
                 todaySlot1, todaySlot1.plus(60, ChronoUnit.MINUTES), BookingStatus.CONFIRMED, 500_000L, 150_000L);
-        saveBookingPayment(b1, PaymentType.BOOKING_DEPOSIT, PaymentProvider.VNPAY, 150_000L, PaymentStatus.SUCCESS);
+        saveBookingPayment(b1, PaymentType.BOOKING_DEPOSIT, PaymentProvider.PAYOS, 150_000L, PaymentStatus.SUCCESS);
 
         Booking b2 = createDirectBooking("BKG-OPS-00000002", customer.user(), bookedPet, service, groomer2.user(),
                 todaySlot2, todaySlot2.plus(60, ChronoUnit.MINUTES), BookingStatus.CONFIRMED, 500_000L, 150_000L);
-        Payment b2Deposit = saveBookingPayment(b2, PaymentType.BOOKING_DEPOSIT, PaymentProvider.VNPAY, 150_000L, PaymentStatus.SUCCESS);
+        Payment b2Deposit = saveBookingPayment(b2, PaymentType.BOOKING_DEPOSIT, PaymentProvider.PAYOS, 150_000L, PaymentStatus.SUCCESS);
 
         // Collision booking on groomer2 at todaySlot1 to verify assign 23P01 -> 409 SLOT_TAKEN
         createDirectBooking("BKG-OPS-00000003", customer.user(), bookedPet, service, groomer2.user(),
@@ -564,7 +564,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
                 slotStart, slotStart.plus(60, ChronoUnit.MINUTES), BookingStatus.PENDING_DEPOSIT, 180_000L, 54_000L);
         overdue.setHoldExpiresAt(Instant.now().minus(5, ChronoUnit.MINUTES));
         overdue = bookingRepository.saveAndFlush(overdue);
-        Payment pendingPayment = saveBookingPayment(overdue, PaymentType.BOOKING_DEPOSIT, PaymentProvider.VNPAY, 54_000L, PaymentStatus.PENDING);
+        Payment pendingPayment = saveBookingPayment(overdue, PaymentType.BOOKING_DEPOSIT, PaymentProvider.PAYOS, 54_000L, PaymentStatus.PENDING);
 
         Booking secondOverdue = createDirectBooking("BKG-EXP-00000002", customer.user(), pet, service, groomer.user(),
                 slotStart.plus(120, ChronoUnit.MINUTES), slotStart.plus(180, ChronoUnit.MINUTES),

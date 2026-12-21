@@ -17,7 +17,7 @@ import com.petcare.order.repository.CartItemRepository;
 import com.petcare.order.repository.CartRepository;
 import com.petcare.order.repository.OrderItemRepository;
 import com.petcare.order.repository.OrderRepository;
-import com.petcare.payment.config.VnpayProperties;
+import com.petcare.payment.config.PayosProperties;
 import com.petcare.payment.domain.Payment;
 import com.petcare.payment.domain.PaymentProvider;
 import com.petcare.payment.domain.PaymentStatus;
@@ -72,15 +72,15 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
     private PaymentRepository paymentRepository;
 
     @Autowired
-    private VnpayProperties vnpayProperties;
+    private PayosProperties payosProperties;
 
     @Test
-    void v7MigrationCreatesCommerceTablesConstraintsAndCatalogFkIndexes() {
+    void v7AndV12MigrationsCreateCommerceTablesConstraintsAndPayosChecks() {
         List<String> versions = jdbcTemplate.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success = true ORDER BY installed_rank",
                 String.class
         );
-        assertThat(versions).contains("1", "2", "3", "4", "5", "6", "7");
+        assertThat(versions).contains("1", "2", "3", "4", "5", "6", "7", "12");
 
         List<String> tables = jdbcTemplate.queryForList(
                 """
@@ -176,15 +176,35 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
 
         assertThatThrownBy(() -> jdbcTemplate.update(
                 """
+                INSERT INTO orders (
+                    code, user_id, status, subtotal, shipping_fee, discount, total,
+                    receiver_name, receiver_phone, shipping_address, payment_method, payment_status
+                ) VALUES (
+                    'ORD-BAD-METHOD-VNPAY', ?, 'CONFIRMED', 100000, 0, 0, 100000,
+                    'Test', '0900000000', '123 Le Loi', 'VNPAY', 'PENDING'
+                )
+                """,
+                userId
+        )).isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
                 INSERT INTO payments (payment_type, provider, txn_ref, amount, status)
-                VALUES ('ORDER_FULL', 'VNPAY', 'TXN-NO-LINK', 100000, 'PENDING')
+                VALUES ('ORDER_FULL', 'PAYOS', 'TXN-NO-LINK', 100000, 'PENDING')
                 """
         )).isInstanceOf(DataIntegrityViolationException.class);
 
         assertThatThrownBy(() -> jdbcTemplate.update(
                 """
                 INSERT INTO payments (booking_id, payment_type, provider, txn_ref, amount, status)
-                VALUES (1, 'BOOKING_DEPOSIT', 'VNPAY', 'TXN-BAD-AMOUNT', 0, 'PENDING')
+                VALUES (1, 'BOOKING_DEPOSIT', 'VNPAY', 'TXN-BAD-PROVIDER', 100000, 'PENDING')
+                """
+        )).isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO payments (booking_id, payment_type, provider, txn_ref, amount, status)
+                VALUES (1, 'BOOKING_DEPOSIT', 'PAYOS', 'TXN-BAD-AMOUNT', 0, 'PENDING')
                 """
         )).isInstanceOf(DataIntegrityViolationException.class);
     }
@@ -223,7 +243,7 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
         order.setReceiverName("Nguyen Van A");
         order.setReceiverPhone("0901234567");
         order.setShippingAddress("12 Nguyen Hue, Q1, TP.HCM");
-        order.setPaymentMethod(PaymentMethod.VNPAY);
+        order.setPaymentMethod(PaymentMethod.PAYOS);
         order.setPaymentStatus(OrderPaymentStatus.PENDING);
         order.setNote("Giao gio hanh chinh");
         order = orderRepository.saveAndFlush(order);
@@ -241,11 +261,11 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
         Payment payment = new Payment();
         payment.setOrder(order);
         payment.setPaymentType(PaymentType.ORDER_FULL);
-        payment.setProvider(PaymentProvider.VNPAY);
-        payment.setTxnRef("VNP-TEST-001");
+        payment.setProvider(PaymentProvider.PAYOS);
+        payment.setTxnRef("1734768000001");
         payment.setAmount(230_000L);
         payment.setStatus(PaymentStatus.PENDING);
-        payment.setRawResponse("{\"vnp_ResponseCode\":\"00\"}");
+        payment.setRawResponse("{\"code\":\"00\"}");
         payment.setPaidAt(Instant.now());
         payment = paymentRepository.saveAndFlush(payment);
 
@@ -258,8 +278,8 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
         assertThat(orderRepository.findByCodeAndUserId("MP-20261219-TEST01", customer.getId())).isPresent();
         assertThat(orderItemRepository.findByOrderIdOrderByIdAsc(order.getId())).hasSize(1);
 
-        Payment reloadedPayment = paymentRepository.findByTxnRefForUpdate("VNP-TEST-001").orElseThrow();
-        assertThat(reloadedPayment.getRawResponse()).contains("vnp_ResponseCode");
+        Payment reloadedPayment = paymentRepository.findByTxnRefForUpdate("1734768000001").orElseThrow();
+        assertThat(reloadedPayment.getRawResponse()).contains("\"00\"");
         assertThat(reloadedPayment.getOrder().getId()).isEqualTo(order.getId());
     }
 
@@ -297,14 +317,14 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void vnpayPropertiesAndOutOfStockErrorCodeAreConfigured() {
+    void payosPropertiesAndOutOfStockErrorCodeAreConfigured() {
         assertThat(ErrorCode.OUT_OF_STOCK.getHttpStatus()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(ErrorCode.OUT_OF_STOCK.getCode()).isEqualTo("OUT_OF_STOCK");
-        assertThat(vnpayProperties.getTmnCode()).isNotBlank();
-        assertThat(vnpayProperties.getHashSecret()).isNotBlank();
-        assertThat(vnpayProperties.getVersion()).isEqualTo("2.1.0");
-        assertThat(vnpayProperties.getCommand()).isEqualTo("pay");
-        assertThat(vnpayProperties.getCurrCode()).isEqualTo("VND");
-        assertThat(vnpayProperties.getLocale()).isEqualTo("vn");
+        assertThat(payosProperties.getClientId()).isNotBlank();
+        assertThat(payosProperties.getApiKey()).isNotBlank();
+        assertThat(payosProperties.getChecksumKey()).isNotBlank();
+        assertThat(payosProperties.getBaseUrl()).isEqualTo("https://api-merchant.payos.vn");
+        assertThat(payosProperties.getReturnUrl()).contains("payos-return");
+        assertThat(payosProperties.getCancelUrl()).contains("payos-return");
     }
 }

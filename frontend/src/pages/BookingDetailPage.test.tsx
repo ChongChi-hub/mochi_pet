@@ -86,7 +86,7 @@ const SAMPLE_BOOKING_PENDING: BookingDetail = {
     {
       id: 901,
       paymentType: 'BOOKING_DEPOSIT',
-      provider: 'VNPAY',
+      provider: 'PAYOS',
       txnRef: 'BK-20261220-001-1',
       amount: 90000,
       status: 'PENDING',
@@ -108,7 +108,7 @@ const SAMPLE_BOOKING_CONFIRMED: BookingDetail = {
     {
       id: 901,
       paymentType: 'BOOKING_DEPOSIT',
-      provider: 'VNPAY',
+      provider: 'PAYOS',
       txnRef: 'BK-20261220-001-1',
       amount: 90000,
       status: 'SUCCESS',
@@ -161,25 +161,29 @@ describe('BookingDetailPage', () => {
     vi.restoreAllMocks()
   })
 
-  it('retries VNPay 30% deposit when status is PENDING_DEPOSIT', async () => {
+  it('retries PayOS 30% deposit when status is PENDING_DEPOSIT', async () => {
     vi.spyOn(bookingApi, 'getCustomerBooking').mockResolvedValueOnce(SAMPLE_BOOKING_PENDING)
-    const vnpaySpy = vi.spyOn(paymentApi, 'createVnpayUrl').mockResolvedValueOnce({
-      paymentUrl: 'https://sandbox.vnpayment.vn/deposit-retry',
-      txnRef: 'VNP-RETRY-1',
+    const payosSpy = vi.spyOn(paymentApi, 'createPayosPayment').mockResolvedValueOnce({
+      checkoutUrl: 'https://pay.payos.vn/web/deposit-retry',
+      qrCode: '000201010212...',
+      paymentLinkId: 'link-dep-retry',
+      txnRef: '1734760000901',
+      payosOrderCode: 1734760000901,
       amount: 90000,
+      orderCode: null,
       bookingCode: 'BK-20261220-001',
     })
     const assignSpy = vi.spyOn(browserNavigation, 'assign').mockImplementation(() => {})
 
     renderBookingDetail()
 
-    const payBtn = await screen.findByRole('button', { name: /Thanh toán cọc VNPay \(30%\)/i })
+    const payBtn = await screen.findByRole('button', { name: /Thanh toán cọc PayOS \(30%\)/i })
     expect(screen.getByText(/^Đặt cọc 30%/)).toBeTruthy()
     fireEvent.click(payBtn)
 
     await waitFor(() => {
-      expect(vnpaySpy).toHaveBeenCalledWith({ bookingCode: 'BK-20261220-001' })
-      expect(assignSpy).toHaveBeenCalledWith('https://sandbox.vnpayment.vn/deposit-retry')
+      expect(payosSpy).toHaveBeenCalledWith({ bookingCode: 'BK-20261220-001' })
+      expect(assignSpy).toHaveBeenCalledWith('https://pay.payos.vn/web/deposit-retry')
     })
   })
 
@@ -251,7 +255,7 @@ describe('BookingDetailPage', () => {
 
     const note = await screen.findByRole('note')
     expect(note.textContent).toMatch(/24 giờ/i)
-    expect(screen.queryByRole('button', { name: /Thanh toán cọc VNPay/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Thanh toán cọc PayOS/i })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /Hủy lịch/i }))
     await waitFor(() => {

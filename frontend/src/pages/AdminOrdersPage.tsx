@@ -227,7 +227,7 @@ export function AdminOrdersPage() {
         >
           <option value="">Tất cả phương thức</option>
           <option value="COD">COD</option>
-          <option value="VNPAY">VNPay</option>
+          <option value="PAYOS">PayOS (VietQR)</option>
         </select>
       </section>
 

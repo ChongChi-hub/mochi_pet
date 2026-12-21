@@ -52,14 +52,14 @@ export function OrderDetailPage() {
     },
   })
 
-  const retryVnpayMutation = useMutation({
-    mutationFn: (orderCode: string) => paymentApi.createVnpayUrl(orderCode),
+  const retryPayosMutation = useMutation({
+    mutationFn: (orderCode: string) => paymentApi.createPayosPayment(orderCode),
     onSuccess: (res) => {
-      browserNavigation.assign(res.paymentUrl)
+      browserNavigation.assign(res.checkoutUrl)
     },
     onError: (err) => {
       setActionMsg(null)
-      setActionErr(getCommerceErrorMessage(err, 'Không thể khởi tạo lại thanh toán VNPay.'))
+      setActionErr(getCommerceErrorMessage(err, 'Không thể khởi tạo lại thanh toán PayOS.'))
       queryClient.invalidateQueries({ queryKey: ['order', code] })
       queryClient.invalidateQueries({ queryKey: ['orders'] })
     },
@@ -97,7 +97,7 @@ export function OrderDetailPage() {
   }
 
   const order = orderQuery.data
-  const canRetryVnpay = order.paymentMethod === 'VNPAY' && order.status === 'PENDING_PAYMENT'
+  const canRetryPayos = order.paymentMethod === 'PAYOS' && order.status === 'PENDING_PAYMENT'
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
@@ -138,18 +138,18 @@ export function OrderDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {canRetryVnpay && (
+          {canRetryPayos && (
             <button
               type="button"
-              disabled={retryVnpayMutation.isPending}
-              onClick={() => retryVnpayMutation.mutate(order.code)}
+              disabled={retryPayosMutation.isPending}
+              onClick={() => retryPayosMutation.mutate(order.code)}
               className="btn-press inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white disabled:opacity-60"
             >
               <RefreshCw className="h-4 w-4" />
               <span>
-                {retryVnpayMutation.isPending
+                {retryPayosMutation.isPending
                   ? 'Đang chuyển hướng...'
-                  : 'Thanh toán lại qua VNPay'}
+                  : 'Thanh toán lại qua PayOS'}
               </span>
             </button>
           )}

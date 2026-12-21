@@ -11,13 +11,16 @@ import type {
   ChangePasswordRequest,
   ForgotPasswordRequest,
   LoginRequest,
+  RegisterOtpResponse,
   RegisterRequest,
+  ResendRegistrationOtpRequest,
   ResetPasswordRequest,
   UpdateAvatarRequest,
   UpdateProfileRequest,
   UserProfile,
   UserRole,
   UserStatus,
+  VerifyRegistrationOtpRequest,
 } from '../types/auth'
 
 export const API_BASE_URL =
@@ -26,6 +29,8 @@ export const API_BASE_URL =
 const PUBLIC_AUTH_PATHS = [
   '/auth/login',
   '/auth/register',
+  '/auth/register/verify-otp',
+  '/auth/register/resend-otp',
   '/auth/refresh',
   '/auth/forgot-password',
   '/auth/reset-password',
@@ -37,6 +42,8 @@ const NO_RETRY_401_PATHS = [
   '/auth/refresh',
   '/auth/change-password',
   '/auth/register',
+  '/auth/register/verify-otp',
+  '/auth/register/resend-otp',
   '/auth/forgot-password',
   '/auth/reset-password',
 ]
@@ -47,7 +54,7 @@ const PUBLIC_FRONTEND_ROUTES = new Set([
   '/register',
   '/forgot-password',
   '/reset-password',
-  '/payment/vnpay-return',
+  '/payment/payos-return',
 ])
 
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
@@ -173,8 +180,18 @@ export function getApiErrorMessage(err: unknown, fallback = 'Đã xảy ra lỗi
 }
 
 export const authApi = {
-  async register(payload: RegisterRequest): Promise<AuthResponse> {
-    const res = await api.post<ApiResponse<AuthResponse>>('/auth/register', payload)
+  async register(payload: RegisterRequest): Promise<RegisterOtpResponse> {
+    const res = await api.post<ApiResponse<RegisterOtpResponse>>('/auth/register', payload)
+    return res.data.data
+  },
+
+  async verifyRegistrationOtp(payload: VerifyRegistrationOtpRequest): Promise<AuthResponse> {
+    const res = await api.post<ApiResponse<AuthResponse>>('/auth/register/verify-otp', payload)
+    return res.data.data
+  },
+
+  async resendRegistrationOtp(payload: ResendRegistrationOtpRequest): Promise<RegisterOtpResponse> {
+    const res = await api.post<ApiResponse<RegisterOtpResponse>>('/auth/register/resend-otp', payload)
     return res.data.data
   },
 

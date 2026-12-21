@@ -24,9 +24,9 @@ const SAMPLE_ORDERS: OrderSummaryResponse[] = [
   },
   {
     id: 202,
-    code: 'MP20261219VNP02',
+    code: 'MP20261219PAY02',
     status: 'PENDING_PAYMENT',
-    paymentMethod: 'VNPAY',
+    paymentMethod: 'PAYOS',
     paymentStatus: 'PENDING',
     total: 560000,
     itemCount: 2,
@@ -36,11 +36,11 @@ const SAMPLE_ORDERS: OrderSummaryResponse[] = [
   },
 ]
 
-const SAMPLE_VNPAY_ORDER_DETAIL: OrderDetailResponse = {
+const SAMPLE_PAYOS_ORDER_DETAIL: OrderDetailResponse = {
   id: 202,
-  code: 'MP20261219VNP02',
+  code: 'MP20261219PAY02',
   status: 'PENDING_PAYMENT',
-  paymentMethod: 'VNPAY',
+  paymentMethod: 'PAYOS',
   paymentStatus: 'PENDING',
   subtotal: 560000,
   shippingFee: 0,
@@ -52,7 +52,7 @@ const SAMPLE_VNPAY_ORDER_DETAIL: OrderDetailResponse = {
   note: 'Gọi trước khi giao',
   canCancel: true,
   latestPaymentId: 88,
-  latestPaymentTxnRef: 'MP20261219VNP02-1',
+  latestPaymentTxnRef: '1734760000202',
   latestPaymentStatus: 'PENDING',
   items: [
     {
@@ -107,7 +107,7 @@ describe('OrdersPage & OrderDetailPage', () => {
     renderOrdersRoute('/orders')
 
     expect(await screen.findByText('MP20261219COD01')).toBeTruthy()
-    expect(screen.getByText('MP20261219VNP02')).toBeTruthy()
+    expect(screen.getByText('MP20261219PAY02')).toBeTruthy()
 
     const links = screen.getAllByRole('link', { name: /Xem chi tiết/i })
     expect(links[0].getAttribute('href')).toBe('/orders/MP20261219COD01')
@@ -118,72 +118,76 @@ describe('OrdersPage & OrderDetailPage', () => {
     })
   })
 
-  it('renders OrderDetailPage with retry VNPay and cancel actions when eligible', async () => {
-    vi.spyOn(orderApi, 'getOrder').mockResolvedValueOnce(SAMPLE_VNPAY_ORDER_DETAIL)
-    const retrySpy = vi.spyOn(paymentApi, 'createVnpayUrl').mockResolvedValueOnce({
-      paymentUrl: 'https://sandbox.vnpayment.vn/retry',
-      txnRef: 'TXN-RETRY',
+  it('renders OrderDetailPage with retry PayOS and cancel actions when eligible', async () => {
+    vi.spyOn(orderApi, 'getOrder').mockResolvedValueOnce(SAMPLE_PAYOS_ORDER_DETAIL)
+    const retrySpy = vi.spyOn(paymentApi, 'createPayosPayment').mockResolvedValueOnce({
+      checkoutUrl: 'https://pay.payos.vn/web/retry',
+      qrCode: '000201010212...',
+      paymentLinkId: 'link-retry',
+      txnRef: '1734760000999',
+      payosOrderCode: 1734760000999,
       amount: 560000,
-      orderCode: 'MP20261219VNP02',
+      orderCode: 'MP20261219PAY02',
+      bookingCode: null,
     })
     const assignSpy = vi.spyOn(browserNavigation, 'assign').mockImplementation(() => {})
     const cancelSpy = vi.spyOn(orderApi, 'cancelOrder').mockResolvedValueOnce({
-      ...SAMPLE_VNPAY_ORDER_DETAIL,
+      ...SAMPLE_PAYOS_ORDER_DETAIL,
       status: 'CANCELLED',
       canCancel: false,
       latestPaymentStatus: 'FAILED',
     })
 
-    renderOrdersRoute('/orders/MP20261219VNP02')
+    renderOrdersRoute('/orders/MP20261219PAY02')
 
     expect(await screen.findByText('Hạt Royal Canin Puppy')).toBeTruthy()
     expect(screen.getByText(/12 Nguyễn Huệ, Quận 1, TP.HCM/)).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: /Thanh toán lại qua VNPay/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Thanh toán lại qua PayOS/i }))
     await waitFor(() => {
-      expect(retrySpy).toHaveBeenCalledWith('MP20261219VNP02')
-      expect(assignSpy).toHaveBeenCalledWith('https://sandbox.vnpayment.vn/retry')
+      expect(retrySpy).toHaveBeenCalledWith('MP20261219PAY02')
+      expect(assignSpy).toHaveBeenCalledWith('https://pay.payos.vn/web/retry')
     })
 
     fireEvent.click(screen.getByRole('button', { name: /Hủy đơn hàng/i }))
     await waitFor(() => {
-      expect(cancelSpy).toHaveBeenCalledWith('MP20261219VNP02')
+      expect(cancelSpy).toHaveBeenCalledWith('MP20261219PAY02')
     })
     expect(await screen.findByText('Đã hủy')).toBeTruthy()
   })
 
-  it('hides cancel and VNPay retry buttons when order is not eligible', async () => {
+  it('hides cancel and PayOS retry buttons when order is not eligible', async () => {
     vi.spyOn(orderApi, 'getOrder').mockResolvedValueOnce({
-      ...SAMPLE_VNPAY_ORDER_DETAIL,
+      ...SAMPLE_PAYOS_ORDER_DETAIL,
       status: 'SHIPPING',
       paymentMethod: 'COD',
       paymentStatus: 'PENDING',
       canCancel: false,
     })
 
-    renderOrdersRoute('/orders/MP20261219VNP02')
+    renderOrdersRoute('/orders/MP20261219PAY02')
     await screen.findByText('Hạt Royal Canin Puppy')
 
     expect(screen.queryByRole('button', { name: /Hủy đơn hàng/i })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Thanh toán lại qua VNPay/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Thanh toán lại qua PayOS/i })).toBeNull()
   })
 
-  it('refreshes order detail when VNPay retry fails with conflict', async () => {
+  it('refreshes order detail when PayOS retry fails with conflict', async () => {
     const getOrderSpy = vi
       .spyOn(orderApi, 'getOrder')
-      .mockResolvedValueOnce(SAMPLE_VNPAY_ORDER_DETAIL)
+      .mockResolvedValueOnce(SAMPLE_PAYOS_ORDER_DETAIL)
       .mockResolvedValueOnce({
-        ...SAMPLE_VNPAY_ORDER_DETAIL,
+        ...SAMPLE_PAYOS_ORDER_DETAIL,
         status: 'CONFIRMED',
         paymentStatus: 'PAID',
         latestPaymentStatus: 'SUCCESS',
       })
-    vi.spyOn(paymentApi, 'createVnpayUrl').mockRejectedValueOnce(
-      new Error('Order is not eligible for VNPay payment'),
+    vi.spyOn(paymentApi, 'createPayosPayment').mockRejectedValueOnce(
+      new Error('Order is not eligible for PayOS payment'),
     )
 
-    renderOrdersRoute('/orders/MP20261219VNP02')
-    const retryBtn = await screen.findByRole('button', { name: /Thanh toán lại qua VNPay/i })
+    renderOrdersRoute('/orders/MP20261219PAY02')
+    const retryBtn = await screen.findByRole('button', { name: /Thanh toán lại qua PayOS/i })
     fireEvent.click(retryBtn)
 
     await waitFor(() => {

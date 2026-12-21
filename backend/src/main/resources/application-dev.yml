@@ -8,8 +8,10 @@ app:
     cloud-name: ${CLOUDINARY_CLOUD_NAME:demo-cloud}
     api-key: ${CLOUDINARY_API_KEY:demo-api-key}
     api-secret: ${CLOUDINARY_API_SECRET:demo-api-secret}
-  vnpay:
-    tmn-code: ${VNPAY_TMN_CODE:MOCHIPET_DEV}
-    hash-secret: ${VNPAY_HASH_SECRET:dev-only-vnpay-hmac-sha512-secret-key-placeholder}
-    pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
-    return-url: ${VNPAY_RETURN_URL:http://localhost:5173/payment/vnpay-return}
+  payos:
+    client-id: ${PAYOS_CLIENT_ID:dev-payos-client-id}
+    api-key: ${PAYOS_API_KEY:dev-payos-api-key}
+    checksum-key: ${PAYOS_CHECKSUM_KEY:dev-payos-checksum-key-placeholder}
+    base-url: ${PAYOS_BASE_URL:https://api-merchant.payos.vn}
+    return-url: ${PAYOS_RETURN_URL:http://localhost:5173/payment/payos-return}
+    cancel-url: ${PAYOS_CANCEL_URL:http://localhost:5173/payment/payos-return}

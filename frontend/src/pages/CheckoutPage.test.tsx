@@ -11,7 +11,7 @@ import { useAuthStore } from '../stores/authStore'
 import type { AddressItem } from '../types/auth'
 import type { CartResponse, OrderDetailResponse } from '../types/commerce'
 import { CheckoutPage } from './CheckoutPage'
-import { VnpayReturnPage } from './VnpayReturnPage'
+import { PayosReturnPage } from './PayosReturnPage'
 
 const SAMPLE_ADDRESSES: AddressItem[] = [
   {
@@ -112,7 +112,7 @@ function renderCheckout(initialEntry = '/checkout') {
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/orders/:code" element={<div>Chi tiết đơn hàng vừa đặt</div>} />
             <Route path="/orders" element={<div>Danh sách đơn hàng</div>} />
-            <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
+            <Route path="/payment/payos-return" element={<PayosReturnPage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -120,7 +120,7 @@ function renderCheckout(initialEntry = '/checkout') {
   }
 }
 
-describe('CheckoutPage & VnpayReturnPage', () => {
+describe('CheckoutPage & PayosReturnPage', () => {
   afterEach(() => {
     cleanup()
     useAuthStore.getState().clearAuth()
@@ -157,7 +157,7 @@ describe('CheckoutPage & VnpayReturnPage', () => {
     await screen.findByText('Chi tiết đơn hàng vừa đặt')
   })
 
-  it('supports manual shipping input + VNPAY checkout and redirects via browserNavigation.assign', async () => {
+  it('supports manual shipping input + PAYOS checkout and redirects via browserNavigation.assign', async () => {
     setCustomerAuth()
     vi.spyOn(cartApi, 'getCart').mockResolvedValueOnce({
       ...SAMPLE_CART_UNDER_500K,
@@ -167,15 +167,19 @@ describe('CheckoutPage & VnpayReturnPage', () => {
     const checkoutSpy = vi.spyOn(orderApi, 'checkout').mockResolvedValueOnce({
       ...SAMPLE_ORDER_DETAIL,
       status: 'PENDING_PAYMENT',
-      paymentMethod: 'VNPAY',
+      paymentMethod: 'PAYOS',
       shippingFee: 0,
       total: 560000,
     })
-    const vnpaySpy = vi.spyOn(paymentApi, 'createVnpayUrl').mockResolvedValueOnce({
-      paymentUrl: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=TXN1',
-      txnRef: 'TXN1',
+    const payosSpy = vi.spyOn(paymentApi, 'createPayosPayment').mockResolvedValueOnce({
+      checkoutUrl: 'https://pay.payos.vn/web/abc123',
+      qrCode: '000201010212...',
+      paymentLinkId: 'link-123',
+      txnRef: '1734760000123',
+      payosOrderCode: 1734760000123,
       amount: 560000,
       orderCode: 'MP20261219ABC123',
+      bookingCode: null,
     })
     const assignSpy = vi.spyOn(browserNavigation, 'assign').mockImplementation(() => {})
 
@@ -191,7 +195,7 @@ describe('CheckoutPage & VnpayReturnPage', () => {
     fireEvent.change(screen.getByLabelText(/Địa chỉ giao hàng/i), {
       target: { value: '99 Lê Lợi, Quận 1, TP.HCM' },
     })
-    fireEvent.click(screen.getByRole('radio', { name: /VNPay/i }))
+    fireEvent.click(screen.getByRole('radio', { name: /PayOS/i }))
     fireEvent.click(screen.getByRole('button', { name: /Đặt hàng/i }))
 
     await waitFor(() => {
@@ -199,13 +203,11 @@ describe('CheckoutPage & VnpayReturnPage', () => {
         receiverName: 'Trần Bình',
         receiverPhone: '0912345678',
         shippingAddress: '99 Lê Lợi, Quận 1, TP.HCM',
-        paymentMethod: 'VNPAY',
+        paymentMethod: 'PAYOS',
         note: undefined,
       })
-      expect(vnpaySpy).toHaveBeenCalledWith('MP20261219ABC123')
-      expect(assignSpy).toHaveBeenCalledWith(
-        'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=TXN1',
-      )
+      expect(payosSpy).toHaveBeenCalledWith('MP20261219ABC123')
+      expect(assignSpy).toHaveBeenCalledWith('https://pay.payos.vn/web/abc123')
     })
   })
 
@@ -237,25 +239,26 @@ describe('CheckoutPage & VnpayReturnPage', () => {
     expect(alert.textContent).toMatch(/không đủ tồn kho/i)
   })
 
-  it('renders VnpayReturnPage by forwarding location.search and showing display-only IPN notice', async () => {
-    const verifySpy = vi.spyOn(paymentApi, 'verifyVnpayReturn').mockResolvedValueOnce({
+  it('renders PayosReturnPage by forwarding location.search and showing PayOS verification notice', async () => {
+    const verifySpy = vi.spyOn(paymentApi, 'verifyPayosReturn').mockResolvedValueOnce({
       verified: true,
       success: true,
+      status: 'PAID',
       orderCode: 'MP20261219ABC123',
-      txnRef: 'TXN999',
+      bookingCode: null,
+      txnRef: '1734760000999',
       amount: 560000,
-      responseCode: '00',
-      message: 'Giao dịch thành công',
+      message: 'Payment verified successfully',
     })
 
-    renderCheckout('/payment/vnpay-return?vnp_ResponseCode=00&vnp_TxnRef=TXN999')
+    renderCheckout('/payment/payos-return?orderCode=1734760000999&cancel=false')
 
     await waitFor(() => {
-      expect(verifySpy).toHaveBeenCalledWith('?vnp_ResponseCode=00&vnp_TxnRef=TXN999')
+      expect(verifySpy).toHaveBeenCalledWith('?orderCode=1734760000999&cancel=false')
     })
 
     expect(await screen.findByText(/MP20261219ABC123/)).toBeTruthy()
-    expect(screen.getByRole('note').textContent).toMatch(/IPN/i)
+    expect(screen.getByRole('note').textContent).toMatch(/PayOS/i)
     const detailLink = screen.getByRole('link', { name: /Xem chi tiết đơn hàng/i })
     expect(detailLink.getAttribute('href')).toBe('/orders/MP20261219ABC123')
   })

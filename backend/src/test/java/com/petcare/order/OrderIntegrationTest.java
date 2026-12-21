@@ -225,7 +225,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items.length()").value(0));
 
-        // >= 500k with saved Address -> free shipping + VNPay PENDING_PAYMENT
+        // >= 500k with saved Address -> free shipping + PayOS PENDING_PAYMENT
         Address savedAddress = createAddress(customer.user(), "Tran Thi B", "0912345678");
         addCartItem(customer, variantA.getId(), 5); // 5 * 120k = 600k >= 500k -> shippingFee = 0
 
@@ -234,11 +234,11 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "addressId", savedAddress.getId(),
-                                "paymentMethod", "VNPAY"
+                                "paymentMethod", "PAYOS"
                         ))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.status").value("PENDING_PAYMENT"))
-                .andExpect(jsonPath("$.data.paymentMethod").value("VNPAY"))
+                .andExpect(jsonPath("$.data.paymentMethod").value("PAYOS"))
                 .andExpect(jsonPath("$.data.paymentStatus").value("PENDING"))
                 .andExpect(jsonPath("$.data.subtotal").value(600_000))
                 .andExpect(jsonPath("$.data.shippingFee").value(0))
@@ -423,7 +423,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
         String codCode = checkoutAndReturnCode(customerA, "COD");
 
         addCartItem(customerA, variant.getId(), 1);
-        String vnpayCode = checkoutAndReturnCode(customerA, "VNPAY");
+        String payosCode = checkoutAndReturnCode(customerA, "PAYOS");
 
         // List with pagination and status filter
         mockMvc.perform(get(ORDERS_ENDPOINT)
@@ -434,7 +434,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.meta.total").value(2))
-                .andExpect(jsonPath("$.data[0].code").value(vnpayCode))
+                .andExpect(jsonPath("$.data[0].code").value(payosCode))
                 .andExpect(jsonPath("$.data[1].code").value(codCode))
                 .andExpect(jsonPath("$.data[1].itemCount").value(2));
 
@@ -470,23 +470,23 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
                 .singleElement()
                 .satisfies(m -> assertThat(m.getDelta()).isEqualTo(2));
 
-        // Paid VNPay order cancelled -> Payment transitions SUCCESS -> REFUND_PENDING, order.paymentStatus remains PAID
-        Order vnpayOrder = orderRepository.findByCode(vnpayCode).orElseThrow();
-        vnpayOrder.setStatus(OrderStatus.CONFIRMED);
-        vnpayOrder.setPaymentStatus(OrderPaymentStatus.PAID);
-        orderRepository.saveAndFlush(vnpayOrder);
+        // Paid PayOS order cancelled -> Payment transitions SUCCESS -> REFUND_PENDING, order.paymentStatus remains PAID
+        Order payosOrder = orderRepository.findByCode(payosCode).orElseThrow();
+        payosOrder.setStatus(OrderStatus.CONFIRMED);
+        payosOrder.setPaymentStatus(OrderPaymentStatus.PAID);
+        orderRepository.saveAndFlush(payosOrder);
 
         Payment paidPayment = new Payment();
-        paidPayment.setOrder(vnpayOrder);
+        paidPayment.setOrder(payosOrder);
         paidPayment.setPaymentType(PaymentType.ORDER_FULL);
-        paidPayment.setProvider(PaymentProvider.VNPAY);
-        paidPayment.setTxnRef("VNP-PAID-" + System.nanoTime());
-        paidPayment.setAmount(vnpayOrder.getTotal());
+        paidPayment.setProvider(PaymentProvider.PAYOS);
+        paidPayment.setTxnRef("PAYOS-PAID-" + System.nanoTime());
+        paidPayment.setAmount(payosOrder.getTotal());
         paidPayment.setStatus(PaymentStatus.SUCCESS);
         paidPayment.setPaidAt(Instant.now());
         paidPayment = paymentRepository.saveAndFlush(paidPayment);
 
-        mockMvc.perform(post(ORDERS_ENDPOINT + "/" + vnpayCode + "/cancel")
+        mockMvc.perform(post(ORDERS_ENDPOINT + "/" + payosCode + "/cancel")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customerA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("CANCELLED"))
@@ -607,43 +607,43 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void expireOverduePendingVnpayOrders_cancelsOnlyOverduePendingVnpayOrdersAndRestoresStock() throws Exception {
+    void expireOverduePendingPayosOrders_cancelsOnlyOverduePendingPayosOrdersAndRestoresStock() throws Exception {
         TestUser customer = createTestUser("order.expire", UserRole.CUSTOMER);
         Product product = createTestProduct("Mochi Bed", ProductStatus.ACTIVE, null);
         ProductVariant variant = createVariant(product, "Beige", 300_000L, 10);
 
         addCartItem(customer, variant.getId(), 2);
-        String overdueVnpayCode = checkoutAndReturnCode(customer, "VNPAY");
+        String overduePayosCode = checkoutAndReturnCode(customer, "PAYOS");
 
         addCartItem(customer, variant.getId(), 1);
-        String recentVnpayCode = checkoutAndReturnCode(customer, "VNPAY");
+        String recentPayosCode = checkoutAndReturnCode(customer, "PAYOS");
 
         addCartItem(customer, variant.getId(), 1);
         String overdueCodCode = checkoutAndReturnCode(customer, "COD");
 
-        Order overdueVnpay = orderRepository.findByCode(overdueVnpayCode).orElseThrow();
+        Order overduePayos = orderRepository.findByCode(overduePayosCode).orElseThrow();
         Payment pendingPayment = new Payment();
-        pendingPayment.setOrder(overdueVnpay);
+        pendingPayment.setOrder(overduePayos);
         pendingPayment.setPaymentType(PaymentType.ORDER_FULL);
-        pendingPayment.setProvider(PaymentProvider.VNPAY);
-        pendingPayment.setTxnRef("VNP-PEND-" + System.nanoTime());
-        pendingPayment.setAmount(overdueVnpay.getTotal());
+        pendingPayment.setProvider(PaymentProvider.PAYOS);
+        pendingPayment.setTxnRef("PAYOS-PEND-" + System.nanoTime());
+        pendingPayment.setAmount(overduePayos.getTotal());
         pendingPayment.setStatus(PaymentStatus.PENDING);
         pendingPayment = paymentRepository.saveAndFlush(pendingPayment);
 
         Instant thirtyFiveMinutesAgo = Instant.now().minus(35, ChronoUnit.MINUTES);
-        jdbcTemplate.update("UPDATE orders SET created_at = ? WHERE code = ?", Timestamp.from(thirtyFiveMinutesAgo), overdueVnpayCode);
+        jdbcTemplate.update("UPDATE orders SET created_at = ? WHERE code = ?", Timestamp.from(thirtyFiveMinutesAgo), overduePayosCode);
         jdbcTemplate.update("UPDATE orders SET created_at = ? WHERE code = ?", Timestamp.from(thirtyFiveMinutesAgo), overdueCodCode);
 
-        orderService.expireOverduePendingVnpayOrders(Instant.now().minus(30, ChronoUnit.MINUTES));
+        orderService.expireOverduePendingPayosOrders(Instant.now().minus(30, ChronoUnit.MINUTES));
 
-        Order expiredReloaded = orderRepository.findByCode(overdueVnpayCode).orElseThrow();
+        Order expiredReloaded = orderRepository.findByCode(overduePayosCode).orElseThrow();
         assertThat(expiredReloaded.getStatus()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(expiredReloaded.getPaymentStatus()).isEqualTo(OrderPaymentStatus.FAILED);
         assertThat(paymentRepository.findById(pendingPayment.getId()).orElseThrow().getStatus())
                 .isEqualTo(PaymentStatus.FAILED);
 
-        assertThat(orderRepository.findByCode(recentVnpayCode).orElseThrow().getStatus())
+        assertThat(orderRepository.findByCode(recentPayosCode).orElseThrow().getStatus())
                 .isEqualTo(OrderStatus.PENDING_PAYMENT);
         assertThat(orderRepository.findByCode(overdueCodCode).orElseThrow().getStatus())
                 .isEqualTo(OrderStatus.CONFIRMED);

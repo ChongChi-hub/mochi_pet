@@ -8,7 +8,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Scheduled job cancelling overdue unpaid VNPay orders so reserved inventory returns to stock.
+ * Scheduled job cancelling overdue unpaid PayOS orders so reserved inventory returns to stock.
  */
 @Component
 public class OrderExpirationScheduler {
@@ -23,11 +23,11 @@ public class OrderExpirationScheduler {
     }
 
     @Scheduled(fixedDelay = 60_000)
-    public void expirePendingVnpayOrders() {
+    public void expirePendingPayosOrders() {
         Instant cutoff = Instant.now().minus(EXPIRATION_MINUTES, ChronoUnit.MINUTES);
-        int expiredCount = orderService.expireOverduePendingVnpayOrders(cutoff);
+        int expiredCount = orderService.expireOverduePendingPayosOrders(cutoff);
         if (expiredCount > 0) {
-            log.info("Expired {} overdue PENDING_PAYMENT VNPay orders", expiredCount);
+            log.info("Expired {} overdue PENDING_PAYMENT PayOS orders", expiredCount);
         }
     }
 }

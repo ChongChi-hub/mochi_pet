@@ -49,7 +49,7 @@ export function AdminBookingsPage() {
   const [page, setPage] = useState(0)
   const [selectedCode, setSelectedCode] = useState<string | null>(null)
   const [assignGroomerId, setAssignGroomerId] = useState<number | ''>('')
-  const [balanceVnpayUrl, setBalanceVnpayUrl] = useState<string | null>(null)
+  const [balancePayosUrl, setBalancePayosUrl] = useState<string | null>(null)
   const [actionMsg, setActionMsg] = useState<string | null>(null)
   const [actionErr, setActionErr] = useState<string | null>(null)
 
@@ -100,7 +100,7 @@ export function AdminBookingsPage() {
   }, [detail])
 
   useEffect(() => {
-    setBalanceVnpayUrl(null)
+    setBalancePayosUrl(null)
   }, [selectedCode])
 
   const statusMutation = useMutation({
@@ -136,19 +136,19 @@ export function AdminBookingsPage() {
   })
 
   const balanceMutation = useMutation({
-    mutationFn: ({ code, provider }: { code: string; provider: 'CASH' | 'VNPAY' }) =>
+    mutationFn: ({ code, provider }: { code: string; provider: 'CASH' | 'PAYOS' }) =>
       paymentApi.recordBookingBalancePayment(code, provider),
     onSuccess: (res, variables) => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'booking', variables.code] })
       queryClient.invalidateQueries({ queryKey: ['admin', 'bookings'] })
       setActionErr(null)
-      if (variables.provider === 'VNPAY' && res.paymentUrl) {
-        setBalanceVnpayUrl(res.paymentUrl)
+      if (variables.provider === 'PAYOS' && res.paymentUrl) {
+        setBalancePayosUrl(res.paymentUrl)
         setActionMsg(
-          `Đã tạo liên kết thanh toán VNPay cho 70% còn lại (${formatVnd(res.payment.amount)}).`,
+          `Đã tạo liên kết thanh toán PayOS cho 70% còn lại (${formatVnd(res.payment.amount)}).`,
         )
       } else {
-        setBalanceVnpayUrl(null)
+        setBalancePayosUrl(null)
         setActionMsg(
           `Đã thu đủ 70% tiền mặt (${formatVnd(res.payment.amount)}) cho lịch hẹn ${variables.code}.`,
         )
@@ -496,18 +496,18 @@ export function AdminBookingsPage() {
                 )}
               </div>
 
-              {balanceVnpayUrl && (
+              {balancePayosUrl && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-primary)]/30 bg-white p-4 text-xs">
                   <span className="font-semibold text-[#12303A]">
-                    Liên kết VNPay thu nốt 70% đã sẵn sàng:
+                    Liên kết PayOS thu nốt 70% đã sẵn sàng:
                   </span>
                   <a
-                    href={balanceVnpayUrl}
+                    href={balancePayosUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="btn-press inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-4 font-semibold text-white"
                   >
-                    <span>Mở link thanh toán VNPay</span>
+                    <span>Mở cổng PayOS</span>
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 </div>
@@ -556,11 +556,11 @@ export function AdminBookingsPage() {
                       type="button"
                       disabled={balanceMutation.isPending}
                       onClick={() =>
-                        balanceMutation.mutate({ code: detail.code, provider: 'VNPAY' })
+                        balanceMutation.mutate({ code: detail.code, provider: 'PAYOS' })
                       }
                       className="inline-flex h-10 items-center rounded-xl border border-[var(--color-primary)] bg-white px-4 text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-surface)] disabled:opacity-50"
                     >
-                      Thu nốt 70% (VNPay)
+                      Thu nốt 70% (PayOS)
                     </button>
                   </>
                 )}

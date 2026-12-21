@@ -3,14 +3,13 @@ package com.petcare.payment.controller;
 import com.petcare.common.api.ApiResponse;
 import com.petcare.common.security.AuthPrincipal;
 import com.petcare.payment.dto.PaymentResponse;
-import com.petcare.payment.dto.VnpayCreateRequest;
-import com.petcare.payment.dto.VnpayCreateResponse;
-import com.petcare.payment.dto.VnpayIpnResponse;
-import com.petcare.payment.dto.VnpayReturnResponse;
+import com.petcare.payment.dto.PayosCreateRequest;
+import com.petcare.payment.dto.PayosCreateResponse;
+import com.petcare.payment.dto.PayosReturnResponse;
+import com.petcare.payment.dto.PayosWebhookRequest;
+import com.petcare.payment.dto.PayosWebhookResponse;
 import com.petcare.payment.service.PaymentService;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Payment REST endpoints for VNPay URL creation, public return/IPN callbacks, and transaction lookup.
+ * Payment REST endpoints for PayOS VietQR link creation, public return/webhook callbacks, and transaction lookup.
  */
 @RestController
 @RequestMapping("/api/v1/payments")
@@ -36,30 +35,29 @@ public class PaymentController {
         this.paymentService = paymentService;
     }
 
-    @PostMapping("/vnpay/create")
+    @PostMapping("/payos/create")
     @PreAuthorize("hasRole('CUSTOMER')")
-    public ResponseEntity<ApiResponse<VnpayCreateResponse>> createVnpayPayment(
+    public ResponseEntity<ApiResponse<PayosCreateResponse>> createPayosPayment(
             @AuthenticationPrincipal AuthPrincipal principal,
-            @Valid @RequestBody VnpayCreateRequest request,
-            HttpServletRequest httpRequest
+            @Valid @RequestBody PayosCreateRequest request
     ) {
-        String clientIp = extractClientIp(httpRequest);
-        VnpayCreateResponse response = paymentService.createVnpayPayment(principal.userId(), request, clientIp);
+        PayosCreateResponse response = paymentService.createPayosPayment(principal.userId(), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(response));
     }
 
-    @GetMapping("/vnpay/return")
-    public ResponseEntity<ApiResponse<VnpayReturnResponse>> vnpayReturn(
-            @RequestParam Map<String, String> params
+    @GetMapping("/payos/return")
+    public ResponseEntity<ApiResponse<PayosReturnResponse>> payosReturn(
+            @RequestParam(required = false) Long orderCode,
+            @RequestParam(required = false) Boolean cancel
     ) {
-        return ResponseEntity.ok(ApiResponse.ok(paymentService.verifyReturn(params)));
+        return ResponseEntity.ok(ApiResponse.ok(paymentService.verifyAndSyncReturn(orderCode, cancel)));
     }
 
-    @GetMapping("/vnpay/ipn")
-    public ResponseEntity<VnpayIpnResponse> vnpayIpn(
-            @RequestParam Map<String, String> params
+    @PostMapping("/payos/webhook")
+    public ResponseEntity<PayosWebhookResponse> payosWebhook(
+            @RequestBody(required = false) PayosWebhookRequest payload
     ) {
-        return ResponseEntity.ok(paymentService.handleIpn(params));
+        return ResponseEntity.ok(paymentService.handlePayosWebhook(payload));
     }
 
     @GetMapping("/{txnRef}")
@@ -71,17 +69,5 @@ public class PaymentController {
         return ResponseEntity.ok(ApiResponse.ok(
                 paymentService.getPayment(principal.userId(), principal.role(), txnRef)
         ));
-    }
-
-    static String extractClientIp(HttpServletRequest request) {
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isBlank()) {
-            int commaIdx = forwardedFor.indexOf(',');
-            String firstIp = commaIdx > 0 ? forwardedFor.substring(0, commaIdx) : forwardedFor;
-            if (!firstIp.isBlank()) {
-                return firstIp.trim();
-            }
-        }
-        return request.getRemoteAddr();
     }
 }

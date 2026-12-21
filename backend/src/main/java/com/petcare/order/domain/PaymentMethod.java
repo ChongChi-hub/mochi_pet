@@ -5,5 +5,5 @@ package com.petcare.order.domain;
  */
 public enum PaymentMethod {
     COD,
-    VNPAY
+    PAYOS
 }

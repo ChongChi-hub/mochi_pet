@@ -107,13 +107,13 @@ export function BookingDetailPage() {
   )
 
   const payDepositMutation = useMutation({
-    mutationFn: (bookingCode: string) => paymentApi.createVnpayUrl({ bookingCode }),
+    mutationFn: (bookingCode: string) => paymentApi.createPayosPayment({ bookingCode }),
     onSuccess: (res) => {
-      browserNavigation.assign(res.paymentUrl)
+      browserNavigation.assign(res.checkoutUrl)
     },
     onError: (err) => {
       setActionMsg(null)
-      setActionErr(getBookingErrorMessage(err, 'Không thể khởi tạo thanh toán VNPay cho tiền cọc.'))
+      setActionErr(getBookingErrorMessage(err, 'Không thể khởi tạo thanh toán PayOS cho tiền cọc.'))
       queryClient.invalidateQueries({ queryKey: ['booking', code] })
     },
   })
@@ -249,7 +249,7 @@ export function BookingDetailPage() {
               <span>
                 {payDepositMutation.isPending
                   ? 'Đang chuyển hướng...'
-                  : 'Thanh toán cọc VNPay (30%)'}
+                  : 'Thanh toán cọc PayOS (30%)'}
               </span>
             </button>
           )}
