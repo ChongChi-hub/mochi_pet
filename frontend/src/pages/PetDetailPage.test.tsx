@@ -270,4 +270,65 @@ describe('PetDetailPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Đóng thông báo lỗi/i }))
     expect(screen.queryByRole('alert')).toBeNull()
   })
+
+  it('renders scheduled reminder channels, statuses, and localized VN timestamps when provided', async () => {
+    const remindersWithSchedule: PetReminderResponse[] = [
+      {
+        vaccinationId: 101,
+        vaccineName: 'Vắc-xin 7 bệnh',
+        type: 'VACCINE',
+        nextDueAt: '2026-12-25',
+        daysRemaining: 4,
+        status: 'DUE_SOON',
+        scheduledReminders: [
+          {
+            id: 501,
+            remindAt: '2026-12-21T02:00:00Z',
+            channel: 'EMAIL',
+            status: 'SENT',
+            sentAt: '2026-12-21T02:01:30Z',
+          },
+          {
+            id: 502,
+            remindAt: '2026-12-24T02:00:00Z',
+            channel: 'IN_APP',
+            status: 'PENDING',
+            sentAt: null,
+          },
+          {
+            id: 503,
+            remindAt: '2026-12-23T02:00:00Z',
+            channel: 'EMAIL',
+            status: 'FAILED',
+            sentAt: null,
+          },
+          {
+            id: 504,
+            remindAt: '2026-12-22T02:00:00Z',
+            channel: 'IN_APP',
+            status: 'CANCELLED',
+            sentAt: null,
+          },
+        ],
+      },
+    ]
+
+    vi.spyOn(petApi, 'getPet').mockResolvedValueOnce(SAMPLE_PET)
+    vi.spyOn(petApi, 'listVaccinations').mockResolvedValueOnce(SAMPLE_VACCINATIONS)
+    vi.spyOn(petApi, 'listReminders').mockResolvedValueOnce(remindersWithSchedule)
+
+    renderPetDetail()
+
+    await screen.findByRole('heading', { name: 'Mochi' })
+
+    expect(screen.getByText('Lịch nhắc tự động')).toBeTruthy()
+    expect(screen.getAllByText('Email').length).toBe(2)
+    expect(screen.getAllByText('Trong ứng dụng').length).toBe(2)
+    expect(screen.getByText('Đã gửi')).toBeTruthy()
+    expect(screen.getByText('Đã lên lịch')).toBeTruthy()
+    expect(screen.getByText('Gửi lỗi')).toBeTruthy()
+    expect(screen.getByText('Đã hủy')).toBeTruthy()
+    // Asia/Ho_Chi_Minh (+07:00): 2026-12-21T02:01:30Z -> 09:01 21/12/2026
+    expect(screen.getByText(/09:01/)).toBeTruthy()
+  })
 })

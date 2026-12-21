@@ -20,15 +20,19 @@ import {
 import { getApiErrorMessage } from '../lib/api'
 import { petApi } from '../lib/petApi'
 import { uploadApi } from '../lib/uploadApi'
+import { formatDateTimeVi } from '../types/commerce'
 import {
   ALLERGEN_LABELS,
   COAT_LABELS,
   GENDER_LABELS,
+  SCHEDULED_REMINDER_CHANNEL_LABELS,
+  SCHEDULED_REMINDER_STATUS_LABELS,
   SPECIES_LABELS,
   VACCINATION_TYPE_LABELS,
   type PetReminderResponse,
   type PetSpecies,
   type ReminderStatus,
+  type ScheduledReminderStatus,
   type VaccinationRequest,
   type VaccinationResponse,
   type VaccinationSource,
@@ -74,6 +78,13 @@ const REMINDER_BADGE_MAP: Record<
     badgeClass: 'bg-[var(--color-surface)] text-[var(--color-primary)]',
     cardClass: 'border-[#0E7C7B]/20 bg-[#F4FAF9]',
   },
+}
+
+const SCHEDULED_REMINDER_STATUS_CLASSES: Record<ScheduledReminderStatus, string> = {
+  PENDING: 'bg-[#E6F4F3] text-[#0E7C7B]',
+  SENT: 'bg-[#ECFDF5] text-[#047857]',
+  FAILED: 'bg-[#FFF0EB] text-[#9A3412]',
+  CANCELLED: 'bg-[#F3F6F7] text-[#4A636C]',
 }
 
 function SpeciesAvatarPlaceholder({ species }: { species: PetSpecies }) {
@@ -570,6 +581,37 @@ export function PetDetailPage() {
                   <p className="mt-1 text-xs text-[#4A636C]">
                     {VACCINATION_TYPE_LABELS[reminder.type]} · Hẹn ngày {reminder.nextDueAt}
                   </p>
+                  {reminder.scheduledReminders && reminder.scheduledReminders.length > 0 && (
+                    <div className="mt-3 space-y-1.5 border-t border-[#12303A]/10 pt-2.5">
+                      <p className="text-[11px] font-bold text-[#12303A]">Lịch nhắc tự động</p>
+                      <ul className="space-y-1.5">
+                        {reminder.scheduledReminders.map((sr) => {
+                          const targetTime =
+                            sr.status === 'SENT' && sr.sentAt ? sr.sentAt : sr.remindAt
+                          return (
+                            <li
+                              key={sr.id}
+                              className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl bg-white/80 px-2.5 py-1.5 text-[11px]"
+                            >
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-semibold text-[#12303A]">
+                                  {SCHEDULED_REMINDER_CHANNEL_LABELS[sr.channel]}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${SCHEDULED_REMINDER_STATUS_CLASSES[sr.status]}`}
+                                >
+                                  {SCHEDULED_REMINDER_STATUS_LABELS[sr.status]}
+                                </span>
+                              </div>
+                              <span className="text-[#4A636C]">
+                                {formatDateTimeVi(targetTime)}
+                              </span>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )
             })}

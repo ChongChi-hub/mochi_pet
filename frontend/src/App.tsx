@@ -5,6 +5,7 @@ import { SeasonalEffectCanvas } from './components/SeasonalEffectCanvas'
 import { WebSocketProvider } from './contexts/WebSocketContext'
 import { AdminBookingsPage } from './pages/AdminBookingsPage'
 import { AdminCatalogPage } from './pages/AdminCatalogPage'
+import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { AdminInventoryPage } from './pages/AdminInventoryPage'
 import { AdminOrdersPage } from './pages/AdminOrdersPage'
 import { AdminServicesPage } from './pages/AdminServicesPage'
@@ -134,6 +135,14 @@ export function AppShell() {
             element={
               <ProtectedRoute allowedRoles={['CUSTOMER']}>
                 <BookingDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/dashboard"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminDashboardPage />
               </ProtectedRoute>
             }
           />
