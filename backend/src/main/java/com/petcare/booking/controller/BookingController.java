@@ -2,6 +2,7 @@ package com.petcare.booking.controller;
 
 import com.petcare.booking.domain.BookingStatus;
 import com.petcare.booking.dto.BookingDetailResponse;
+import com.petcare.booking.dto.BookingProgressResponse;
 import com.petcare.booking.dto.BookingSummaryResponse;
 import com.petcare.booking.dto.CreateBookingRequest;
 import com.petcare.booking.dto.RescheduleBookingRequest;
@@ -64,6 +65,14 @@ public class BookingController {
             @AuthenticationPrincipal AuthPrincipal principal
     ) {
         return ResponseEntity.ok(ApiResponse.ok(bookingService.getCustomerBooking(code, principal)));
+    }
+
+    @GetMapping("/{code}/progress")
+    public ResponseEntity<ApiResponse<List<BookingProgressResponse>>> getBookingProgress(
+            @PathVariable String code,
+            @AuthenticationPrincipal AuthPrincipal principal
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(bookingService.getCustomerBookingProgress(code, principal)));
     }
 
     @PostMapping("/{code}/cancel")

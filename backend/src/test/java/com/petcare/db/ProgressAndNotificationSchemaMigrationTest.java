@@ -246,8 +246,9 @@ class ProgressAndNotificationSchemaMigrationTest extends AbstractIntegrationTest
 
     @Test
     void wsHandshakePathsArePermittedBySecurityConfig() throws Exception {
+        // /ws is permitted by SecurityConfig and handled by WebSocketStompConfig (400 when missing WebSocket Upgrade headers, never 401/403)
         mockMvc.perform(get("/ws"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isBadRequest());
         mockMvc.perform(get("/ws/info"))
                 .andExpect(status().isNotFound());
     }

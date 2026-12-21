@@ -1,5 +1,6 @@
 package com.petcare.notification.service;
 
+import com.petcare.booking.domain.BookingProgressStep;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.notification.domain.Notification;
@@ -7,6 +8,7 @@ import com.petcare.notification.domain.NotificationType;
 import com.petcare.notification.dto.NotificationResponse;
 import com.petcare.notification.dto.UnreadCountResponse;
 import com.petcare.notification.event.BookingNotificationEvent;
+import com.petcare.notification.event.BookingProgressEvent;
 import com.petcare.notification.event.NotificationPushEvent;
 import com.petcare.notification.event.OrderNotificationEvent;
 import com.petcare.notification.repository.NotificationRepository;
@@ -131,6 +133,41 @@ public class NotificationService {
     @EventListener
     public void onBookingNotification(BookingNotificationEvent event) {
         createNotification(event.userId(), NotificationType.BOOKING, event.title(), event.content(), event.link());
+    }
+
+    /**
+     * Persists a PROGRESS notification synchronously inside the publisher's active transaction.
+     */
+    @EventListener
+    public void onBookingProgress(BookingProgressEvent event) {
+        // Admin check-in already sends a dedicated BOOKING notification; skip duplicate alert when no extra note/photo is attached.
+        if (event.step() == BookingProgressStep.CHECKED_IN
+                && event.note() == null
+                && event.mediaUrl() == null) {
+            return;
+        }
+        String stepLabel = progressStepLabel(event.step());
+        String title = "Cập nhật tiến trình spa: " + stepLabel;
+        String content = event.note() != null && !event.note().isBlank()
+                ? "Lịch hẹn " + event.bookingCode() + " (" + stepLabel + "): " + event.note()
+                : "Lịch hẹn " + event.bookingCode() + " đang ở bước: " + stepLabel + ".";
+        createNotification(
+                event.customerId(),
+                NotificationType.PROGRESS,
+                title,
+                content,
+                "/bookings/" + event.bookingCode()
+        );
+    }
+
+    private static String progressStepLabel(BookingProgressStep step) {
+        return switch (step) {
+            case CHECKED_IN -> "Đã check-in";
+            case BATHING -> "Đang tắm rửa";
+            case DRYING -> "Đang sấy lông";
+            case TRIMMING -> "Đang cắt tỉa";
+            case DONE -> "Đã hoàn thành spa";
+        };
     }
 
     private static void requireUserId(Long userId) {
