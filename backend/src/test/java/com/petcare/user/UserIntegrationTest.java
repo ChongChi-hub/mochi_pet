@@ -1,6 +1,10 @@
 package com.petcare.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -12,6 +16,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petcare.auth.domain.RefreshToken;
 import com.petcare.auth.repository.RefreshTokenRepository;
+import com.petcare.auth.service.AuthEmailService;
 import com.petcare.auth.service.LoginRateLimiter;
 import com.petcare.common.security.TokenHashService;
 import com.petcare.support.AbstractIntegrationTest;
@@ -23,6 +28,7 @@ import com.petcare.user.repository.AddressRepository;
 import com.petcare.user.repository.UserRepository;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -34,12 +40,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -73,13 +83,21 @@ class UserIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @MockitoBean
+    private JavaMailSenderImpl javaMailSender;
+
+    @MockitoSpyBean
+    private AuthEmailService authEmailService;
+
     @BeforeEach
     void resetLimiter() {
+        reset(javaMailSender, authEmailService);
         loginRateLimiter.clear();
     }
 
     @AfterEach
     void cleanUpTestData() {
+        jdbcTemplate.update("DELETE FROM registration_otps");
         jdbcTemplate.update("DELETE FROM addresses");
         jdbcTemplate.update("DELETE FROM users WHERE LOWER(email) <> 'admin@petcare.local'");
     }
@@ -479,13 +497,31 @@ class UserIntegrationTest extends AbstractIntegrationTest {
     }
 
     private AuthTokens registerCustomer(String email, String fullName, String phone) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+
+        mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "email", email,
                                 "password", "SecurePass123!",
                                 "fullName", fullName,
                                 "phone", phone
+                        ))))
+                .andExpect(status().isAccepted());
+
+        ArgumentCaptor<String> otpCaptor = ArgumentCaptor.forClass(String.class);
+        verify(authEmailService, timeout(3000)).sendRegistrationOtpEmail(
+                eq(normalizedEmail),
+                eq(fullName),
+                otpCaptor.capture(),
+                eq(10L)
+        );
+
+        MvcResult result = mockMvc.perform(post("/api/v1/auth/register/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", normalizedEmail,
+                                "otp", otpCaptor.getValue()
                         ))))
                 .andExpect(status().isCreated())
                 .andReturn();

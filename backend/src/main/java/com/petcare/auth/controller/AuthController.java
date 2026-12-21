@@ -6,8 +6,11 @@ import com.petcare.auth.dto.ForgotPasswordRequest;
 import com.petcare.auth.dto.LoginRequest;
 import com.petcare.auth.dto.LogoutRequest;
 import com.petcare.auth.dto.RefreshRequest;
+import com.petcare.auth.dto.RegisterOtpResponse;
 import com.petcare.auth.dto.RegisterRequest;
+import com.petcare.auth.dto.ResendRegistrationOtpRequest;
 import com.petcare.auth.dto.ResetPasswordRequest;
+import com.petcare.auth.dto.VerifyRegistrationOtpRequest;
 import com.petcare.auth.service.AuthService;
 import com.petcare.common.api.ApiResponse;
 import com.petcare.common.security.AuthPrincipal;
@@ -35,8 +38,23 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(authService.register(request)));
+    public ResponseEntity<ApiResponse<RegisterOtpResponse>> register(@Valid @RequestBody RegisterRequest request) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.ok(authService.register(request)));
+    }
+
+    @PostMapping("/register/verify-otp")
+    public ResponseEntity<ApiResponse<AuthResponse>> verifyRegistrationOtp(
+            @Valid @RequestBody VerifyRegistrationOtpRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(authService.verifyRegistrationOtp(request)));
+    }
+
+    @PostMapping("/register/resend-otp")
+    public ResponseEntity<ApiResponse<RegisterOtpResponse>> resendRegistrationOtp(
+            @Valid @RequestBody ResendRegistrationOtpRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(authService.resendRegistrationOtp(request)));
     }
 
     @PostMapping("/login")

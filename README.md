@@ -4,12 +4,12 @@ Kho mã nguồn cho **Mochi Pet** — Nền tảng chăm sóc thú cưng kết h
 
 ## Tính năng & Kiến trúc tổng quan
 
-- **`backend/`** — Java 21 + Spring Boot 3 REST API (`/api/v1`) & WebSocket STOMP (`/ws`), PostgreSQL 16 + Flyway (`V1`–`V12`), Mailpit SMTP bất đồng bộ (`@Async` + `@Scheduled`), Cloudinary signed upload, và cổng thanh toán **PayOS (VietQR)**.
+- **`backend/`** — Java 21 + Spring Boot 3 REST API (`/api/v1`) & WebSocket STOMP (`/ws`), PostgreSQL 16 + Flyway (`V1`–`V13`), Brevo SMTP bất đồng bộ (`@Async` + `@Scheduled` gửi OTP đăng ký, quên mật khẩu & nhắc lịch tiêm), Cloudinary signed upload, và cổng thanh toán **PayOS (VietQR)**.
 - **`frontend/`** — React 18 + TypeScript + Vite + Tailwind CSS v4 + Recharts (giao diện chủ đề Giáng Sinh; tự động tắt hiệu ứng tuyết trên các màn `/admin` và `/staff`).
 - **`docker/` & `docker-compose.yml`** — Hạ tầng chạy nền cho phát triển & kiểm thử:
   - **`petcare-postgres` (`pgvector/pgvector:pg16`, cổng `5432`)**: Database `petcare`, tự chạy [docker/postgres/init.sql](docker/postgres/init.sql) kích hoạt `btree_gist` (chống trùng lịch Spa ở tầng DB) và `vector`.
   - **`petcare-redis` (`redis:7-alpine`, cổng `6379`)**: Bộ nhớ đệm / hạ tầng Redis.
-  - **`petcare-mailpit` (`axllent/mailpit:latest`, cổng `1025` & `8025`)**: SMTP giả lập nhận email quên mật khẩu và email nhắc lịch tiêm chủng tại `http://localhost:8025`.
+  - **`petcare-mailpit` (`axllent/mailpit:latest`, cổng `1025` & `8025`)**: SMTP giả lập tùy chọn nếu muốn bắt email OTP / quên mật khẩu / nhắc lịch tiêm chủng tại `http://localhost:8025` thay cho Brevo SMTP.
 
 ---
 
@@ -39,7 +39,7 @@ Mở `.env` và kiểm tra/điền các nhóm biến sau (tối thiểu để ch
 | **PostgreSQL** | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Mặc định `petcare` / `petcare` / `petcare_dev_pass`, khớp với `docker-compose.yml`. |
 | **Bảo mật JWT** | `JWT_SECRET` | Chuỗi bí mật HS256 (`>= 32` bytes; bắt buộc đặt mạnh khi chạy ngoài `dev`/`test`). |
 | **Tài khoản Admin** | `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD` | Tài khoản Admin khởi tạo lần đầu (`admin@petcare.local` / `Admin@123456`). |
-| **Email (Mailpit)** | `MAIL_HOST=localhost`, `MAIL_PORT=1025` | Kết nối tới container Mailpit local. |
+| **Email (Brevo SMTP)** | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS` | Mặc định `smtp-relay.brevo.com:587` (`AUTH=true`, `STARTTLS=true`). Lấy thông tin tại **Brevo Dashboard > SMTP & API > SMTP** và dùng `MAIL_FROM` là email đã xác minh sender trên Brevo. (Nếu muốn bắt mail local bằng Mailpit thay vì gửi thật, đặt `MAIL_HOST=localhost`, `MAIL_PORT=1025`, `MAIL_SMTP_AUTH=false`, `MAIL_SMTP_STARTTLS=false`). |
 | **Cloudinary** | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER_PREFIX` | Cần điền key thật nếu muốn test tải ảnh trực tiếp từ thiết bị (ví dụ `CLOUDINARY_FOLDER_PREFIX=mochi_pet`). |
 | **PayOS (VietQR)** | `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_BASE_URL`, `PAYOS_RETURN_URL`, `PAYOS_CANCEL_URL` | Lấy từ kênh thanh toán trên `my.payos.vn`. Mặc định return/cancel trỏ về `http://localhost:5173/payment/payos-return`. |
 | **Frontend** | `VITE_API_BASE_URL=http://localhost:8080/api/v1` | URL gốc gọi REST API (tự suy ra WebSocket `/ws`). |
@@ -95,7 +95,7 @@ SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
 ```
 
 Khi server khởi động thành công tại `http://localhost:8080`, hệ thống sẽ tự động:
-1. Chạy Flyway migrations `V1` → `V12` (bao gồm dữ liệu mẫu sản phẩm ở `V6` và dịch vụ Spa ở `V9`).
+1. Chạy Flyway migrations `V1` → `V13` (bao gồm dữ liệu mẫu sản phẩm ở `V6` và dịch vụ Spa ở `V9`).
 2. Tạo tài khoản `ADMIN` mặc định (`AdminSeeder`) và 2 tài khoản `GROOMER` + ca làm T2–CN 09:00–18:00 (`DemoGroomerShiftSeeder` ở profile `dev`).
 
 ---

@@ -2,6 +2,9 @@ package com.petcare.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
@@ -19,9 +22,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petcare.auth.domain.PasswordResetToken;
 import com.petcare.auth.domain.RefreshToken;
+import com.petcare.auth.domain.RegistrationOtp;
 import com.petcare.auth.dto.ForgotPasswordRequest;
+import com.petcare.auth.dto.RegisterRequest;
 import com.petcare.auth.repository.PasswordResetTokenRepository;
 import com.petcare.auth.repository.RefreshTokenRepository;
+import com.petcare.auth.repository.RegistrationOtpRepository;
+import com.petcare.auth.service.AuthEmailService;
 import com.petcare.auth.service.AuthService;
 import com.petcare.auth.service.LoginRateLimiter;
 import com.petcare.common.security.TokenHashService;
@@ -56,6 +63,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -81,6 +89,9 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     private PasswordResetTokenRepository passwordResetTokenRepository;
 
     @Autowired
+    private RegistrationOtpRepository registrationOtpRepository;
+
+    @Autowired
     private TokenHashService tokenHashService;
 
     @Autowired
@@ -101,19 +112,23 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     @MockitoBean
     private JavaMailSenderImpl javaMailSender;
 
+    @MockitoSpyBean
+    private AuthEmailService authEmailService;
+
     @BeforeEach
     void resetTestState() {
-        reset(javaMailSender);
+        reset(javaMailSender, authEmailService);
         loginRateLimiter.clear();
     }
 
     @AfterEach
     void cleanUpTestUsers() {
+        jdbcTemplate.update("DELETE FROM registration_otps");
         jdbcTemplate.update("DELETE FROM users WHERE LOWER(email) <> 'admin@petcare.local'");
     }
 
     @Test
-    void register_persistsBcryptPassword_andRejectsCaseInsensitiveDuplicateWith409() throws Exception {
+    void register_createsHashedPendingOtp_sendsVietnameseEmail_andVerifyOtpCreatesUserWith201() throws Exception {
         Map<String, Object> registerPayload = Map.of(
                 "email", "Register.Customer@PetCare.local",
                 "password", "SecurePass123!",
@@ -124,6 +139,49 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(registerPayload)))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.email").value("register.customer@petcare.local"))
+                .andExpect(jsonPath("$.data.expiresInSeconds").value(600))
+                .andExpect(jsonPath("$.data.resendCooldownSeconds").value(60));
+
+        assertThat(userRepository.findByEmailIgnoreCase("register.customer@petcare.local")).isEmpty();
+
+        ArgumentCaptor<String> otpCaptor = ArgumentCaptor.forClass(String.class);
+        verify(authEmailService, timeout(3000)).sendRegistrationOtpEmail(
+                eq("register.customer@petcare.local"),
+                eq("Mochi Customer"),
+                otpCaptor.capture(),
+                eq(10L)
+        );
+        String rawOtp = otpCaptor.getValue();
+        assertThat(rawOtp).matches("^\\d{6}$");
+
+        ArgumentCaptor<SimpleMailMessage> mailCaptor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(javaMailSender, timeout(3000)).send(mailCaptor.capture());
+        SimpleMailMessage sentMail = mailCaptor.getValue();
+        assertThat(sentMail.getTo()).containsExactly("register.customer@petcare.local");
+        assertThat(sentMail.getSubject()).isEqualTo("Mochi Pet - Mã OTP xác thực đăng ký tài khoản");
+        assertThat(sentMail.getText()).contains("Mochi Customer", rawOtp, "10 phút");
+
+        RegistrationOtp pending = registrationOtpRepository
+                .findFirstByEmailIgnoreCaseAndConsumedAtIsNullOrderByCreatedAtDescIdDesc("register.customer@petcare.local")
+                .orElseThrow();
+        assertThat(pending.getPasswordHash()).matches("^\\$2[ab]\\$12\\$.*");
+        assertThat(passwordEncoder.matches("SecurePass123!", pending.getPasswordHash())).isTrue();
+        assertThat(pending.getOtpHash()).hasSize(64)
+                .isNotEqualTo(rawOtp)
+                .isEqualTo(tokenHashService.sha256Hex("register.customer@petcare.local:" + rawOtp));
+        assertThat(pending.getAttemptCount()).isZero();
+        assertThat(pending.getResendCount()).isZero();
+        assertThat(pending.getConsumedAt()).isNull();
+
+        mockMvc.perform(post("/api/v1/auth/register/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "REGISTER.CUSTOMER@petcare.local",
+                                "otp", rawOtp
+                        ))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
@@ -139,6 +197,9 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         assertThat(saved.getRole()).isEqualTo(UserRole.CUSTOMER);
         assertThat(saved.getPasswordHash()).matches("^\\$2[ab]\\$12\\$.*");
         assertThat(passwordEncoder.matches("SecurePass123!", saved.getPasswordHash())).isTrue();
+
+        RegistrationOtp consumed = registrationOtpRepository.findById(pending.getId()).orElseThrow();
+        assertThat(consumed.getConsumedAt()).isNotNull();
 
         Map<String, Object> duplicatePayload = Map.of(
                 "email", "REGISTER.CUSTOMER@petcare.local",
@@ -162,6 +223,24 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
                                 "email", "  Trimmed.User@PetCare.local  ",
                                 "password", "SecurePass123!",
                                 "fullName", "Trimmed User"
+                        ))))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.email").value("trimmed.user@petcare.local"));
+
+        ArgumentCaptor<String> otpCaptor = ArgumentCaptor.forClass(String.class);
+        verify(authEmailService, timeout(3000)).sendRegistrationOtpEmail(
+                eq("trimmed.user@petcare.local"),
+                eq("Trimmed User"),
+                otpCaptor.capture(),
+                eq(10L)
+        );
+
+        mockMvc.perform(post("/api/v1/auth/register/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "  TRIMMED.USER@petcare.local ",
+                                "otp", " " + otpCaptor.getValue() + " "
                         ))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
@@ -195,6 +274,293 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
+    }
+
+    @Test
+    void verifyOtp_incrementsAttemptCountOnWrongCode_andLocksOutOnFifthFailure() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "bruteforce.user@petcare.local",
+                                "password", "SecurePass123!",
+                                "fullName", "Brute Force User"
+                        ))))
+                .andExpect(status().isAccepted());
+
+        ArgumentCaptor<String> otpCaptor = ArgumentCaptor.forClass(String.class);
+        verify(authEmailService, timeout(3000)).sendRegistrationOtpEmail(
+                eq("bruteforce.user@petcare.local"),
+                eq("Brute Force User"),
+                otpCaptor.capture(),
+                eq(10L)
+        );
+        String realOtp = otpCaptor.getValue();
+        String wrongOtp = "000000".equals(realOtp) ? "999999" : "000000";
+
+        RegistrationOtp pending = registrationOtpRepository
+                .findFirstByEmailIgnoreCaseAndConsumedAtIsNullOrderByCreatedAtDescIdDesc("bruteforce.user@petcare.local")
+                .orElseThrow();
+
+        for (int attempt = 1; attempt <= 4; attempt++) {
+            mockMvc.perform(post("/api/v1/auth/register/verify-otp")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "email", "bruteforce.user@petcare.local",
+                                    "otp", wrongOtp
+                            ))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+            RegistrationOtp updated = registrationOtpRepository.findById(pending.getId()).orElseThrow();
+            assertThat(updated.getAttemptCount()).isEqualTo(attempt);
+            assertThat(updated.getConsumedAt()).isNull();
+        }
+
+        mockMvc.perform(post("/api/v1/auth/register/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "bruteforce.user@petcare.local",
+                                "otp", wrongOtp
+                        ))))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("RATE_LIMITED"));
+
+        RegistrationOtp lockedOut = registrationOtpRepository.findById(pending.getId()).orElseThrow();
+        assertThat(lockedOut.getAttemptCount()).isEqualTo(5);
+        assertThat(lockedOut.getConsumedAt()).isNotNull();
+
+        mockMvc.perform(post("/api/v1/auth/register/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "bruteforce.user@petcare.local",
+                                "otp", realOtp
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("TOKEN_INVALID"));
+
+        assertThat(userRepository.findByEmailIgnoreCase("bruteforce.user@petcare.local")).isEmpty();
+    }
+
+    @Test
+    void verifyOtp_rejectsExpiredOtpWithTokenInvalid() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "expired.otp@petcare.local",
+                                "password", "SecurePass123!",
+                                "fullName", "Expired OTP User"
+                        ))))
+                .andExpect(status().isAccepted());
+
+        ArgumentCaptor<String> otpCaptor = ArgumentCaptor.forClass(String.class);
+        verify(authEmailService, timeout(3000)).sendRegistrationOtpEmail(
+                eq("expired.otp@petcare.local"),
+                eq("Expired OTP User"),
+                otpCaptor.capture(),
+                eq(10L)
+        );
+
+        jdbcTemplate.update(
+                "UPDATE registration_otps SET expires_at = NOW() - INTERVAL '1 minute' WHERE LOWER(email) = ?",
+                "expired.otp@petcare.local"
+        );
+
+        mockMvc.perform(post("/api/v1/auth/register/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "expired.otp@petcare.local",
+                                "otp", otpCaptor.getValue()
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("TOKEN_INVALID"));
+
+        assertThat(userRepository.findByEmailIgnoreCase("expired.otp@petcare.local")).isEmpty();
+    }
+
+    @Test
+    void resendOtp_enforcesCooldown_rotatesOtpInvalidatingOldOtp_andEnforcesMaxResends() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register/resend-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "unknown.pending@petcare.local"
+                        ))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "resend.user@petcare.local",
+                                "password", "SecurePass123!",
+                                "fullName", "Resend User"
+                        ))))
+                .andExpect(status().isAccepted());
+
+        ArgumentCaptor<String> otpCaptor = ArgumentCaptor.forClass(String.class);
+        verify(authEmailService, timeout(3000)).sendRegistrationOtpEmail(
+                eq("resend.user@petcare.local"),
+                eq("Resend User"),
+                otpCaptor.capture(),
+                eq(10L)
+        );
+        String firstOtp = otpCaptor.getValue();
+
+        // Repeated /register within 60s cooldown returns 429 RATE_LIMITED
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "resend.user@petcare.local",
+                                "password", "SecurePass123!",
+                                "fullName", "Resend User"
+                        ))))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error.code").value("RATE_LIMITED"));
+
+        // Immediate resend within 60s cooldown returns 429 RATE_LIMITED
+        mockMvc.perform(post("/api/v1/auth/register/resend-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "resend.user@petcare.local"
+                        ))))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error.code").value("RATE_LIMITED"));
+
+        jdbcTemplate.update(
+                "UPDATE registration_otps SET last_sent_at = NOW() - INTERVAL '65 seconds' WHERE LOWER(email) = ?",
+                "resend.user@petcare.local"
+        );
+
+        mockMvc.perform(post("/api/v1/auth/register/resend-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "RESEND.USER@petcare.local"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.email").value("resend.user@petcare.local"))
+                .andExpect(jsonPath("$.data.expiresInSeconds").value(600))
+                .andExpect(jsonPath("$.data.resendCooldownSeconds").value(60));
+
+        verify(authEmailService, timeout(3000).times(2)).sendRegistrationOtpEmail(
+                eq("resend.user@petcare.local"),
+                eq("Resend User"),
+                otpCaptor.capture(),
+                eq(10L)
+        );
+        String secondOtp = otpCaptor.getValue();
+
+        RegistrationOtp rotated = registrationOtpRepository
+                .findFirstByEmailIgnoreCaseAndConsumedAtIsNullOrderByCreatedAtDescIdDesc("resend.user@petcare.local")
+                .orElseThrow();
+        assertThat(rotated.getResendCount()).isEqualTo(1);
+        assertThat(rotated.getAttemptCount()).isZero();
+
+        if (!firstOtp.equals(secondOtp)) {
+            mockMvc.perform(post("/api/v1/auth/register/verify-otp")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "email", "resend.user@petcare.local",
+                                    "otp", firstOtp
+                            ))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+        }
+
+        mockMvc.perform(post("/api/v1/auth/register/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "resend.user@petcare.local",
+                                "otp", secondOtp
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true));
+
+        // Max resend limit (5) returns 429 RATE_LIMITED
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "maxresend.user@petcare.local",
+                                "password", "SecurePass123!",
+                                "fullName", "Max Resend User"
+                        ))))
+                .andExpect(status().isAccepted());
+
+        jdbcTemplate.update(
+                """
+                UPDATE registration_otps
+                SET resend_count = 5, last_sent_at = NOW() - INTERVAL '65 seconds'
+                WHERE LOWER(email) = ?
+                """,
+                "maxresend.user@petcare.local"
+        );
+
+        mockMvc.perform(post("/api/v1/auth/register/resend-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "maxresend.user@petcare.local"
+                        ))))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error.code").value("RATE_LIMITED"));
+    }
+
+    @Test
+    void verifyOtp_concurrentRequestsWithSameOtp_allowsOnlyOneSuccess() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "conc.otp@petcare.local",
+                                "password", "SecurePass123!",
+                                "fullName", "Concurrent OTP User"
+                        ))))
+                .andExpect(status().isAccepted());
+
+        ArgumentCaptor<String> otpCaptor = ArgumentCaptor.forClass(String.class);
+        verify(authEmailService, timeout(3000)).sendRegistrationOtpEmail(
+                eq("conc.otp@petcare.local"),
+                eq("Concurrent OTP User"),
+                otpCaptor.capture(),
+                eq(10L)
+        );
+        String payload = objectMapper.writeValueAsString(Map.of(
+                "email", "conc.otp@petcare.local",
+                "otp", otpCaptor.getValue()
+        ));
+
+        List<Integer> statuses = runConcurrently(4, () -> mockMvc.perform(post("/api/v1/auth/register/verify-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andReturn()
+                .getResponse()
+                .getStatus());
+
+        assertThat(statuses.stream().filter(s -> s == 201).count()).isEqualTo(1);
+        assertThat(statuses.stream().filter(s -> s == 400).count()).isEqualTo(3);
+        assertThat(userRepository.findByEmailIgnoreCase("conc.otp@petcare.local")).isPresent();
+    }
+
+    @Test
+    void register_dispatchesOtpEmailOnlyAfterCommit_andSkipsOnRollback() {
+        transactionTemplate.executeWithoutResult(status -> {
+            authService.register(new RegisterRequest(
+                    "rollback.otp@petcare.local",
+                    "SecurePass123!",
+                    "Rollback User",
+                    null
+            ));
+            status.setRollbackOnly();
+        });
+
+        verify(authEmailService, after(300).never()).sendRegistrationOtpEmail(
+                anyString(), anyString(), anyString(), anyLong()
+        );
+        assertThat(registrationOtpRepository
+                .findFirstByEmailIgnoreCaseAndConsumedAtIsNullOrderByCreatedAtDescIdDesc("rollback.otp@petcare.local"))
+                .isEmpty();
     }
 
     @Test

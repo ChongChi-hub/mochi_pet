@@ -2,16 +2,21 @@ package com.petcare.auth.service;
 
 import com.petcare.auth.domain.PasswordResetToken;
 import com.petcare.auth.domain.RefreshToken;
+import com.petcare.auth.domain.RegistrationOtp;
 import com.petcare.auth.dto.AuthResponse;
 import com.petcare.auth.dto.ChangePasswordRequest;
 import com.petcare.auth.dto.ForgotPasswordRequest;
 import com.petcare.auth.dto.LoginRequest;
 import com.petcare.auth.dto.LogoutRequest;
 import com.petcare.auth.dto.RefreshRequest;
+import com.petcare.auth.dto.RegisterOtpResponse;
 import com.petcare.auth.dto.RegisterRequest;
+import com.petcare.auth.dto.ResendRegistrationOtpRequest;
 import com.petcare.auth.dto.ResetPasswordRequest;
+import com.petcare.auth.dto.VerifyRegistrationOtpRequest;
 import com.petcare.auth.repository.PasswordResetTokenRepository;
 import com.petcare.auth.repository.RefreshTokenRepository;
+import com.petcare.auth.repository.RegistrationOtpRepository;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.common.security.AuthPrincipal;
@@ -22,16 +27,21 @@ import com.petcare.user.domain.User;
 import com.petcare.user.domain.UserRole;
 import com.petcare.user.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
+import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Core authentication service handling registration, login, refresh token rotation,
@@ -41,61 +51,243 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class AuthService {
 
     private static final long RESET_TOKEN_TTL_MINUTES = 30L;
+    private static final long OTP_TTL_MINUTES = 10L;
+    private static final long OTP_RESEND_COOLDOWN_SECONDS = 60L;
+    private static final int MAX_OTP_ATTEMPTS = 5;
+    private static final int MAX_OTP_RESENDS = 5;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final RegistrationOtpRepository registrationOtpRepository;
     private final TokenHashService tokenHashService;
     private final JwtService jwtService;
     private final JwtProperties jwtProperties;
     private final PasswordEncoder passwordEncoder;
     private final LoginRateLimiter loginRateLimiter;
     private final AuthEmailService authEmailService;
+    private final TransactionTemplate writeTx;
+    private final Clock clock;
 
+    @Autowired
     public AuthService(
             UserRepository userRepository,
             RefreshTokenRepository refreshTokenRepository,
             PasswordResetTokenRepository passwordResetTokenRepository,
+            RegistrationOtpRepository registrationOtpRepository,
             TokenHashService tokenHashService,
             JwtService jwtService,
             JwtProperties jwtProperties,
             PasswordEncoder passwordEncoder,
             LoginRateLimiter loginRateLimiter,
-            AuthEmailService authEmailService
+            AuthEmailService authEmailService,
+            PlatformTransactionManager transactionManager
+    ) {
+        this(
+                userRepository,
+                refreshTokenRepository,
+                passwordResetTokenRepository,
+                registrationOtpRepository,
+                tokenHashService,
+                jwtService,
+                jwtProperties,
+                passwordEncoder,
+                loginRateLimiter,
+                authEmailService,
+                transactionManager,
+                Clock.systemUTC()
+        );
+    }
+
+    AuthService(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            PasswordResetTokenRepository passwordResetTokenRepository,
+            RegistrationOtpRepository registrationOtpRepository,
+            TokenHashService tokenHashService,
+            JwtService jwtService,
+            JwtProperties jwtProperties,
+            PasswordEncoder passwordEncoder,
+            LoginRateLimiter loginRateLimiter,
+            AuthEmailService authEmailService,
+            PlatformTransactionManager transactionManager,
+            Clock clock
     ) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
+        this.registrationOtpRepository = registrationOtpRepository;
         this.tokenHashService = tokenHashService;
         this.jwtService = jwtService;
         this.jwtProperties = jwtProperties;
         this.passwordEncoder = passwordEncoder;
         this.loginRateLimiter = loginRateLimiter;
         this.authEmailService = authEmailService;
+        this.writeTx = new TransactionTemplate(transactionManager);
+        this.clock = clock;
     }
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public RegisterOtpResponse register(RegisterRequest request) {
         String normalizedEmail = normalizeEmail(request.email());
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new AppException(ErrorCode.EMAIL_EXISTS, "Email is already registered");
         }
 
-        User user = new User();
-        user.setEmail(normalizedEmail);
-        user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setFullName(request.fullName().trim());
-        user.setPhone(normalizeOptionalPhone(request.phone()));
-        user.setRole(UserRole.CUSTOMER);
-        user.setStatus(UserStatus.ACTIVE);
+        Instant now = clock.instant();
+        RegistrationOtp existing = registrationOtpRepository
+                .findLatestActiveByEmailForUpdate(normalizedEmail)
+                .orElse(null);
+        if (existing != null
+                && !existing.getExpiresAt().isBefore(now)
+                && existing.getLastSentAt().plusSeconds(OTP_RESEND_COOLDOWN_SECONDS).isAfter(now)) {
+            throw new AppException(ErrorCode.RATE_LIMITED, "Please wait before requesting another OTP");
+        }
 
-        try {
-            user = userRepository.saveAndFlush(user);
-        } catch (DataIntegrityViolationException ex) {
+        registrationOtpRepository.consumeAllActiveByEmail(normalizedEmail, now);
+
+        String rawOtp = generateSixDigitOtp();
+        String fullName = request.fullName().trim();
+
+        RegistrationOtp pending = new RegistrationOtp();
+        pending.setEmail(normalizedEmail);
+        pending.setPasswordHash(passwordEncoder.encode(request.password()));
+        pending.setFullName(fullName);
+        pending.setPhone(normalizeOptionalPhone(request.phone()));
+        pending.setOtpHash(tokenHashService.sha256Hex(otpHashInput(normalizedEmail, rawOtp)));
+        pending.setAttemptCount(0);
+        pending.setResendCount(0);
+        pending.setLastSentAt(now);
+        pending.setExpiresAt(now.plus(OTP_TTL_MINUTES, ChronoUnit.MINUTES));
+        registrationOtpRepository.save(pending);
+
+        scheduleAfterCommit(() ->
+                authEmailService.sendRegistrationOtpEmail(normalizedEmail, fullName, rawOtp, OTP_TTL_MINUTES)
+        );
+        return buildOtpResponse(normalizedEmail);
+    }
+
+    public AuthResponse verifyRegistrationOtp(VerifyRegistrationOtpRequest request) {
+        String normalizedEmail = normalizeEmail(request.email());
+        String rawOtp = request.otp().trim();
+
+        VerifyOutcome outcome = writeTx.execute(status -> {
+            Instant now = clock.instant();
+            RegistrationOtp pending = registrationOtpRepository
+                    .findLatestActiveByEmailForUpdate(normalizedEmail)
+                    .orElse(null);
+
+            if (pending == null || pending.getExpiresAt().isBefore(now)) {
+                return new VerifyOutcome.Failure(
+                        ErrorCode.TOKEN_INVALID,
+                        HttpStatus.BAD_REQUEST,
+                        "Invalid or expired OTP"
+                );
+            }
+
+            if (pending.getAttemptCount() >= MAX_OTP_ATTEMPTS) {
+                pending.setConsumedAt(now);
+                registrationOtpRepository.saveAndFlush(pending);
+                return new VerifyOutcome.Failure(
+                        ErrorCode.RATE_LIMITED,
+                        HttpStatus.TOO_MANY_REQUESTS,
+                        "Too many failed OTP attempts. Please request a new code"
+                );
+            }
+
+            if (!tokenHashService.matchesHash(otpHashInput(normalizedEmail, rawOtp), pending.getOtpHash())) {
+                int nextAttempts = pending.getAttemptCount() + 1;
+                pending.setAttemptCount(nextAttempts);
+                if (nextAttempts >= MAX_OTP_ATTEMPTS) {
+                    pending.setConsumedAt(now);
+                    registrationOtpRepository.saveAndFlush(pending);
+                    return new VerifyOutcome.Failure(
+                            ErrorCode.RATE_LIMITED,
+                            HttpStatus.TOO_MANY_REQUESTS,
+                            "Too many failed OTP attempts. Please request a new code"
+                    );
+                }
+                registrationOtpRepository.saveAndFlush(pending);
+                return new VerifyOutcome.Failure(
+                        ErrorCode.VALIDATION_ERROR,
+                        HttpStatus.BAD_REQUEST,
+                        "Invalid OTP code"
+                );
+            }
+
+            if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+                pending.setConsumedAt(now);
+                registrationOtpRepository.saveAndFlush(pending);
+                return new VerifyOutcome.Failure(
+                        ErrorCode.EMAIL_EXISTS,
+                        HttpStatus.CONFLICT,
+                        "Email is already registered"
+                );
+            }
+
+            pending.setConsumedAt(now);
+            registrationOtpRepository.save(pending);
+
+            User user = new User();
+            user.setEmail(normalizedEmail);
+            user.setPasswordHash(pending.getPasswordHash());
+            user.setFullName(pending.getFullName());
+            user.setPhone(pending.getPhone());
+            user.setRole(UserRole.CUSTOMER);
+            user.setStatus(UserStatus.ACTIVE);
+
+            try {
+                user = userRepository.saveAndFlush(user);
+            } catch (DataIntegrityViolationException ex) {
+                throw new AppException(ErrorCode.EMAIL_EXISTS, "Email is already registered");
+            }
+
+            return new VerifyOutcome.Success(issueAuthResponse(user));
+        });
+
+        if (outcome instanceof VerifyOutcome.Failure failure) {
+            throw new AppException(failure.errorCode(), failure.httpStatus(), failure.message());
+        }
+        return ((VerifyOutcome.Success) outcome).authResponse();
+    }
+
+    @Transactional
+    public RegisterOtpResponse resendRegistrationOtp(ResendRegistrationOtpRequest request) {
+        String normalizedEmail = normalizeEmail(request.email());
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new AppException(ErrorCode.EMAIL_EXISTS, "Email is already registered");
         }
 
-        return issueAuthResponse(user);
+        Instant now = clock.instant();
+        RegistrationOtp pending = registrationOtpRepository
+                .findLatestActiveByEmailForUpdate(normalizedEmail)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "No pending registration found"));
+
+        if (pending.getLastSentAt().plusSeconds(OTP_RESEND_COOLDOWN_SECONDS).isAfter(now)) {
+            throw new AppException(ErrorCode.RATE_LIMITED, "Please wait before requesting another OTP");
+        }
+
+        if (pending.getResendCount() >= MAX_OTP_RESENDS) {
+            throw new AppException(
+                    ErrorCode.RATE_LIMITED,
+                    "Maximum OTP resend limit reached. Please register again"
+            );
+        }
+
+        String rawOtp = generateSixDigitOtp();
+        pending.setOtpHash(tokenHashService.sha256Hex(otpHashInput(normalizedEmail, rawOtp)));
+        pending.setAttemptCount(0);
+        pending.setResendCount(pending.getResendCount() + 1);
+        pending.setLastSentAt(now);
+        pending.setExpiresAt(now.plus(OTP_TTL_MINUTES, ChronoUnit.MINUTES));
+        registrationOtpRepository.save(pending);
+
+        String recipientName = pending.getFullName();
+        scheduleAfterCommit(() ->
+                authEmailService.sendRegistrationOtpEmail(normalizedEmail, recipientName, rawOtp, OTP_TTL_MINUTES)
+        );
+        return buildOtpResponse(normalizedEmail);
     }
 
     @Transactional
@@ -261,6 +453,30 @@ public class AuthService {
 
     private String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String generateSixDigitOtp() {
+        return "%06d".formatted(SECURE_RANDOM.nextInt(1_000_000));
+    }
+
+    private String otpHashInput(String normalizedEmail, String rawOtp) {
+        return normalizedEmail + ":" + rawOtp;
+    }
+
+    private RegisterOtpResponse buildOtpResponse(String normalizedEmail) {
+        return new RegisterOtpResponse(
+                normalizedEmail,
+                OTP_TTL_MINUTES * 60L,
+                OTP_RESEND_COOLDOWN_SECONDS
+        );
+    }
+
+    private sealed interface VerifyOutcome permits VerifyOutcome.Success, VerifyOutcome.Failure {
+        record Success(AuthResponse authResponse) implements VerifyOutcome {
+        }
+
+        record Failure(ErrorCode errorCode, HttpStatus httpStatus, String message) implements VerifyOutcome {
+        }
     }
 
     private String normalizeOptionalPhone(String phone) {

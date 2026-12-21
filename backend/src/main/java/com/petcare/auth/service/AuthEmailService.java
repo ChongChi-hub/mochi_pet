@@ -57,4 +57,27 @@ public class AuthEmailService {
             log.error("Failed to dispatch password reset email to={}", toEmail, ex);
         }
     }
+
+    @Async
+    public void sendRegistrationOtpEmail(String toEmail, String fullName, String rawOtp, long ttlMinutes) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(fromAddress);
+        message.setTo(toEmail);
+        message.setSubject("Mochi Pet - Mã OTP xác thực đăng ký tài khoản");
+        message.setText("""
+                Xin chào %s,
+
+                Mã OTP xác thực đăng ký tài khoản Mochi Pet của bạn là: %s
+
+                Mã có hiệu lực trong %d phút. Vui lòng không chia sẻ mã này cho bất kỳ ai.
+                Nếu bạn không thực hiện yêu cầu đăng ký này, bạn có thể bỏ qua email này.
+                """.formatted(fullName, rawOtp, ttlMinutes));
+
+        try {
+            mailSender.send(message);
+            log.info("Dispatched registration OTP email to={}", toEmail);
+        } catch (MailException ex) {
+            log.error("Failed to dispatch registration OTP email to={}", toEmail, ex);
+        }
+    }
 }
