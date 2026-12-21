@@ -1,36 +1,58 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   CalendarCheck,
   CheckCircle2,
+  ClipboardList,
   ExternalLink,
+  ImagePlus,
   PawPrint,
   Play,
+  Radio,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react'
+import { SpaProgressTimeline } from '../components/SpaProgressTimeline'
+import { useWebSocket, useWebSocketSubscription } from '../contexts/WebSocketContext'
+import { getApiErrorMessage } from '../lib/api'
 import { bookingApi } from '../lib/bookingApi'
 import { paymentApi } from '../lib/paymentApi'
 import { petApi } from '../lib/petApi'
+import { uploadApi } from '../lib/uploadApi'
 import { useAuthStore } from '../stores/authStore'
 import {
   BOOKING_STATUS_BADGE_CLASSES,
   BOOKING_STATUS_LABELS,
   formatBookingWindowVi,
   getBookingErrorMessage,
+  mergeBookingProgress,
+  mergeBookingProgressList,
+  PROGRESS_STEP_LABELS,
   SERVICE_TYPE_LABELS,
+  type BookingProgress,
+  type BookingProgressStep,
   type BookingStatus,
   type BookingSummary,
 } from '../types/booking'
 import { formatVnd } from '../types/catalog'
+import type { StaffScheduleEvent } from '../types/notification'
 import { ALLERGEN_LABELS, COAT_LABELS, SPECIES_LABELS } from '../types/pet'
 
 const PAGE_SIZE = 20
 const BALANCE_ELIGIBLE_STATUSES = new Set<BookingStatus>(['CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS'])
+const IN_PROGRESS_STEP_OPTIONS: readonly BookingProgressStep[] = [
+  'BATHING',
+  'DRYING',
+  'TRIMMING',
+  'DONE',
+] as const
+const CHECKED_IN_STEP_OPTIONS: readonly BookingProgressStep[] = ['CHECKED_IN'] as const
 
 export function StaffBookingsPage() {
   const queryClient = useQueryClient()
+  const { connected: wsConnected } = useWebSocket()
   const currentUser = useAuthStore((state) => state.user)
   const isAdmin = currentUser?.role === 'ADMIN'
 
@@ -39,12 +61,27 @@ export function StaffBookingsPage() {
   const [groomerFilter, setGroomerFilter] = useState<number | ''>('')
   const [page, setPage] = useState(0)
   const [selectedPetId, setSelectedPetId] = useState<number | null>(null)
+  const [selectedCode, setSelectedCode] = useState<string | null>(null)
+  const [progressByCode, setProgressByCode] = useState<Record<string, BookingProgress[]>>({})
+  const [progressStep, setProgressStep] = useState<BookingProgressStep>('BATHING')
+  const [progressNote, setProgressNote] = useState('')
+  const [progressMediaUrl, setProgressMediaUrl] = useState('')
+  const [photoUploading, setPhotoUploading] = useState(false)
+  const [photoUploadErr, setPhotoUploadErr] = useState<string | null>(null)
   const [balanceVnpayInfo, setBalanceVnpayInfo] = useState<{
     code: string
     url: string
   } | null>(null)
   const [actionMsg, setActionMsg] = useState<string | null>(null)
   const [actionErr, setActionErr] = useState<string | null>(null)
+
+  useWebSocketSubscription<StaffScheduleEvent>('/topic/staff/schedule', () => {
+    void queryClient.invalidateQueries({ queryKey: ['staff', 'bookings'] })
+    void queryClient.invalidateQueries({ queryKey: ['staff-bookings'] })
+    if (selectedCode) {
+      void queryClient.invalidateQueries({ queryKey: ['staff-booking', selectedCode] })
+    }
+  })
 
   const groomersQuery = useQuery({
     queryKey: ['admin', 'groomers'],
@@ -80,10 +117,24 @@ export function StaffBookingsPage() {
     enabled: Boolean(selectedPetId),
   })
 
+  const adminProgressQuery = useQuery({
+    queryKey: ['staff-booking', selectedCode, 'progress'],
+    queryFn: () => bookingApi.getAdminBookingProgress(selectedCode!),
+    enabled: Boolean(isAdmin && selectedCode),
+  })
+
   const startMutation = useMutation({
     mutationFn: (code: string) => bookingApi.startStaffBooking(code),
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ['staff', 'bookings'] })
+      queryClient.invalidateQueries({ queryKey: ['staff-bookings'] })
+      if (updated.progressSteps) {
+        setProgressByCode((prev) => ({
+          ...prev,
+          [updated.code]: mergeBookingProgressList(prev[updated.code], updated.progressSteps),
+        }))
+      }
+      setSelectedCode(updated.code)
       setActionErr(null)
       setActionMsg(`Đã bắt đầu thực hiện dịch vụ cho lịch hẹn ${updated.code}.`)
     },
@@ -97,12 +148,58 @@ export function StaffBookingsPage() {
     mutationFn: (code: string) => bookingApi.completeStaffBooking(code),
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: ['staff', 'bookings'] })
+      queryClient.invalidateQueries({ queryKey: ['staff-bookings'] })
+      if (updated.progressSteps) {
+        setProgressByCode((prev) => ({
+          ...prev,
+          [updated.code]: mergeBookingProgressList(prev[updated.code], updated.progressSteps),
+        }))
+      }
       setActionErr(null)
       setActionMsg(`Đã hoàn thành dịch vụ cho lịch hẹn ${updated.code}.`)
     },
     onError: (err) => {
       setActionMsg(null)
       setActionErr(getBookingErrorMessage(err, 'Không thể hoàn thành dịch vụ.'))
+    },
+  })
+
+  const addProgressMutation = useMutation({
+    mutationFn: ({
+      code,
+      step,
+      note,
+      mediaUrl,
+    }: {
+      code: string
+      step: BookingProgressStep
+      note: string
+      mediaUrl: string
+    }) =>
+      bookingApi.addStaffBookingProgress(code, {
+        step,
+        note: note.trim() || undefined,
+        mediaUrl: mediaUrl.trim() || undefined,
+      }),
+    onSuccess: (created) => {
+      setProgressByCode((prev) => ({
+        ...prev,
+        [created.bookingCode]: mergeBookingProgress(prev[created.bookingCode], created),
+      }))
+      setProgressNote('')
+      setProgressMediaUrl('')
+      setPhotoUploadErr(null)
+      queryClient.invalidateQueries({ queryKey: ['staff', 'bookings'] })
+      queryClient.invalidateQueries({ queryKey: ['staff-bookings'] })
+      queryClient.invalidateQueries({ queryKey: ['staff-booking', created.bookingCode] })
+      setActionErr(null)
+      setActionMsg(
+        `Đã cập nhật bước "${PROGRESS_STEP_LABELS[created.step]}" cho lịch hẹn ${created.bookingCode}.`,
+      )
+    },
+    onError: (err) => {
+      setActionMsg(null)
+      setActionErr(getBookingErrorMessage(err, 'Không thể cập nhật tiến trình Spa.'))
     },
   })
 
@@ -135,6 +232,75 @@ export function StaffBookingsPage() {
   const meta = listQuery.data?.meta
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.size)) : 1
   const groomers = groomersQuery.data ?? []
+
+  const selectedBooking = useMemo(() => {
+    if (!selectedCode) {
+      return null
+    }
+    return (
+      todayBookings.find((b) => b.code === selectedCode) ??
+      listBookings.find((b) => b.code === selectedCode) ??
+      null
+    )
+  }, [listBookings, selectedCode, todayBookings])
+
+  const selectedSteps = useMemo(() => {
+    if (!selectedCode) {
+      return []
+    }
+    return mergeBookingProgressList(progressByCode[selectedCode], adminProgressQuery.data)
+  }, [adminProgressQuery.data, progressByCode, selectedCode])
+
+  const allowedProgressSteps = useMemo(() => {
+    if (!selectedBooking) {
+      return []
+    }
+    if (selectedBooking.status === 'CHECKED_IN') {
+      return CHECKED_IN_STEP_OPTIONS
+    }
+    if (selectedBooking.status === 'IN_PROGRESS') {
+      return IN_PROGRESS_STEP_OPTIONS
+    }
+    return []
+  }, [selectedBooking])
+
+  useEffect(() => {
+    if (allowedProgressSteps.length > 0 && !allowedProgressSteps.includes(progressStep)) {
+      setProgressStep(allowedProgressSteps[0])
+    }
+  }, [allowedProgressSteps, progressStep])
+
+  const handleProgressFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) {
+      return
+    }
+    setPhotoUploadErr(null)
+    setPhotoUploading(true)
+    try {
+      const secureUrl = await uploadApi.uploadImage(file, 'progress')
+      setProgressMediaUrl(secureUrl)
+    } catch (err) {
+      setPhotoUploadErr(getApiErrorMessage(err, 'Không thể tải ảnh tiến trình lên Cloudinary.'))
+    } finally {
+      setPhotoUploading(false)
+    }
+  }
+
+  const handleProgressSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!selectedBooking || allowedProgressSteps.length === 0) {
+      return
+    }
+    setActionErr(null)
+    addProgressMutation.mutate({
+      code: selectedBooking.code,
+      step: progressStep,
+      note: progressNote,
+      mediaUrl: progressMediaUrl,
+    })
+  }
 
   const renderBookingCard = (bk: BookingSummary) => {
     const remainingAmount = Math.max(0, bk.totalAmount - bk.paidAmount)
@@ -180,6 +346,21 @@ export function StaffBookingsPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setSelectedCode((prev) => (prev === bk.code ? null : bk.code))
+              }
+              className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${
+                selectedCode === bk.code
+                  ? 'border-[var(--color-primary)] bg-[var(--color-surface)] text-[var(--color-primary)]'
+                  : 'border-[#12303A]/15 text-[#12303A] hover:bg-[var(--color-surface)]'
+              }`}
+            >
+              <ClipboardList className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+              <span>Tiến trình Spa</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setSelectedPetId((prev) => (prev === bk.petId ? null : bk.petId))}
@@ -269,7 +450,15 @@ export function StaffBookingsPage() {
             <Sparkles className="h-5 w-5" />
           </span>
           <div>
-            <h1 className="text-2xl font-bold text-[#12303A]">Lịch làm việc Groomer</h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-bold text-[#12303A]">Lịch làm việc Groomer</h1>
+              {wsConnected && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DDF1EE] px-2.5 py-0.5 text-[11px] font-bold text-[#0E7C7B]">
+                  <Radio className="h-3 w-3 animate-pulse" />
+                  <span>Lịch trực tiếp</span>
+                </span>
+              )}
+            </div>
             <p className="text-sm text-[#4A636C]">
               Theo dõi lịch hẹn hôm nay, kiểm tra hồ sơ thú cưng và hoàn tất quy trình Spa
             </p>
@@ -334,6 +523,149 @@ export function StaffBookingsPage() {
             <X className="h-4 w-4" />
           </button>
         </div>
+      )}
+
+      {/* Spa Progress Panel */}
+      {selectedBooking && (
+        <section className="rounded-3xl border border-[var(--color-primary)]/30 bg-[var(--color-surface-alt)] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-mono text-base font-bold text-[#12303A]">
+                Tiến trình Spa #{selectedBooking.code}
+              </h2>
+              <p className="text-xs text-[#4A636C]">
+                Bé <strong>{selectedBooking.petName}</strong> · {selectedBooking.serviceName}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedCode(null)}
+              className="rounded-lg border border-[#12303A]/15 bg-white px-3 py-1 text-xs font-semibold text-[#12303A]"
+            >
+              Đóng tiến trình
+            </button>
+          </div>
+
+          <SpaProgressTimeline
+            steps={selectedSteps}
+            bookingStatus={selectedBooking.status}
+            realtimeConnected={wsConnected}
+            emptyMessage="Chưa có bước tiến trình nào được ghi nhận trong phiên làm việc này."
+          />
+
+          {allowedProgressSteps.length > 0 && (
+            <form
+              onSubmit={handleProgressSubmit}
+              className="rounded-2xl border border-[#12303A]/10 bg-white p-4 space-y-3"
+            >
+              <h3 className="text-sm font-bold text-[#12303A]">Cập nhật tiến trình Spa</h3>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="staff-progress-step"
+                    className="mb-1 block text-xs font-bold text-[#12303A]"
+                  >
+                    Bước thực hiện
+                  </label>
+                  <select
+                    id="staff-progress-step"
+                    aria-label="Bước tiến trình Spa"
+                    value={progressStep}
+                    onChange={(e) => setProgressStep(e.target.value as BookingProgressStep)}
+                    className="h-10 w-full rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A]"
+                  >
+                    {allowedProgressSteps.map((step) => (
+                      <option key={step} value={step}>
+                        {PROGRESS_STEP_LABELS[step]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="staff-progress-photo"
+                    className="mb-1 block text-xs font-bold text-[#12303A]"
+                  >
+                    Ảnh minh họa (tùy chọn)
+                  </label>
+                  <label className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#0E7C7B]/45 bg-[#DDF1EE]/35 px-3 text-xs font-semibold text-[#0E7C7B] hover:bg-[#DDF1EE]/60">
+                    <ImagePlus className="h-4 w-4" />
+                    <span>
+                      {photoUploading ? 'Đang tải ảnh lên...' : 'Chọn ảnh từ thiết bị'}
+                    </span>
+                    <input
+                      id="staff-progress-photo"
+                      aria-label="Tải ảnh tiến trình Spa"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={photoUploading}
+                      onChange={handleProgressFileChange}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {photoUploadErr && (
+                <p role="alert" className="text-xs font-medium text-[#9A3412]">
+                  {photoUploadErr}
+                </p>
+              )}
+
+              {progressMediaUrl && (
+                <div className="flex items-center gap-3 rounded-xl border border-[#12303A]/10 bg-[#FAFCFC] p-2.5">
+                  <img
+                    src={progressMediaUrl}
+                    alt="Xem trước ảnh tiến trình"
+                    className="h-16 w-20 rounded-lg object-cover"
+                  />
+                  <div className="flex-1 text-xs text-[#4A636C]">
+                    <p className="font-semibold text-[#12303A]">Ảnh tiến trình đã tải lên</p>
+                    <p className="truncate max-w-xs">{progressMediaUrl}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setProgressMediaUrl('')}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#FF7A59]/35 bg-[#FFF0EB] px-2.5 py-1 text-xs font-semibold text-[#9A3412]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Xóa ảnh</span>
+                  </button>
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="staff-progress-note"
+                  className="mb-1 block text-xs font-bold text-[#12303A]"
+                >
+                  Ghi chú cho khách hàng (tùy chọn)
+                </label>
+                <textarea
+                  id="staff-progress-note"
+                  aria-label="Ghi chú tiến trình"
+                  rows={2}
+                  value={progressNote}
+                  onChange={(e) => setProgressNote(e.target.value)}
+                  placeholder="Ví dụ: Bé đang tắm thảo dược dịu nhẹ, rất hợp tác..."
+                  className="w-full rounded-xl border border-[#12303A]/15 px-3 py-2 text-xs text-[#12303A]"
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={photoUploading || addProgressMutation.isPending}
+                  className="btn-press inline-flex h-10 items-center rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  {addProgressMutation.isPending ? 'Đang cập nhật...' : 'Cập nhật tiến trình'}
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
       )}
 
       {/* Pet Summary Panel */}

@@ -1,14 +1,65 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bookingApi } from '../lib/bookingApi'
 import { paymentApi } from '../lib/paymentApi'
 import { petApi } from '../lib/petApi'
+import { uploadApi } from '../lib/uploadApi'
 import { useAuthStore } from '../stores/authStore'
 import type { BookingDetail, BookingSummary } from '../types/booking'
 import type { PetResponse } from '../types/pet'
 import { StaffBookingsPage } from './StaffBookingsPage'
+
+const wsHandlers = vi.hoisted(() => new Map<string, Set<(data: unknown) => void>>())
+
+vi.mock('../contexts/WebSocketContext', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../contexts/WebSocketContext')>()
+  const React = await import('react')
+  return {
+    ...actual,
+    useWebSocket: () => ({
+      connected: true,
+      subscribe: vi.fn(() => () => {}),
+    }),
+    useWebSocketSubscription: (
+      destination: string | null | undefined,
+      onMessage: (data: unknown) => void,
+      enabled = true,
+    ) => {
+      const cbRef = React.useRef(onMessage)
+      cbRef.current = onMessage
+      React.useEffect(() => {
+        if (!enabled || !destination) {
+          return
+        }
+        let set = wsHandlers.get(destination)
+        if (!set) {
+          set = new Set()
+          wsHandlers.set(destination, set)
+        }
+        const wrapper = (data: unknown) => cbRef.current(data)
+        set.add(wrapper)
+        return () => {
+          set?.delete(wrapper)
+          if (set && set.size === 0) {
+            wsHandlers.delete(destination)
+          }
+        }
+      }, [destination, enabled])
+    },
+  }
+})
+
+function emitWs(destination: string, payload: unknown) {
+  const set = wsHandlers.get(destination)
+  if (!set) {
+    return
+  }
+  for (const handler of [...set]) {
+    handler(payload)
+  }
+}
 
 const BOOKING_CHECKED_IN: BookingSummary = {
   id: 601,
@@ -119,8 +170,13 @@ function renderStaffBookingsPage() {
 }
 
 describe('StaffBookingsPage', () => {
+  beforeEach(() => {
+    wsHandlers.clear()
+  })
+
   afterEach(() => {
     cleanup()
+    wsHandlers.clear()
     useAuthStore.getState().clearAuth()
     vi.restoreAllMocks()
   })
@@ -219,5 +275,122 @@ describe('StaffBookingsPage', () => {
     await waitFor(() => {
       expect(completeSpy).toHaveBeenCalledWith('BK-20261220-STF2')
     })
+  })
+
+  it('uploads progress photo to Cloudinary folder "progress" and submits BATHING progress step', async () => {
+    setGroomerAuth()
+    vi.spyOn(bookingApi, 'listStaffTodayBookings').mockResolvedValue([BOOKING_IN_PROGRESS_UNPAID])
+    vi.spyOn(bookingApi, 'listStaffBookings').mockResolvedValue({
+      items: [],
+      meta: { page: 0, size: 20, total: 0 },
+    })
+    const uploadSpy = vi
+      .spyOn(uploadApi, 'uploadImage')
+      .mockResolvedValueOnce('https://res.cloudinary.com/mochipet/image/upload/v1/progress/bath1.jpg')
+    const progressSpy = vi
+      .spyOn(bookingApi, 'addStaffBookingProgress')
+      .mockResolvedValueOnce({
+        id: 101,
+        bookingCode: 'BK-20261220-STF2',
+        step: 'BATHING',
+        note: 'Bé hợp tác tốt khi tắm',
+        mediaUrl: 'https://res.cloudinary.com/mochipet/image/upload/v1/progress/bath1.jpg',
+        updatedById: 31,
+        updatedByName: 'Minh Anh',
+        createdAt: '2026-12-20T02:10:00Z',
+      })
+
+    renderStaffBookingsPage()
+
+    const progressToggle = await screen.findByRole('button', { name: /Tiến trình Spa/i })
+    fireEvent.click(progressToggle)
+
+    const fileInput = await screen.findByLabelText(/Tải ảnh tiến trình Spa/i)
+    const file = new File(['mock-image'], 'bath.png', { type: 'image/png' })
+    fireEvent.change(fileInput, { target: { files: [file] } })
+
+    await waitFor(() => {
+      expect(uploadSpy).toHaveBeenCalledWith(file, 'progress')
+    })
+    expect(await screen.findByAltText(/Xem trước ảnh tiến trình/i)).toBeTruthy()
+
+    const stepSelect = screen.getByLabelText(/Bước tiến trình Spa/i)
+    fireEvent.change(stepSelect, { target: { value: 'BATHING' } })
+
+    const noteInput = screen.getByLabelText(/Ghi chú tiến trình/i)
+    fireEvent.change(noteInput, { target: { value: 'Bé hợp tác tốt khi tắm' } })
+
+    fireEvent.click(screen.getByRole('button', { name: /Cập nhật tiến trình/i }))
+
+    await waitFor(() => {
+      expect(progressSpy).toHaveBeenCalledWith('BK-20261220-STF2', {
+        step: 'BATHING',
+        note: 'Bé hợp tác tốt khi tắm',
+        mediaUrl: 'https://res.cloudinary.com/mochipet/image/upload/v1/progress/bath1.jpg',
+      })
+    })
+
+    expect(await screen.findByText('Bé hợp tác tốt khi tắm')).toBeTruthy()
+  })
+
+  it('refreshes staff schedule queries when /topic/staff/schedule emits an event', async () => {
+    setGroomerAuth()
+    const todaySpy = vi
+      .spyOn(bookingApi, 'listStaffTodayBookings')
+      .mockResolvedValue([BOOKING_CHECKED_IN])
+    const listSpy = vi.spyOn(bookingApi, 'listStaffBookings').mockResolvedValue({
+      items: [BOOKING_CHECKED_IN],
+      meta: { page: 0, size: 20, total: 1 },
+    })
+
+    renderStaffBookingsPage()
+
+    await waitFor(() => {
+      expect(todaySpy).toHaveBeenCalledTimes(1)
+      expect(listSpy).toHaveBeenCalledTimes(1)
+    })
+    expect(wsHandlers.has('/topic/staff/schedule')).toBe(true)
+
+    act(() => {
+      emitWs('/topic/staff/schedule', {
+        bookingCode: 'BK-20261220-STF1',
+        groomerId: 31,
+        status: 'CHECKED_IN',
+        action: 'CHECKED_IN',
+        occurredAt: '2026-12-20T02:00:00Z',
+      })
+    })
+
+    await waitFor(() => {
+      expect(todaySpy).toHaveBeenCalledTimes(2)
+      expect(listSpy).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  it('shows Vietnamese error when progress photo upload fails and limits CHECKED_IN booking to CHECKED_IN step', async () => {
+    setGroomerAuth()
+    vi.spyOn(bookingApi, 'listStaffTodayBookings').mockResolvedValue([BOOKING_CHECKED_IN])
+    vi.spyOn(bookingApi, 'listStaffBookings').mockResolvedValue({
+      items: [],
+      meta: { page: 0, size: 20, total: 0 },
+    })
+    vi.spyOn(uploadApi, 'uploadImage').mockRejectedValueOnce(
+      new Error('Chỉ hỗ trợ ảnh định dạng JPEG, PNG hoặc WebP.'),
+    )
+
+    renderStaffBookingsPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Tiến trình Spa/i }))
+
+    const stepSelect = (await screen.findByLabelText(/Bước tiến trình Spa/i)) as HTMLSelectElement
+    expect(Array.from(stepSelect.options).map((o) => o.value)).toEqual(['CHECKED_IN'])
+
+    const fileInput = screen.getByLabelText(/Tải ảnh tiến trình Spa/i)
+    const badFile = new File(['bad'], 'note.txt', { type: 'text/plain' })
+    fireEvent.change(fileInput, { target: { files: [badFile] } })
+
+    expect(
+      await screen.findByText(/Chỉ hỗ trợ ảnh định dạng JPEG, PNG hoặc WebP\./i),
+    ).toBeTruthy()
   })
 })

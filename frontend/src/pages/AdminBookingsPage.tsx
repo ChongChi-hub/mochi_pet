@@ -7,10 +7,13 @@ import {
   CreditCard,
   Eye,
   ExternalLink,
+  Radio,
   Search,
   UserCheck,
   X,
 } from 'lucide-react'
+import { SpaProgressTimeline } from '../components/SpaProgressTimeline'
+import { useWebSocket, useWebSocketSubscription } from '../contexts/WebSocketContext'
 import { bookingApi } from '../lib/bookingApi'
 import { paymentApi } from '../lib/paymentApi'
 import { useAuthStore } from '../stores/authStore'
@@ -26,6 +29,7 @@ import {
 } from '../types/booking'
 import { formatVnd } from '../types/catalog'
 import { formatDateTimeVi, LATEST_PAYMENT_STATUS_LABELS } from '../types/commerce'
+import type { StaffScheduleEvent } from '../types/notification'
 
 const PAGE_SIZE = 20
 
@@ -34,6 +38,7 @@ const ASSIGNABLE_STATUSES = new Set<BookingStatus>(['PENDING_DEPOSIT', 'CONFIRME
 
 export function AdminBookingsPage() {
   const queryClient = useQueryClient()
+  const { connected: wsConnected } = useWebSocket()
   const currentUser = useAuthStore((state) => state.user)
   const isAdmin = currentUser?.role === 'ADMIN'
 
@@ -75,6 +80,15 @@ export function AdminBookingsPage() {
     queryKey: ['admin', 'booking', selectedCode],
     queryFn: () => bookingApi.getAdminBooking(selectedCode!),
     enabled: Boolean(selectedCode),
+  })
+
+  useWebSocketSubscription<StaffScheduleEvent>('/topic/staff/schedule', () => {
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'bookings'] })
+    void queryClient.invalidateQueries({ queryKey: ['admin-bookings'] })
+    if (selectedCode) {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'booking', selectedCode] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-booking', selectedCode] })
+    }
   })
 
   const detail = detailQuery.data ?? null
@@ -182,7 +196,15 @@ export function AdminBookingsPage() {
             <CalendarDays className="h-5 w-5" />
           </span>
           <div>
-            <h1 className="text-2xl font-bold text-[#12303A]">Quản lý lịch đặt Spa</h1>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-bold text-[#12303A]">Quản lý lịch đặt Spa</h1>
+              {wsConnected && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DDF1EE] px-2.5 py-0.5 text-[11px] font-bold text-[#0E7C7B]">
+                  <Radio className="h-3 w-3 animate-pulse" />
+                  <span>Lịch trực tiếp</span>
+                </span>
+              )}
+            </div>
             <p className="text-sm text-[#4A636C]">
               Check-in khách hàng, thu nốt 70% tại quầy và điều phối lịch hẹn ({currentUser?.role})
             </p>
@@ -439,6 +461,13 @@ export function AdminBookingsPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Spa Progress Timeline */}
+              <SpaProgressTimeline
+                steps={detail.progressSteps ?? []}
+                bookingStatus={detail.status}
+                realtimeConnected={wsConnected}
+              />
 
               {/* Payments ledger */}
               <div className="rounded-2xl border border-[#12303A]/10 bg-white p-4 space-y-2">

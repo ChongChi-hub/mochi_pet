@@ -1,13 +1,63 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { browserNavigation } from '../lib/api'
 import { bookingApi } from '../lib/bookingApi'
 import { paymentApi } from '../lib/paymentApi'
-import type { AvailabilityResponse, BookingDetail } from '../types/booking'
+import type { AvailabilityResponse, BookingDetail, BookingProgress } from '../types/booking'
 import { BookingDetailPage } from './BookingDetailPage'
+
+const wsHandlers = vi.hoisted(() => new Map<string, Set<(data: unknown) => void>>())
+
+vi.mock('../contexts/WebSocketContext', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../contexts/WebSocketContext')>()
+  const React = await import('react')
+  return {
+    ...actual,
+    useWebSocket: () => ({
+      connected: true,
+      subscribe: vi.fn(() => () => {}),
+    }),
+    useWebSocketSubscription: (
+      destination: string | null | undefined,
+      onMessage: (data: unknown) => void,
+      enabled = true,
+    ) => {
+      const cbRef = React.useRef(onMessage)
+      cbRef.current = onMessage
+      React.useEffect(() => {
+        if (!enabled || !destination) {
+          return
+        }
+        let set = wsHandlers.get(destination)
+        if (!set) {
+          set = new Set()
+          wsHandlers.set(destination, set)
+        }
+        const wrapper = (data: unknown) => cbRef.current(data)
+        set.add(wrapper)
+        return () => {
+          set?.delete(wrapper)
+          if (set && set.size === 0) {
+            wsHandlers.delete(destination)
+          }
+        }
+      }, [destination, enabled])
+    },
+  }
+})
+
+function emitWs(destination: string, payload: unknown) {
+  const set = wsHandlers.get(destination)
+  if (!set) {
+    return
+  }
+  for (const handler of [...set]) {
+    handler(payload)
+  }
+}
 
 const SAMPLE_BOOKING_PENDING: BookingDetail = {
   id: 501,
@@ -101,8 +151,13 @@ function renderBookingDetail(code = 'BK-20261220-001') {
 }
 
 describe('BookingDetailPage', () => {
+  beforeEach(() => {
+    wsHandlers.clear()
+  })
+
   afterEach(() => {
     cleanup()
+    wsHandlers.clear()
     vi.restoreAllMocks()
   })
 
@@ -203,5 +258,62 @@ describe('BookingDetailPage', () => {
       expect(cancelSpy).toHaveBeenCalledWith('BK-20261220-001')
     })
     expect(await screen.findByText('Đã hủy')).toBeTruthy()
+  })
+
+  it('renders initial progressSteps and appends live WebSocket BookingProgress frame without page reload', async () => {
+    const initialStep: BookingProgress = {
+      id: 1,
+      bookingCode: 'BK-20261220-001',
+      step: 'CHECKED_IN',
+      note: 'Bé đã check-in tại quầy',
+      mediaUrl: null,
+      updatedById: 2,
+      updatedByName: 'Lễ tân Hoa',
+      createdAt: '2026-12-22T02:00:00Z',
+    }
+    const incomingStep: BookingProgress = {
+      id: 2,
+      bookingCode: 'BK-20261220-001',
+      step: 'BATHING',
+      note: 'Đang tắm thảo dược dịu nhẹ',
+      mediaUrl: 'https://res.cloudinary.com/mochipet/image/upload/v1/progress/bathing.jpg',
+      updatedById: 31,
+      updatedByName: 'Minh Anh',
+      createdAt: '2026-12-22T02:15:00Z',
+    }
+
+    const getBookingSpy = vi
+      .spyOn(bookingApi, 'getCustomerBooking')
+      .mockResolvedValueOnce({
+        ...SAMPLE_BOOKING_CONFIRMED,
+        status: 'IN_PROGRESS',
+        canCancel: false,
+        canReschedule: false,
+        progressSteps: [initialStep],
+      })
+      .mockResolvedValueOnce({
+        ...SAMPLE_BOOKING_CONFIRMED,
+        status: 'IN_PROGRESS',
+        canCancel: false,
+        canReschedule: false,
+        progressSteps: [initialStep, incomingStep],
+      })
+
+    renderBookingDetail()
+
+    expect(await screen.findByText('Bé đã check-in tại quầy')).toBeTruthy()
+    expect(screen.getByText(/Lễ tân Hoa/)).toBeTruthy()
+    expect(wsHandlers.has('/user/queue/bookings/BK-20261220-001')).toBe(true)
+
+    act(() => {
+      emitWs('/user/queue/bookings/BK-20261220-001', incomingStep)
+    })
+
+    expect(await screen.findByText('Đang tắm thảo dược dịu nhẹ')).toBeTruthy()
+    const img = screen.getByAltText(/Ảnh tiến trình Tắm & Vệ sinh/i) as HTMLImageElement
+    expect(img.src).toBe('https://res.cloudinary.com/mochipet/image/upload/v1/progress/bathing.jpg')
+    await waitFor(() => {
+      expect(getBookingSpy).toHaveBeenCalledTimes(2)
+    })
   })
 })

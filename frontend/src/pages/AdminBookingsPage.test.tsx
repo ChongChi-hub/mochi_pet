@@ -1,12 +1,62 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bookingApi } from '../lib/bookingApi'
 import { paymentApi } from '../lib/paymentApi'
 import { useAuthStore } from '../stores/authStore'
 import type { BookingDetail, BookingSummary, GroomerOption } from '../types/booking'
 import { AdminBookingsPage } from './AdminBookingsPage'
+
+const wsHandlers = vi.hoisted(() => new Map<string, Set<(data: unknown) => void>>())
+
+vi.mock('../contexts/WebSocketContext', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../contexts/WebSocketContext')>()
+  const React = await import('react')
+  return {
+    ...actual,
+    useWebSocket: () => ({
+      connected: true,
+      subscribe: vi.fn(() => () => {}),
+    }),
+    useWebSocketSubscription: (
+      destination: string | null | undefined,
+      onMessage: (data: unknown) => void,
+      enabled = true,
+    ) => {
+      const cbRef = React.useRef(onMessage)
+      cbRef.current = onMessage
+      React.useEffect(() => {
+        if (!enabled || !destination) {
+          return
+        }
+        let set = wsHandlers.get(destination)
+        if (!set) {
+          set = new Set()
+          wsHandlers.set(destination, set)
+        }
+        const wrapper = (data: unknown) => cbRef.current(data)
+        set.add(wrapper)
+        return () => {
+          set?.delete(wrapper)
+          if (set && set.size === 0) {
+            wsHandlers.delete(destination)
+          }
+        }
+      }, [destination, enabled])
+    },
+  }
+})
+
+function emitWs(destination: string, payload: unknown) {
+  const set = wsHandlers.get(destination)
+  if (!set) {
+    return
+  }
+  for (const handler of [...set]) {
+    handler(payload)
+  }
+}
 
 const SAMPLE_GROOMERS: GroomerOption[] = [
   { id: 31, fullName: 'Minh Anh', email: 'minhanh@petcare.local' },
@@ -145,8 +195,13 @@ function renderAdminBookingsPage() {
 }
 
 describe('AdminBookingsPage', () => {
+  beforeEach(() => {
+    wsHandlers.clear()
+  })
+
   afterEach(() => {
     cleanup()
+    wsHandlers.clear()
     useAuthStore.getState().clearAuth()
     vi.restoreAllMocks()
   })
@@ -268,6 +323,69 @@ describe('AdminBookingsPage', () => {
 
     await waitFor(() => {
       expect(refundSpy).toHaveBeenCalledWith(902)
+    })
+  })
+
+  it('renders SpaProgressTimeline in detail panel and refreshes schedule on /topic/staff/schedule events', async () => {
+    setRole('ADMIN')
+    const listSpy = vi.spyOn(bookingApi, 'listAdminBookings').mockResolvedValue({
+      items: SAMPLE_ADMIN_BOOKINGS,
+      meta: { page: 0, size: 20, total: 2 },
+    })
+    vi.spyOn(bookingApi, 'listGroomers').mockResolvedValue(SAMPLE_GROOMERS)
+    const detailSpy = vi.spyOn(bookingApi, 'getAdminBooking').mockResolvedValue({
+      ...DETAIL_CONFIRMED,
+      status: 'IN_PROGRESS',
+      progressSteps: [
+        {
+          id: 1,
+          bookingCode: 'BK-20261220-001',
+          step: 'CHECKED_IN',
+          note: 'Đã đón bé ở quầy',
+          mediaUrl: null,
+          updatedById: 3,
+          updatedByName: 'Nhân viên Sales',
+          createdAt: '2026-12-20T02:00:00Z',
+        },
+        {
+          id: 2,
+          bookingCode: 'BK-20261220-001',
+          step: 'BATHING',
+          note: 'Đang tắm bọt',
+          mediaUrl: 'https://res.cloudinary.com/mochipet/image/upload/v1/progress/admin-bath.jpg',
+          updatedById: 31,
+          updatedByName: 'Minh Anh',
+          createdAt: '2026-12-20T02:10:00Z',
+        },
+      ],
+    })
+
+    renderAdminBookingsPage()
+    const detailBtns = await screen.findAllByRole('button', { name: /Chi tiết/i })
+    fireEvent.click(detailBtns[0])
+
+    expect(await screen.findByText('Đã đón bé ở quầy')).toBeTruthy()
+    expect(screen.getByText('Đang tắm bọt')).toBeTruthy()
+    const img = screen.getByAltText(/Ảnh tiến trình Tắm & Vệ sinh/i) as HTMLImageElement
+    expect(img.src).toBe('https://res.cloudinary.com/mochipet/image/upload/v1/progress/admin-bath.jpg')
+
+    expect(wsHandlers.has('/topic/staff/schedule')).toBe(true)
+    expect(listSpy).toHaveBeenCalledTimes(1)
+    expect(detailSpy).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      emitWs('/topic/staff/schedule', {
+        bookingCode: 'BK-20261220-001',
+        groomerId: 31,
+        status: 'IN_PROGRESS',
+        action: 'PROGRESS_UPDATED',
+        occurredAt: '2026-12-20T02:15:00Z',
+      })
+    })
+
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledTimes(2)
+      expect(detailSpy).toHaveBeenCalledTimes(2)
     })
   })
 })
