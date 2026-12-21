@@ -11,6 +11,7 @@ import com.petcare.notification.event.BookingNotificationEvent;
 import com.petcare.notification.event.BookingProgressEvent;
 import com.petcare.notification.event.NotificationPushEvent;
 import com.petcare.notification.event.OrderNotificationEvent;
+import com.petcare.notification.event.ReminderNotificationEvent;
 import com.petcare.notification.repository.NotificationRepository;
 import com.petcare.user.repository.UserRepository;
 import org.springframework.context.ApplicationEventPublisher;
@@ -133,6 +134,14 @@ public class NotificationService {
     @EventListener
     public void onBookingNotification(BookingNotificationEvent event) {
         createNotification(event.userId(), NotificationType.BOOKING, event.title(), event.content(), event.link());
+    }
+
+    /**
+     * Persists a REMINDER notification synchronously inside the publisher's active transaction.
+     */
+    @EventListener
+    public void onReminderNotification(ReminderNotificationEvent event) {
+        createNotification(event.userId(), NotificationType.REMINDER, event.title(), event.content(), event.link());
     }
 
     /**
