@@ -55,11 +55,11 @@ export function LoginPage() {
     <div className="mx-auto flex min-h-[calc(100vh-80px)] max-w-md items-center px-4 py-12">
       <div className="w-full rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex items-center gap-3">
-          <div className="h-11 w-11 shrink-0 rounded-2xl bg-[var(--color-surface)] p-1 ring-1 ring-[#12303A]/10">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center">
             <img
               src="/logo.png"
               alt="Logo Mochi Pet"
-              className="h-full w-full object-contain"
+              className="h-full w-full scale-[1.35] object-contain"
             />
           </div>
           <div>

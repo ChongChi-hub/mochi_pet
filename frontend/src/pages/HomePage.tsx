@@ -391,7 +391,11 @@ export function HomePage() {
           <div className="grid gap-8 md:grid-cols-12">
             <div className="md:col-span-5">
               <div className="inline-flex items-center gap-3 rounded-2xl bg-white px-3.5 py-2">
-                <img src="/logo.png" alt="Logo Mochi Pet" className="h-9 w-9 object-contain" />
+                <img
+                  src="/logo.png"
+                  alt="Logo Mochi Pet"
+                  className="h-10 w-10 scale-125 object-contain"
+                />
                 <span className="text-base font-bold text-[#12303A]">Mochi Pet</span>
               </div>
               <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/80">
