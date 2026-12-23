@@ -112,7 +112,7 @@ export function AdminUsersPage() {
           <div>
             <h1 className="text-2xl font-bold text-[#12303A]">Quản trị người dùng</h1>
             <p className="text-sm text-[#4A636C]">
-              Quản lý tài khoản nhân viên (SALES / GROOMER / SHIPPER) và khách hàng trực tiếp trên PostgreSQL
+              Quản lý tài khoản nhân viên (SALES / GROOMER / SHIPPER) và khách hàng trên hệ thống
             </p>
           </div>
         </div>

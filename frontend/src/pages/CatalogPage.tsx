@@ -159,7 +159,7 @@ export function CatalogPage() {
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">
                 <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
-                Mochi Pet Storefront · Dữ liệu trực tiếp PostgreSQL
+                Cửa hàng chính hãng Mochi Pet
               </span>
               <h1 className="mt-3 text-3xl font-bold text-[#12303A] sm:text-4xl">
                 Cửa hàng dinh dưỡng &amp; phụ kiện thú cưng

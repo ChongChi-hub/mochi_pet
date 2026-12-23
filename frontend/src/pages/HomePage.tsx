@@ -4,55 +4,137 @@ import { useQuery } from '@tanstack/react-query'
 import {
   AlertTriangle,
   ArrowRight,
-  Bot,
+  CalendarHeart,
   CheckCircle2,
+  Headset,
+  MapPin,
   PackageCheck,
   PawPrint,
+  Phone,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Store,
+  Tag,
+  Truck,
 } from 'lucide-react'
 import { getApiErrorMessage, userApi } from '../lib/api'
+import { branchApi } from '../lib/branchApi'
 import { catalogApi } from '../lib/catalogApi'
+import { voucherApi } from '../lib/voucherApi'
 import { useAuthStore } from '../stores/authStore'
 import { useSeasonalTheme } from '../themes/SeasonalContext'
 import {
   formatPriceRange,
+  formatVnd,
   TARGET_AGE_LABELS,
   TARGET_SPECIES_LABELS,
 } from '../types/catalog'
 import { ALLERGEN_LABELS } from '../types/pet'
 
-const UPCOMING_MODULES = [
+interface FeaturePillar {
+  title: string
+  badge: string
+  description: string
+  icon: typeof PawPrint
+  accentClass: string
+  to: string
+  ctaLabel: string
+  customerOnly?: boolean
+}
+
+const ECOSYSTEM_PILLARS: ReadonlyArray<FeaturePillar> = [
   {
-    sprint: 'Sprint 2 · Đã sẵn sàng',
-    title: 'Hồ sơ thú cưng & Sổ tiêm phòng',
+    title: 'Hồ sơ thú cưng & Nhắc lịch tiêm',
+    badge: 'Theo dõi sức khỏe',
     description:
-      'Quản lý hồ sơ thú cưng, cân nặng, thẻ dị ứng thực phẩm, ảnh đại diện Cloudinary và lịch sử tiêm phòng/tẩy giun nhắc lịch tự động.',
+      'Lưu giữ cân nặng, giống loài, thẻ dị ứng thực phẩm và lịch sử tiêm phòng, tẩy giun với nhắc hẹn tự động.',
     icon: PawPrint,
     accentClass: 'bg-[var(--color-surface)] text-[var(--color-primary)]',
-    customerTo: '/pets',
-    customerCta: 'Mở Thú cưng của tôi',
+    to: '/pets',
+    ctaLabel: 'Quản lý thú cưng',
+    customerOnly: true,
   },
   {
-    sprint: 'Sprint 3 · Đã sẵn sàng',
-    title: 'Cửa hàng & Dinh dưỡng an toàn',
+    title: 'Cửa hàng lọc dị ứng thông minh',
+    badge: 'Dinh dưỡng an toàn',
     description:
-      'Danh mục thức ăn và phụ kiện gắn nhãn thành phần dị ứng, lọc an toàn theo hồ sơ thú cưng và quản trị tồn kho SKU.',
+      'Thức ăn, pate, sữa tắm và phụ kiện chính hãng hiển thị minh bạch thành phần dị ứng theo hồ sơ riêng của từng bé.',
     icon: ShoppingBag,
     accentClass: 'bg-[#FFF0EB] text-[var(--color-accent)]',
-    publicTo: '/products',
-    publicCta: 'Khám phá Cửa hàng',
+    to: '/products',
+    ctaLabel: 'Khám phá cửa hàng',
   },
   {
-    sprint: 'Sprint 4 – 5',
-    title: 'Đặt lịch Spa & Trợ lý AI RAG',
+    title: 'Đặt lịch Spa & Xem tiến trình',
+    badge: 'Làm đẹp 5 bước',
     description:
-      'Khóa ca trực tiếp theo từng Groomer trên PostgreSQL, cập nhật tiến trình realtime và tư vấn dinh dưỡng trích nguồn từ kho tri thức.',
-    icon: Bot,
+      'Chọn dịch vụ theo cân nặng, chọn chuyên viên Groomer yêu thích và theo dõi từng bước tắm, sấy, tỉa lông từ xa.',
+    icon: CalendarHeart,
     accentClass: 'bg-[#FFF7E0] text-[#9A6B00]',
+    to: '/services',
+    ctaLabel: 'Đặt lịch Spa ngay',
+  },
+  {
+    title: 'Bản đồ giao hàng & Shipper trực tiếp',
+    badge: 'Theo dõi lộ trình',
+    description:
+      'Tính phí ship theo khoảng cách từ chi nhánh gần nhất, ghim vị trí nhà chính xác và theo dõi Shipper trên bản đồ.',
+    icon: Truck,
+    accentClass: 'bg-[#EEF2FF] text-[#3730A3]',
+    to: '/orders',
+    ctaLabel: 'Theo dõi đơn hàng',
+    customerOnly: true,
+  },
+  {
+    title: 'Coupon ưu đãi & Thanh toán VietQR',
+    badge: 'Thanh toán tiện lợi',
+    description:
+      'Săn mã giảm giá giới hạn số lượng, thanh toán COD khi nhận hàng hoặc quét mã PayOS VietQR nhanh chóng, hoàn tiền minh bạch.',
+    icon: Tag,
+    accentClass: 'bg-[#ECFDF5] text-[#047857]',
+    to: '/cart',
+    ctaLabel: 'Xem giỏ hàng & ưu đãi',
+    customerOnly: true,
+  },
+  {
+    title: 'CSKH trực tuyến & Chi nhánh toàn quốc',
+    badge: 'Hỗ trợ 24/7',
+    description:
+      'Gửi câu hỏi hoặc phản ánh qua nút CSKH nổi ở góc màn hình để đội ngũ Mochi Pet phản hồi trực tiếp nhanh chóng.',
+    icon: Headset,
+    accentClass: 'bg-[var(--color-surface)] text-[var(--color-primary)]',
+    to: '/services',
+    ctaLabel: 'Tìm hiểu thêm',
   },
 ]
+
+const CARE_JOURNEY_STEPS = [
+  {
+    step: '01',
+    title: 'Tạo hồ sơ thú cưng',
+    detail:
+      'Nhập giống loài, cân nặng và các thành phần bé dễ dị ứng để hệ thống gợi ý chế độ chăm sóc phù hợp nhất.',
+    image: '/images/photo-f68608952-960.jpg',
+    alt: 'Mèo mướp mắt xanh đang thư giãn',
+  },
+  {
+    step: '02',
+    title: 'Chọn sản phẩm & Ca Spa yêu thích',
+    detail:
+      'Mua sắm thực phẩm an toàn, áp dụng coupon giảm giá và chọn khung giờ Spa cùng chuyên viên Groomer mong muốn.',
+    image: '/images/photo-f31406612-960.jpg',
+    alt: 'Chuyên viên đang chải tỉa lông cho bé Poodle tại Spa',
+  },
+  {
+    step: '03',
+    title: 'Theo dõi trực tiếp đến khi hoàn tất',
+    detail:
+      'Cập nhật từng bước làm đẹp tại Spa cũng như lộ trình Shipper giao tận cửa trên bản đồ theo thời gian thực.',
+    image: '/images/photo-f31382266-960.jpg',
+    alt: 'Chú cún Boston Terrier vui vẻ cùng đồ chơi mới',
+  },
+] as const
 
 export function HomePage() {
   const { theme } = useSeasonalTheme()
@@ -60,6 +142,7 @@ export function HomePage() {
   const storedUser = useAuthStore((state) => state.user)
   const setUser = useAuthStore((state) => state.setUser)
   const isAuthenticated = Boolean(accessToken && storedUser)
+  const isCustomer = isAuthenticated && storedUser?.role === 'CUSTOMER'
 
   const meQuery = useQuery({
     queryKey: ['users', 'me'],
@@ -74,6 +157,18 @@ export function HomePage() {
     retry: false,
   })
 
+  const vouchersQuery = useQuery({
+    queryKey: ['vouchers', 'available'],
+    queryFn: voucherApi.listAvailableVouchers,
+    retry: false,
+  })
+
+  const branchesQuery = useQuery({
+    queryKey: ['branches', 'public'],
+    queryFn: branchApi.listPublicBranches,
+    retry: false,
+  })
+
   useEffect(() => {
     if (meQuery.data) {
       setUser(meQuery.data)
@@ -81,6 +176,8 @@ export function HomePage() {
   }, [meQuery.data, setUser])
 
   const liveUser = meQuery.data ?? storedUser
+  const activeVouchers = vouchersQuery.data ?? []
+  const activeBranches = branchesQuery.data ?? []
 
   return (
     <div id="top" className="bg-white text-[var(--color-ink)]">
@@ -101,7 +198,7 @@ export function HomePage() {
         </div>
       )}
 
-      {/* CHRISTMAS HERO SECTION */}
+      {/* HERO SECTION */}
       <section
         className="relative overflow-hidden border-b border-[#12303A]/8 py-12 sm:py-16 lg:py-20"
         style={{ backgroundColor: 'var(--color-hero-bg)' }}
@@ -127,21 +224,13 @@ export function HomePage() {
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              {isAuthenticated ? (
-                <Link
-                  to={liveUser?.role === 'CUSTOMER' ? '/pets' : '/profile'}
-                  className="btn-press inline-flex h-12 items-center justify-center rounded-xl bg-[var(--color-accent)] px-6 text-base font-semibold text-white shadow-sm"
-                >
-                  {liveUser?.role === 'CUSTOMER' ? 'Quản lý thú cưng của tôi' : 'Mở hồ sơ tài khoản'}
-                </Link>
-              ) : (
-                <Link
-                  to="/register"
-                  className="btn-press inline-flex h-12 items-center justify-center rounded-xl bg-[var(--color-accent)] px-6 text-base font-semibold text-white shadow-sm"
-                >
-                  {theme.hero.primaryCta}
-                </Link>
-              )}
+              <Link
+                to="/services"
+                className="btn-press inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] px-6 text-base font-semibold text-white shadow-sm"
+              >
+                <CalendarHeart className="h-4 w-4" />
+                <span>Đặt lịch Spa cho bé</span>
+              </Link>
               <Link
                 to="/products"
                 className="btn-press inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[#12303A]/20 bg-white px-6 text-base font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
@@ -149,6 +238,29 @@ export function HomePage() {
                 <ShoppingBag className="h-4 w-4 text-[var(--color-primary)]" />
                 <span>Khám phá cửa hàng</span>
               </Link>
+              {!isAuthenticated && (
+                <Link
+                  to="/register"
+                  className="inline-flex h-12 items-center justify-center rounded-xl px-4 text-sm font-semibold text-[var(--color-primary)] hover:underline"
+                >
+                  {theme.hero.primaryCta}
+                </Link>
+              )}
+            </div>
+
+            <div className="mt-8 grid grid-cols-3 gap-3 border-t border-[#12303A]/10 pt-6 sm:gap-5">
+              <div>
+                <p className="text-lg font-bold text-[#12303A] sm:text-xl">100%</p>
+                <p className="mt-0.5 text-xs text-[#46616A]">Minh bạch nhãn dị ứng thú cưng</p>
+              </div>
+              <div>
+                <p className="text-lg font-bold text-[#0E7C7B] sm:text-xl">5 bước</p>
+                <p className="mt-0.5 text-xs text-[#46616A]">Theo dõi Spa &amp; giao hàng trực tiếp</p>
+              </div>
+              <div>
+                <p className="text-lg font-bold text-[#FF7A59] sm:text-xl">09:00–20:00</p>
+                <p className="mt-0.5 text-xs text-[#46616A]">Phục vụ xuyên suốt T2 – Chủ nhật</p>
+              </div>
             </div>
           </div>
 
@@ -174,20 +286,65 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* FEATURED STOREFRONT PRODUCTS (LIVE FROM /api/v1/products) */}
+      {/* ACTIVE VOUCHERS BANNER (SHOWN WHEN STORE HAS ACTIVE COUPONS) */}
+      {activeVouchers.length > 0 && (
+        <section className="border-b border-[#12303A]/8 bg-[#FFF9EC] py-5">
+          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-badge)] text-[#12303A]">
+                <Tag className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-sm font-bold text-[#12303A]">
+                  Coupon ưu đãi đang mở ({activeVouchers.length} mã)
+                </p>
+                <p className="text-xs text-[#4A636C]">
+                  Chọn dùng ngay khi thanh toán đơn hàng cho bé yêu.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {activeVouchers.slice(0, 3).map((v) => {
+                const valueLabel =
+                  v.discountType === 'PERCENT'
+                    ? `-${v.discountValue}%`
+                    : `-${formatVnd(v.discountValue)}`
+                return (
+                  <Link
+                    key={v.id}
+                    to={isCustomer ? `/checkout?voucher=${encodeURIComponent(v.code)}` : '/products'}
+                    className="inline-flex items-center gap-2 rounded-full border border-[#F59E0B]/40 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#12303A] shadow-2xs transition-colors hover:border-[#0E7C7B]"
+                  >
+                    <span className="font-mono font-bold text-[var(--color-primary)]">
+                      {v.code}
+                    </span>
+                    <span className="font-bold text-[#9A6B00]">{valueLabel}</span>
+                    <span className="text-[11px] text-[#4A636C]">
+                      (Số lượng: {v.remainingCount})
+                    </span>
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* FEATURED STOREFRONT PRODUCTS */}
       <section className="border-b border-[#12303A]/8 bg-[#FAFCFC] py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">
                 <ShoppingBag className="h-3.5 w-3.5" />
-                Cửa hàng Mochi Pet · Dữ liệu thật PostgreSQL
+                Sản phẩm nổi bật Mochi Pet
               </span>
               <h2 className="mt-3 text-2xl font-bold text-[#12303A] sm:text-3xl">
-                Sản phẩm nổi bật mới cập nhật
+                Dinh dưỡng &amp; phụ kiện được yêu thích nhất
               </h2>
               <p className="mt-1.5 max-w-2xl text-sm text-[#46616A]">
-                Gắn nhãn thành phần dị ứng minh bạch, sẵn sàng lọc an toàn theo từng thú cưng.
+                Chọn lọc từ các thương hiệu uy tín, công khai thành phần dị ứng để bạn an tâm lựa chọn cho chó và mèo.
               </p>
             </div>
             <Link
@@ -292,7 +449,7 @@ export function HomePage() {
                         </div>
                       )}
 
-                      <div className="mt-auto pt-4 flex items-center justify-between gap-2">
+                      <div className="mt-auto flex items-center justify-between gap-2 pt-4">
                         <span className="text-sm font-bold text-[var(--color-primary)]">
                           {formatPriceRange(product.minPrice, product.maxPrice)}
                         </span>
@@ -309,24 +466,24 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* UPCOMING MODULES OVERVIEW (ZERO STATIC MOCKS) */}
-      <section id="modules" className="py-14 sm:py-20">
+      {/* COMPLETE MOCHI PET ECOSYSTEM SHOWCASE */}
+      <section id="experience" className="border-b border-[#12303A]/8 py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Nền tảng Foundation &amp; Auth đã sẵn sàng
+                Hệ sinh thái chăm sóc toàn diện
               </span>
               <h2 className="mt-3 text-2xl font-bold text-[#12303A] sm:text-4xl">
-                Các phân hệ đang phát triển trên Mochi Pet
+                Mọi tiện ích cho thú cưng trên một nền tảng
               </h2>
               <p className="mt-2 max-w-2xl text-base text-[#46616A]">
-                Toàn bộ dữ liệu được kết nối thật với Spring Boot + PostgreSQL. Đăng ký tài khoản ngay hôm nay để sẵn sàng sử dụng khi các phân hệ tiếp theo ra mắt.
+                Từ bữa ăn hằng ngày phù hợp thể trạng, lịch Spa thư giãn đến giao hàng theo dõi trực tiếp — tất cả đều sẵn sàng phục vụ bạn và bé yêu.
               </p>
             </div>
 
-            {!isAuthenticated && (
+            {!isAuthenticated ? (
               <div className="flex flex-wrap gap-3">
                 <Link
                   to="/login"
@@ -338,46 +495,55 @@ export function HomePage() {
                   to="/register"
                   className="btn-press inline-flex h-11 items-center justify-center rounded-xl bg-[var(--color-primary)] px-5 text-sm font-semibold text-white"
                 >
-                  Tạo tài khoản khách hàng
+                  Tạo tài khoản ngay
                 </Link>
               </div>
+            ) : (
+              <Link
+                to={liveUser?.role === 'CUSTOMER' ? '/pets' : '/profile'}
+                className="btn-press inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 text-sm font-semibold text-white"
+              >
+                <span>
+                  {liveUser?.role === 'CUSTOMER' ? 'Mở hồ sơ thú cưng' : 'Trang tài khoản'}
+                </span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             )}
           </div>
 
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {UPCOMING_MODULES.map((mod) => {
-              const Icon = mod.icon
+          <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {ECOSYSTEM_PILLARS.map((item) => {
+              const Icon = item.icon
+              const targetRoute =
+                item.customerOnly && !isCustomer ? '/login' : item.to
+              const targetCta =
+                item.customerOnly && !isCustomer ? 'Đăng nhập để trải nghiệm' : item.ctaLabel
               return (
                 <article
-                  key={mod.title}
+                  key={item.title}
                   className="card-lift flex flex-col rounded-3xl border border-[#12303A]/10 bg-white p-6"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl ${mod.accentClass}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl ${item.accentClass}`}
+                    >
                       <Icon className="h-5 w-5" />
                     </span>
                     <span className="rounded-full bg-[#F3F6F7] px-3 py-1 text-xs font-bold text-[#12303A]">
-                      {mod.sprint}
+                      {item.badge}
                     </span>
                   </div>
-                  <h3 className="mt-5 text-lg font-bold text-[#12303A]">{mod.title}</h3>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-[#4A636C]">{mod.description}</p>
-                  {mod.publicTo && (
-                    <Link
-                      to={mod.publicTo}
-                      className="btn-press mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-accent)] px-4 text-xs font-semibold text-white"
-                    >
-                      {mod.publicCta}
-                    </Link>
-                  )}
-                  {mod.customerTo && isAuthenticated && liveUser?.role === 'CUSTOMER' && (
-                    <Link
-                      to={mod.customerTo}
-                      className="btn-press mt-4 inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
-                    >
-                      {mod.customerCta}
-                    </Link>
-                  )}
+                  <h3 className="mt-5 text-lg font-bold text-[#12303A]">{item.title}</h3>
+                  <p className="mt-2 flex-1 text-sm leading-relaxed text-[#4A636C]">
+                    {item.description}
+                  </p>
+                  <Link
+                    to={targetRoute}
+                    className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-primary)] hover:underline"
+                  >
+                    <span>{targetCta}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
                 </article>
               )
             })}
@@ -385,8 +551,129 @@ export function HomePage() {
         </div>
       </section>
 
+      {/* CARE JOURNEY + STORE BRANCHES */}
+      <section className="bg-[#FAFCFC] py-14 sm:py-20">
+        <div className="mx-auto max-w-7xl space-y-14 px-4 sm:px-6 lg:px-8">
+          <div>
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">
+                <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+                Trải nghiệm dễ dàng trong 3 bước
+              </span>
+              <h2 className="mt-3 text-2xl font-bold text-[#12303A] sm:text-3xl">
+                Chăm sóc bé yêu chuẩn Spa ngay tại nhà
+              </h2>
+            </div>
+
+            <div className="mt-8 grid gap-6 md:grid-cols-3">
+              {CARE_JOURNEY_STEPS.map((item) => (
+                <article
+                  key={item.step}
+                  className="card-lift group overflow-hidden rounded-3xl border border-[#12303A]/10 bg-white"
+                >
+                  <div className="overflow-hidden bg-[var(--color-surface-alt)]">
+                    <img
+                      src={item.image}
+                      alt={item.alt}
+                      className="photo-zoom aspect-[16/10] w-full object-cover"
+                    />
+                  </div>
+                  <div className="p-6">
+                    <span className="inline-flex rounded-full bg-[var(--color-badge)] px-2.5 py-0.5 font-mono text-xs font-bold text-[#12303A]">
+                      Bước {item.step}
+                    </span>
+                    <h3 className="mt-3 text-lg font-bold text-[#12303A]">{item.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[#4A636C]">{item.detail}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+
+          {/* LIVE BRANCHES SHOWCASE (WHEN ADMIN HAS CONFIGURED BRANCHES) */}
+          {activeBranches.length > 0 && (
+            <div className="rounded-3xl border border-[#12303A]/10 bg-white p-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#12303A]/10 pb-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--color-surface)] text-[var(--color-primary)]">
+                    <Store className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h3 className="text-lg font-bold text-[#12303A]">
+                      Hệ thống chi nhánh Mochi Pet ({activeBranches.length} cơ sở)
+                    </h3>
+                    <p className="text-xs text-[#4A636C]">
+                      Giao hàng tự động từ chi nhánh gần địa chỉ của bạn nhất để tối ưu phí ship và thời gian nhận hàng.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to="/services"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-primary)] hover:underline"
+                >
+                  <span>Đặt lịch Spa tại cửa hàng</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+
+              <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {activeBranches.map((branch) => (
+                  <div
+                    key={branch.id}
+                    className="rounded-2xl border border-[#12303A]/10 bg-[#FAFCFC] p-4 text-xs space-y-1.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-[#12303A]">{branch.name}</span>
+                      {branch.isHeadquarters && (
+                        <span className="rounded-full bg-[var(--color-badge)] px-2 py-0.5 text-[10px] font-bold text-[#12303A]">
+                          Cơ sở chính
+                        </span>
+                      )}
+                    </div>
+                    <p className="flex items-start gap-1.5 text-[#4A636C]">
+                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" />
+                      <span>{branch.address}</span>
+                    </p>
+                    <p className="flex items-center gap-1.5 font-semibold text-[#12303A]">
+                      <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" />
+                      <span>{branch.phone}</span>
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* CLOSING CTA BAND */}
+          <div className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-[#12303A] p-8 text-white sm:flex-row sm:items-center sm:p-10">
+            <div className="max-w-xl">
+              <h2 className="text-2xl font-bold sm:text-3xl">
+                Sẵn sàng dành điều tốt nhất cho bé cưng hôm nay?
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-white/80">
+                Mua sắm thực phẩm an toàn, đặt lịch Spa giữ chỗ chỉ trong 1 phút và nhận hỗ trợ tận tình từ đội ngũ Mochi Pet.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                to="/products"
+                className="btn-press inline-flex h-11 items-center justify-center rounded-xl bg-[var(--color-accent)] px-5 text-sm font-semibold text-white"
+              >
+                Mua sắm ngay
+              </Link>
+              <Link
+                to="/services"
+                className="btn-press inline-flex h-11 items-center justify-center rounded-xl bg-white px-5 text-sm font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+              >
+                Đặt lịch Spa
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* FOOTER */}
-      <footer className="bg-[#12303A] py-12 text-white">
+      <footer className="bg-[#12303A] py-12 text-white border-t border-white/10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 md:grid-cols-12">
             <div className="md:col-span-5">
@@ -418,11 +705,23 @@ export function HomePage() {
               {isAuthenticated ? (
                 <>
                   {liveUser?.role === 'CUSTOMER' && (
-                    <p>
-                      <Link to="/pets" className="hover:text-[#FFC857]">
-                        Thú cưng của tôi
-                      </Link>
-                    </p>
+                    <>
+                      <p>
+                        <Link to="/pets" className="hover:text-[#FFC857]">
+                          Thú cưng của tôi
+                        </Link>
+                      </p>
+                      <p>
+                        <Link to="/orders" className="hover:text-[#FFC857]">
+                          Đơn hàng của tôi
+                        </Link>
+                      </p>
+                      <p>
+                        <Link to="/bookings" className="hover:text-[#FFC857]">
+                          Lịch đặt Spa
+                        </Link>
+                      </p>
+                    </>
                   )}
                   <p>
                     <Link to="/profile" className="hover:text-[#FFC857]">
@@ -459,7 +758,7 @@ export function HomePage() {
                 </a>
               </p>
               <p className="text-xs text-white/65">
-                Hỗ trợ thanh toán VietQR PayOS · Đặt lịch Spa giữ chỗ trực tuyến
+                Thanh toán COD &amp; PayOS VietQR · Theo dõi giao hàng trực tiếp trên bản đồ · Hỗ trợ CSKH trực tuyến
               </p>
             </div>
           </div>
