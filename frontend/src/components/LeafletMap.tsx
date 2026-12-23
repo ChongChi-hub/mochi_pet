@@ -2,6 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { MapPin, Search } from 'lucide-react'
+import {
+  PRECISION_LABELS,
+  reverseGeocodeVietnam,
+  searchVietnamAddress,
+  type GeocodedAddressCandidate,
+  type GeocodePrecision,
+} from '../lib/geocoding'
 
 export type LeafletMarkerKind = 'branch' | 'customer' | 'shipper'
 
@@ -25,15 +32,14 @@ export interface LeafletMapProps {
   testId?: string
 }
 
-interface NominatimResult {
-  place_id: number
-  display_name: string
-  lat: string
-  lon: string
-}
-
 const DEFAULT_CENTER: [number, number] = [10.7769, 106.7009]
 const DEFAULT_ZOOM = 13
+
+const PRECISION_BADGE_CLASSES: Record<GeocodePrecision, string> = {
+  HOUSE: 'bg-[#ECFDF5] text-[#047857]',
+  ALLEY_OR_POI: 'bg-[#E6F4F3] text-[#0E7C7B]',
+  STREET: 'bg-[#F3F6F7] text-[#4A636C]',
+}
 
 const MARKER_STYLES: Record<
   LeafletMarkerKind,
@@ -119,10 +125,36 @@ export function LeafletMap({
   const [searchQuery, setSearchQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState<string | null>(null)
-  const [searchResults, setSearchResults] = useState<NominatimResult[]>([])
+  const [searchResults, setSearchResults] = useState<GeocodedAddressCandidate[]>([])
+  const [pickedAddressLabel, setPickedAddressLabel] = useState<string | null>(null)
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const searchAbortRef = useRef<AbortController | null>(null)
+  const reverseSeqRef = useRef(0)
+  const userFocusedCoordsRef = useRef<[number, number] | null>(null)
 
   const centerLat = center[0]
   const centerLng = center[1]
+
+  function emitPickedCoordinates(lat: number, lng: number, presetLabel?: string) {
+    const roundedLat = Number(lat.toFixed(6))
+    const roundedLng = Number(lng.toFixed(6))
+    userFocusedCoordsRef.current = [roundedLat, roundedLng]
+    onPickLocationRef.current?.(roundedLat, roundedLng, presetLabel)
+
+    if (presetLabel) {
+      setPickedAddressLabel(presetLabel)
+      return
+    }
+
+    const seq = ++reverseSeqRef.current
+    void reverseGeocodeVietnam(roundedLat, roundedLng).then((resolved) => {
+      if (seq !== reverseSeqRef.current || !resolved) {
+        return
+      }
+      setPickedAddressLabel(resolved)
+      onPickLocationRef.current?.(roundedLat, roundedLng, resolved)
+    })
+  }
 
   useEffect(() => {
     const container = containerRef.current
@@ -151,9 +183,7 @@ export function LeafletMap({
         if (!interactivePickRef.current || !onPickLocationRef.current) {
           return
         }
-        const lat = Number(event.latlng.lat.toFixed(6))
-        const lng = Number(event.latlng.lng.toFixed(6))
-        onPickLocationRef.current(lat, lng)
+        emitPickedCoordinates(event.latlng.lat, event.latlng.lng)
       })
     } catch {
       mapRef.current = null
@@ -161,6 +191,10 @@ export function LeafletMap({
     }
 
     return () => {
+      searchAbortRef.current?.abort()
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current)
+      }
       if (map) {
         try {
           map.remove()
@@ -181,7 +215,13 @@ export function LeafletMap({
       return
     }
     try {
-      map.setView([centerLat, centerLng], zoom)
+      const focused = userFocusedCoordsRef.current
+      const isFocusedTarget =
+        focused != null &&
+        Math.abs(focused[0] - centerLat) < 0.0001 &&
+        Math.abs(focused[1] - centerLng) < 0.0001
+      const targetZoom = isFocusedTarget ? Math.max(map.getZoom(), 17) : zoom
+      map.setView([centerLat, centerLng], targetZoom)
     } catch {
       // Ignore view sync errors in jsdom
     }
@@ -206,9 +246,17 @@ export function LeafletMap({
         if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) {
           continue
         }
+        const canDragPin = interactivePickRef.current && item.kind === 'customer'
         const leafletMarker = L.marker([item.lat, item.lng], {
           icon: createBadgeIcon(item.kind, item.label),
+          draggable: canDragPin,
         })
+        if (canDragPin) {
+          leafletMarker.on('dragend', () => {
+            const pos = leafletMarker.getLatLng()
+            emitPickedCoordinates(pos.lat, pos.lng)
+          })
+        }
         const popupEl = createSafeTextNode('div', item.label)
         popupEl.style.fontSize = '12px'
         popupEl.style.fontWeight = '600'
@@ -237,7 +285,7 @@ export function LeafletMap({
       }
 
       if (pointsForBounds.length >= 2) {
-        map.fitBounds(pointsForBounds, { padding: [28, 28], maxZoom: 15 })
+        map.fitBounds(pointsForBounds, { padding: [28, 28], maxZoom: 16 })
       }
     } catch {
       // Ignore Leaflet SVG/layout errors in jsdom test environments
@@ -245,53 +293,97 @@ export function LeafletMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [markersSignature, polylinesSignature])
 
-  async function handleSearch() {
-    const trimmed = searchQuery.trim()
+  async function runAddressSearch(rawQuery: string, isAutoSuggest = false) {
+    const trimmed = rawQuery.trim()
     if (!trimmed) {
-      setSearchError('Vui lòng nhập địa chỉ cần tìm.')
+      if (!isAutoSuggest) {
+        setSearchError('Vui lòng nhập địa chỉ cần tìm.')
+      }
       setSearchResults([])
       return
     }
 
+    searchAbortRef.current?.abort()
+    const controller = new AbortController()
+    searchAbortRef.current = controller
+
     setSearching(true)
-    setSearchError(null)
+    if (!isAutoSuggest) {
+      setSearchError(null)
+    }
     try {
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=vn&q=${encodeURIComponent(trimmed)}`
-      const response = await fetch(url, {
-        headers: {
-          Accept: 'application/json',
-        },
+      const candidates = await searchVietnamAddress(trimmed, {
+        biasLat: centerLat,
+        biasLng: centerLng,
+        signal: controller.signal,
       })
-      if (!response.ok) {
-        throw new Error('Nominatim search failed')
+      if (controller.signal.aborted) {
+        return
       }
-      const data = (await response.json()) as NominatimResult[]
-      setSearchResults(data)
-      if (data.length === 0) {
-        setSearchError('Không tìm thấy địa chỉ phù hợp trên bản đồ.')
+      setSearchResults(candidates)
+      if (candidates.length === 0) {
+        setSearchError(
+          'Không tìm thấy địa chỉ trùng khớp. Thử thêm Quận/Phường hoặc nhấn trực tiếp lên bản đồ để ghim số nhà.',
+        )
+      } else {
+        setSearchError(null)
       }
-    } catch {
-      setSearchResults([])
-      setSearchError('Không thể tra cứu địa chỉ lúc này. Bạn có thể chọn trực tiếp trên bản đồ.')
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError' || controller.signal.aborted) {
+        return
+      }
+      if (!isAutoSuggest) {
+        setSearchResults([])
+        setSearchError(
+          'Không thể tra cứu địa chỉ lúc này. Bạn có thể chọn trực tiếp trên bản đồ.',
+        )
+      }
     } finally {
-      setSearching(false)
+      if (!controller.signal.aborted) {
+        setSearching(false)
+      }
     }
   }
 
-  function handleSelectResult(result: NominatimResult) {
-    const lat = Number(Number(result.lat).toFixed(6))
-    const lng = Number(Number(result.lon).toFixed(6))
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+  async function handleSearch() {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
+    await runAddressSearch(searchQuery, false)
+  }
+
+  function handleQueryInputChange(nextValue: string) {
+    setSearchQuery(nextValue)
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
+    const trimmed = nextValue.trim()
+    if (trimmed.length < 4) {
+      setSearchResults([])
+      setSearchError(null)
       return
     }
+    debounceTimerRef.current = setTimeout(() => {
+      void runAddressSearch(trimmed, true)
+    }, 380)
+  }
+
+  function handleSelectResult(result: GeocodedAddressCandidate) {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
+    searchAbortRef.current?.abort()
     try {
-      mapRef.current?.setView([lat, lng], 16)
+      mapRef.current?.setView([result.lat, result.lng], 17)
     } catch {
       // Ignore in jsdom
     }
     setSearchResults([])
     setSearchError(null)
-    onPickLocation?.(lat, lng, result.display_name)
+    emitPickedCoordinates(result.lat, result.lng, result.displayName)
   }
 
   return (
@@ -304,14 +396,14 @@ export function LeafletMap({
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => handleQueryInputChange(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault()
                     void handleSearch()
                   }
                 }}
-                placeholder="Nhập địa chỉ tại Việt Nam (VD: 123 Nguyễn Huệ, Quận 1, TP.HCM)"
+                placeholder="Nhập số nhà, tên đường, phường/quận (VD: 656 Quang Trung, Thông Tây Hội)"
                 aria-label="Tìm địa chỉ trên bản đồ"
                 className="w-full rounded-xl border border-[#12303A]/15 bg-white py-2 pr-3 pl-9 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-primary)]"
               />
@@ -334,21 +426,35 @@ export function LeafletMap({
           {searchResults.length > 0 && (
             <ul
               aria-label="Kết quả tìm kiếm địa chỉ"
-              className="max-h-44 divide-y divide-[#12303A]/10 overflow-y-auto rounded-xl border border-[#12303A]/15 bg-white shadow-sm"
+              className="max-h-52 divide-y divide-[#12303A]/10 overflow-y-auto rounded-xl border border-[#12303A]/15 bg-white shadow-sm"
             >
               {searchResults.map((result) => (
-                <li key={result.place_id}>
+                <li key={result.id}>
                   <button
                     type="button"
+                    aria-label={result.displayName}
                     onClick={() => handleSelectResult(result)}
-                    className="flex w-full items-start gap-2 px-3 py-2 text-left text-xs text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)]"
+                    className="flex w-full items-start justify-between gap-2 px-3 py-2 text-left text-xs text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)]"
                   >
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" />
-                    <span>{result.display_name}</span>
+                    <span className="flex items-start gap-2">
+                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" />
+                      <span>{result.displayName}</span>
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${PRECISION_BADGE_CLASSES[result.precision]}`}
+                    >
+                      {PRECISION_LABELS[result.precision]}
+                    </span>
                   </button>
                 </li>
               ))}
             </ul>
+          )}
+
+          {pickedAddressLabel && (
+            <p className="text-xs font-medium text-[#0E7C7B]">
+              Vị trí đã chọn: <span className="font-semibold">{pickedAddressLabel}</span>
+            </p>
           )}
         </div>
       )}
