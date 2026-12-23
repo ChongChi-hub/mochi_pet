@@ -919,8 +919,8 @@ export function AdminCatalogPage() {
                 className="rounded-3xl border border-[#12303A]/10 bg-white p-5 shadow-xs"
               >
                 <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-                  <div className="flex items-start gap-4">
-                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-[var(--color-surface)] flex items-center justify-center">
+                  <div className="flex min-w-0 flex-1 items-start gap-4">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[var(--color-surface)]">
                       {product.thumbnailUrl ? (
                         <img
                           src={product.thumbnailUrl}
@@ -932,7 +932,7 @@ export function AdminCatalogPage() {
                       )}
                     </div>
 
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-base font-bold text-[#12303A]">{product.name}</h3>
                         <span
@@ -969,13 +969,13 @@ export function AdminCatalogPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5 lg:flex-nowrap lg:justify-end">
                     <button
                       type="button"
                       onClick={() => openEditForm(product)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#12303A]/15 px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+                      className="inline-flex h-7 min-w-[60px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[#12303A]/15 px-2.5 text-[11px] font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
+                      <Pencil className="h-3 w-3" />
                       Sửa
                     </button>
 
@@ -987,16 +987,16 @@ export function AdminCatalogPage() {
                           status: isHidden ? 'ACTIVE' : 'HIDDEN',
                         })
                       }
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#12303A]/15 px-3 text-xs font-semibold text-[#12303A] hover:bg-[#F3F6F7]"
+                      className="inline-flex h-7 min-w-[98px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[#12303A]/15 px-2.5 text-[11px] font-semibold text-[#12303A] hover:bg-[#F3F6F7]"
                     >
                       {isHidden ? (
                         <>
-                          <Eye className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                          <Eye className="h-3 w-3 text-[var(--color-primary)]" />
                           Hiện sản phẩm
                         </>
                       ) : (
                         <>
-                          <EyeOff className="h-3.5 w-3.5 text-[#4A636C]" />
+                          <EyeOff className="h-3 w-3 text-[#4A636C]" />
                           Ẩn sản phẩm
                         </>
                       )}
@@ -1010,26 +1010,26 @@ export function AdminCatalogPage() {
                           prev === product.id ? null : product.id,
                         )
                       }}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--color-primary)]"
+                      className="inline-flex h-7 min-w-[104px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-[var(--color-surface)] px-2.5 text-[11px] font-semibold text-[var(--color-primary)]"
                     >
-                      <ImagePlus className="h-3.5 w-3.5" />
+                      <ImagePlus className="h-3 w-3" />
                       Biến thể &amp; Ảnh
                     </button>
 
                     {isAdmin &&
                       (isConfirmingDelete ? (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-1">
                           <button
                             type="button"
                             onClick={() => deleteMutation.mutate(product.id)}
-                            className="inline-flex h-9 items-center rounded-xl bg-[#9A3412] px-3 text-xs font-semibold text-white"
+                            className="inline-flex h-7 shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#9A3412] px-2.5 text-[11px] font-semibold text-white"
                           >
                             Xác nhận xóa
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="inline-flex h-9 items-center rounded-xl border border-[#12303A]/15 px-3 text-xs font-semibold text-[#12303A]"
+                            className="inline-flex h-7 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-[#12303A]/15 px-2 text-[11px] font-semibold text-[#12303A]"
                           >
                             Hủy
                           </button>
@@ -1038,9 +1038,9 @@ export function AdminCatalogPage() {
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(product.id)}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#FF7A59]/35 bg-[#FFF0EB] px-3 text-xs font-semibold text-[#9A3412]"
+                          className="inline-flex h-7 min-w-[96px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[#FF7A59]/35 bg-[#FFF0EB] px-2.5 text-[11px] font-semibold text-[#9A3412]"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-3 w-3" />
                           Xóa sản phẩm
                         </button>
                       ))}
