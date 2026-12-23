@@ -35,21 +35,21 @@ public final class InputValidationSupport {
 
     public static String validateHttpUrl(String rawUrl, String fieldLabel) {
         if (rawUrl == null || rawUrl.isBlank()) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, fieldLabel + " must be a valid HTTP or HTTPS URL");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, fieldLabel + " phải là đường dẫn HTTP hoặc HTTPS hợp lệ");
         }
         String trimmed = rawUrl.trim();
         URI uri;
         try {
             uri = URI.create(trimmed);
         } catch (IllegalArgumentException ex) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, fieldLabel + " must be a valid HTTP or HTTPS URL");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, fieldLabel + " phải là đường dẫn HTTP hoặc HTTPS hợp lệ");
         }
 
         String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.ROOT) : "";
         if ((!"http".equals(scheme) && !"https".equals(scheme))
                 || uri.getHost() == null
                 || uri.getHost().isBlank()) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, fieldLabel + " must be a valid HTTP or HTTPS URL");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, fieldLabel + " phải là đường dẫn HTTP hoặc HTTPS hợp lệ");
         }
         return trimmed;
     }
@@ -61,16 +61,36 @@ public final class InputValidationSupport {
         Set<String> deduplicated = new LinkedHashSet<>();
         for (String rawTag : rawTags) {
             if (rawTag == null || rawTag.isBlank()) {
-                throw new AppException(ErrorCode.VALIDATION_ERROR, "Allergen tag must not be blank");
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Nhãn dị ứng không được để trống");
             }
             String normalized = rawTag.trim().toUpperCase(Locale.ROOT);
             try {
                 AllergenTag validTag = AllergenTag.valueOf(normalized);
                 deduplicated.add(validTag.name());
             } catch (IllegalArgumentException ex) {
-                throw new AppException(ErrorCode.VALIDATION_ERROR, "Unknown allergen tag: " + rawTag.trim());
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Nhãn dị ứng không hợp lệ: " + rawTag.trim());
             }
         }
         return List.copyOf(deduplicated);
+    }
+
+    public static Double validateOptionalLatitude(Double latitude) {
+        if (latitude == null) {
+            return null;
+        }
+        if (!Double.isFinite(latitude) || latitude < -90.0 || latitude > 90.0) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Vĩ độ phải nằm trong khoảng -90 đến 90");
+        }
+        return latitude;
+    }
+
+    public static Double validateOptionalLongitude(Double longitude) {
+        if (longitude == null) {
+            return null;
+        }
+        if (!Double.isFinite(longitude) || longitude < -180.0 || longitude > 180.0) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Kinh độ phải nằm trong khoảng -180 đến 180");
+        }
+        return longitude;
     }
 }

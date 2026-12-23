@@ -7,11 +7,11 @@ import jakarta.validation.constraints.NotBlank;
  * Email/password login payload.
  */
 public record LoginRequest(
-        @NotBlank(message = "Email is required")
-        @Email(message = "Email must be valid")
+        @NotBlank(message = "Vui lòng nhập email")
+        @Email(message = "Email không đúng định dạng")
         String email,
 
-        @NotBlank(message = "Password is required")
+        @NotBlank(message = "Vui lòng nhập mật khẩu")
         String password
 ) {
     public LoginRequest {

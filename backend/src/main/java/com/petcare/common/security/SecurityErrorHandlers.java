@@ -33,7 +33,7 @@ public class SecurityErrorHandlers implements AuthenticationEntryPoint, AccessDe
             HttpServletResponse response,
             AuthenticationException authException
     ) throws IOException {
-        writeError(response, HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED, "Authentication required");
+        writeError(response, HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập");
     }
 
     @Override
@@ -42,7 +42,7 @@ public class SecurityErrorHandlers implements AuthenticationEntryPoint, AccessDe
             HttpServletResponse response,
             AccessDeniedException accessDeniedException
     ) throws IOException {
-        writeError(response, HttpStatus.FORBIDDEN, ErrorCode.FORBIDDEN, "Access denied");
+        writeError(response, HttpStatus.FORBIDDEN, ErrorCode.FORBIDDEN, "Bạn không có quyền thực hiện thao tác này");
     }
 
     public void writeError(

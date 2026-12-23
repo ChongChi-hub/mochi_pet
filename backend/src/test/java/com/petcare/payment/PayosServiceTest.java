@@ -206,7 +206,7 @@ class PayosServiceTest {
 
         assertThatThrownBy(() -> payosService.createPaymentLink(1734768000001L, 100_000L, "Don hang DH1"))
                 .isInstanceOf(AppException.class)
-                .hasMessage("Failed to communicate with PayOS gateway")
+                .hasMessage("Không thể kết nối tới cổng thanh toán PayOS")
                 .extracting(ex -> ((AppException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.BAD_GATEWAY);
 
@@ -345,7 +345,7 @@ class PayosServiceTest {
 
         assertThatThrownBy(() -> payosService.getPaymentLinkInfo(999L))
                 .isInstanceOf(AppException.class)
-                .hasMessage("Failed to communicate with PayOS gateway")
+                .hasMessage("Không thể kết nối tới cổng thanh toán PayOS")
                 .extracting(ex -> ((AppException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.BAD_GATEWAY);
 

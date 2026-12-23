@@ -9,13 +9,13 @@ import jakarta.validation.constraints.Size;
  * Payload to verify a 6-digit registration OTP and complete account creation.
  */
 public record VerifyRegistrationOtpRequest(
-        @NotBlank(message = "Email is required")
-        @Email(message = "Email must be valid")
-        @Size(max = 255, message = "Email must not exceed 255 characters")
+        @NotBlank(message = "Vui lòng nhập email")
+        @Email(message = "Email không đúng định dạng")
+        @Size(max = 255, message = "Email không được vượt quá 255 ký tự")
         String email,
 
-        @NotBlank(message = "OTP is required")
-        @Pattern(regexp = "^\\d{6}$", message = "OTP must be a 6-digit code")
+        @NotBlank(message = "Vui lòng nhập mã OTP")
+        @Pattern(regexp = "^\\d{6}$", message = "Mã OTP phải gồm đúng 6 chữ số")
         String otp
 ) {
     public VerifyRegistrationOtpRequest {

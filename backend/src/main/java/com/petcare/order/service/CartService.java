@@ -70,7 +70,7 @@ public class CartService {
     public CartResponse addItem(Long userId, AddCartItemRequest request) {
         requireUserId(userId);
         ProductVariant variant = productVariantRepository.findById(request.variantId())
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Product variant not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy phân loại sản phẩm"));
         requireActiveProduct(variant);
 
         Cart cart = getOrCreateCart(userId);
@@ -147,7 +147,7 @@ public class CartService {
         return cartRepository.findByUserId(userId)
                 .orElseGet(() -> {
                     User user = userRepository.findById(userId)
-                            .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Authentication required"));
+                            .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục"));
                     Cart cart = new Cart();
                     cart.setUser(user);
                     return cartRepository.saveAndFlush(cart);
@@ -156,7 +156,7 @@ public class CartService {
 
     private CartItem requireOwnedCartItem(Long itemId, Long userId) {
         return cartItemRepository.findByIdAndCartUserId(itemId, userId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Cart item not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy sản phẩm trong giỏ hàng"));
     }
 
     private CartResponse buildCartResponse(Long cartId) {
@@ -216,13 +216,13 @@ public class CartService {
 
     private static void requireUserId(Long userId) {
         if (userId == null) {
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Authentication required");
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục");
         }
     }
 
     private static void requireActiveProduct(ProductVariant variant) {
         if (!isProductActive(variant.getProduct())) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Product not found");
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy sản phẩm");
         }
     }
 
@@ -234,7 +234,7 @@ public class CartService {
         if (requestedQty > variant.getStockQty()) {
             throw new AppException(
                     ErrorCode.OUT_OF_STOCK,
-                    "Insufficient stock for variant: " + variant.getSku()
+                    "Số lượng tồn kho không đủ cho phân loại: " + variant.getSku()
             );
         }
     }

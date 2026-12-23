@@ -7,7 +7,10 @@ import com.petcare.order.domain.OrderStatus;
 import com.petcare.order.dto.CheckoutRequest;
 import com.petcare.order.dto.OrderDetailResponse;
 import com.petcare.order.dto.OrderSummaryResponse;
+import com.petcare.order.dto.ShippingQuoteRequest;
+import com.petcare.order.dto.ShippingQuoteResponse;
 import com.petcare.order.service.OrderService;
+import com.petcare.payment.dto.RefundBankInfoRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -35,6 +38,14 @@ public class OrderController {
 
     public OrderController(OrderService orderService) {
         this.orderService = orderService;
+    }
+
+    @PostMapping("/shipping-quote")
+    public ResponseEntity<ApiResponse<ShippingQuoteResponse>> quoteShipping(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @Valid @RequestBody ShippingQuoteRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(orderService.quoteShipping(principal.userId(), request)));
     }
 
     @PostMapping("/checkout")
@@ -68,8 +79,9 @@ public class OrderController {
     @PostMapping("/{code}/cancel")
     public ResponseEntity<ApiResponse<OrderDetailResponse>> cancelOrder(
             @AuthenticationPrincipal AuthPrincipal principal,
-            @PathVariable String code
+            @PathVariable String code,
+            @Valid @RequestBody(required = false) RefundBankInfoRequest request
     ) {
-        return ResponseEntity.ok(ApiResponse.ok(orderService.cancelCustomerOrder(principal.userId(), code)));
+        return ResponseEntity.ok(ApiResponse.ok(orderService.cancelCustomerOrder(principal.userId(), code, request)));
     }
 }

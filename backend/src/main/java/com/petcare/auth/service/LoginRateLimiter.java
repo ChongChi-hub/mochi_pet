@@ -81,7 +81,7 @@ public class LoginRateLimiter {
             Deque<Instant> window = existing != null ? existing : new ArrayDeque<>();
             pruneExpired(window, cutoff);
             if (window.size() >= maxAttempts) {
-                throw new AppException(ErrorCode.RATE_LIMITED, "Too many login attempts. Please try again later.");
+                throw new AppException(ErrorCode.RATE_LIMITED, "Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau.");
             }
             window.addLast(now);
             return window;

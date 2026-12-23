@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Key, MapPin, Pencil, Plus, Trash2, User } from 'lucide-react'
+import { Key, LocateFixed, MapPin, Pencil, Plus, Trash2, Upload, User } from 'lucide-react'
+import { LeafletMap } from '../components/LeafletMap'
 import { authApi, getApiErrorMessage, userApi } from '../lib/api'
+import { uploadApi } from '../lib/uploadApi'
 import { useAuthStore } from '../stores/authStore'
-import type { AddressItem, AddressRequest } from '../types/auth'
+import type { AddressItem, AddressRequest, UpdateAvatarRequest } from '../types/auth'
 
 const EMPTY_ADDRESS: AddressRequest = {
   receiverName: '',
@@ -13,6 +15,8 @@ const EMPTY_ADDRESS: AddressRequest = {
   district: '',
   ward: '',
   street: '',
+  latitude: null,
+  longitude: null,
   isDefault: false,
 }
 
@@ -40,11 +44,10 @@ export function ProfilePage() {
   // Profile form state
   const [fullName, setFullName] = useState(profile?.fullName ?? '')
   const [phone, setPhone] = useState(profile?.phone ?? '')
-  const [avatarUrl, setAvatarUrl] = useState(profile?.avatarUrl ?? '')
+  const [avatarUploading, setAvatarUploading] = useState(false)
   const [profileMsg, setProfileMsg] = useState<string | null>(null)
   const [profileErr, setProfileErr] = useState<string | null>(null)
   const profileDirtyRef = useRef(false)
-  const avatarDirtyRef = useRef(false)
 
   useEffect(() => {
     if (meQuery.data) {
@@ -52,9 +55,6 @@ export function ProfilePage() {
       if (!profileDirtyRef.current) {
         setFullName(meQuery.data.fullName)
         setPhone(meQuery.data.phone ?? '')
-      }
-      if (!avatarDirtyRef.current) {
-        setAvatarUrl(meQuery.data.avatarUrl ?? '')
       }
     }
   }, [meQuery.data, setUser])
@@ -75,9 +75,8 @@ export function ProfilePage() {
   })
 
   const updateAvatarMutation = useMutation({
-    mutationFn: userApi.updateAvatar,
+    mutationFn: (payload: UpdateAvatarRequest) => userApi.updateAvatar(payload),
     onSuccess: (updated) => {
-      avatarDirtyRef.current = false
       setUser(updated)
       queryClient.setQueryData(['users', 'me'], updated)
       setProfileErr(null)
@@ -104,7 +103,7 @@ export function ProfilePage() {
       setCurrentPassword('')
       setNewPassword('')
       setConfirmNewPassword('')
-      clearAuth()
+      clearAuth(true)
       queryClient.removeQueries({ queryKey: ['users'] })
       navigate('/login', {
         replace: true,
@@ -165,15 +164,23 @@ export function ProfilePage() {
     })
   }
 
-  const handleAvatarSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    setProfileMsg(null)
-    setProfileErr(null)
-    if (!avatarUrl.trim()) {
-      setProfileErr('Vui lòng nhập URL ảnh đại diện.')
+  const handleAvatarFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) {
       return
     }
-    updateAvatarMutation.mutate({ avatarUrl: avatarUrl.trim() })
+    setProfileMsg(null)
+    setProfileErr(null)
+    setAvatarUploading(true)
+    try {
+      const secureUrl = await uploadApi.uploadImage(file, 'profiles')
+      await updateAvatarMutation.mutateAsync({ avatarUrl: secureUrl })
+    } catch (err) {
+      setProfileErr(getApiErrorMessage(err, 'Không thể tải ảnh đại diện lên.'))
+    } finally {
+      setAvatarUploading(false)
+    }
   }
 
   const handlePasswordSubmit = (e: FormEvent) => {
@@ -211,10 +218,33 @@ export function ProfilePage() {
       district: addr.district,
       ward: addr.ward,
       street: addr.street,
+      latitude: addr.latitude ?? null,
+      longitude: addr.longitude ?? null,
       isDefault: addr.isDefault,
     })
     setAddressErr(null)
     setAddressFormOpen(true)
+  }
+
+  const handleUseCurrentGps = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setAddressErr('Trình duyệt không hỗ trợ định vị GPS.')
+      return
+    }
+    setAddressErr(null)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setAddressForm((prev) => ({
+          ...prev,
+          latitude: Number(pos.coords.latitude.toFixed(6)),
+          longitude: Number(pos.coords.longitude.toFixed(6)),
+        }))
+      },
+      () => {
+        setAddressErr('Không thể lấy vị trí hiện tại. Vui lòng chọn trực tiếp trên bản đồ.')
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    )
   }
 
   const handleAddressSubmit = (e: FormEvent) => {
@@ -334,32 +364,33 @@ export function ProfilePage() {
             </button>
           </form>
 
-          <form onSubmit={handleAvatarSubmit} className="border-t border-[#12303A]/10 pt-5">
-            <label htmlFor="prof-avatar" className="block text-sm font-semibold text-[#12303A]">
-              URL ảnh đại diện
-            </label>
-            <div className="mt-1.5 flex flex-col gap-2.5 sm:flex-row">
-              <input
-                id="prof-avatar"
-                type="url"
-                maxLength={2048}
-                value={avatarUrl}
-                onChange={(e) => {
-                  avatarDirtyRef.current = true
-                  setAvatarUrl(e.target.value)
-                }}
-                placeholder="https://example.com/avatar.jpg"
-                className="h-11 flex-1 rounded-xl border border-[#12303A]/18 px-3.5 text-sm outline-none focus:border-[var(--color-primary)]"
-              />
-              <button
-                type="submit"
-                disabled={updateAvatarMutation.isPending}
-                className="btn-press inline-flex h-11 items-center justify-center rounded-xl border border-[#12303A]/15 bg-white px-4 text-sm font-semibold text-[#12303A] hover:bg-[var(--color-surface)] disabled:opacity-60"
-              >
-                {updateAvatarMutation.isPending ? 'Đang cập nhật...' : 'Cập nhật avatar'}
-              </button>
+          <div className="space-y-2 border-t border-[#12303A]/10 pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold text-[#12303A]">Ảnh đại diện</p>
+                <p className="text-xs text-[#4A636C]">
+                  Hỗ trợ ảnh JPEG/PNG/WebP tối đa 5MB từ thiết bị của bạn.
+                </p>
+              </div>
+              <div>
+                <label
+                  htmlFor="prof-avatar-file"
+                  className="btn-press inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{avatarUploading ? 'Đang tải ảnh...' : 'Tải ảnh từ thiết bị'}</span>
+                </label>
+                <input
+                  id="prof-avatar-file"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={avatarUploading || updateAvatarMutation.isPending}
+                  onChange={handleAvatarFileChange}
+                  className="sr-only"
+                />
+              </div>
             </div>
-          </form>
+          </div>
         </section>
 
         {/* Change Password */}
@@ -564,6 +595,77 @@ export function ProfilePage() {
                 />
               </div>
 
+              <div className="space-y-2.5 sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#12303A]">
+                    Ghim vị trí trên bản đồ (tùy chọn để tính phí giao hàng theo km)
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleUseCurrentGps}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-primary)]/30 bg-white px-2.5 text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-surface)]"
+                    >
+                      <LocateFixed className="h-3.5 w-3.5" />
+                      <span>Vị trí hiện tại (GPS)</span>
+                    </button>
+                    {addressForm.latitude != null && addressForm.longitude != null && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAddressForm((prev) => ({
+                            ...prev,
+                            latitude: null,
+                            longitude: null,
+                          }))
+                        }
+                        className="inline-flex h-8 items-center rounded-lg border border-[#12303A]/15 bg-white px-2.5 text-xs font-semibold text-[#4A636C] hover:text-[#12303A]"
+                      >
+                        Xóa ghim
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <LeafletMap
+                  testId="profile-address-map"
+                  interactivePick
+                  showAddressSearch
+                  heightClassName="h-56"
+                  center={[
+                    addressForm.latitude ?? 10.7769,
+                    addressForm.longitude ?? 106.7009,
+                  ]}
+                  markers={
+                    addressForm.latitude != null && addressForm.longitude != null
+                      ? [
+                          {
+                            id: 'address-pin',
+                            lat: addressForm.latitude,
+                            lng: addressForm.longitude,
+                            label: 'Vị trí nhận hàng',
+                            kind: 'customer',
+                          },
+                        ]
+                      : []
+                  }
+                  onPickLocation={(lat, lng) => {
+                    setAddressForm((prev) => ({
+                      ...prev,
+                      latitude: Number(lat.toFixed(6)),
+                      longitude: Number(lng.toFixed(6)),
+                    }))
+                  }}
+                />
+
+                {addressForm.latitude != null && addressForm.longitude != null && (
+                  <p className="text-xs font-medium text-[#0E7C7B]">
+                    Đã ghim tọa độ: {addressForm.latitude.toFixed(5)},{' '}
+                    {addressForm.longitude.toFixed(5)}
+                  </p>
+                )}
+              </div>
+
               <div className="flex items-center gap-2 sm:col-span-2">
                 <input
                   id="addr-default"
@@ -622,6 +724,12 @@ export function ProfilePage() {
                     <p className="mt-2 text-sm text-[#4A636C]">
                       {addr.street}, {addr.ward}, {addr.district}, {addr.province}
                     </p>
+                    {addr.latitude != null && addr.longitude != null && (
+                      <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[#0E7C7B]">
+                        <MapPin className="h-3 w-3" />
+                        <span>Đã ghim vị trí bản đồ</span>
+                      </p>
+                    )}
                   </div>
 
                   <div className="mt-4 flex items-center gap-2 border-t border-[#12303A]/8 pt-3">

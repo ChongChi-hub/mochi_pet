@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -564,10 +565,12 @@ class PayosIntegrationTest extends AbstractIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(refundPending.getId()))
-                .andExpect(jsonPath("$.data.status").value("REFUNDED"));
+                .andExpect(jsonPath("$.data.status").value("REFUNDED"))
+                .andExpect(jsonPath("$.data.refundedAt").isNotEmpty());
 
-        assertThat(paymentRepository.findById(refundPending.getId()).orElseThrow().getStatus())
-                .isEqualTo(PaymentStatus.REFUNDED);
+        Payment refunded = paymentRepository.findById(refundPending.getId()).orElseThrow();
+        assertThat(refunded.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(refunded.getRefundedAt()).isNotNull();
         assertThat(orderRepository.findByCode(orderCode).orElseThrow().getPaymentStatus())
                 .isEqualTo(OrderPaymentStatus.REFUNDED);
 
@@ -651,6 +654,146 @@ class PayosIntegrationTest extends AbstractIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    void paidOrderCancelWithRefundBankInfoAndUpdateRefundBankInfoLifecycle() throws Exception {
+        TestUser owner = createTestUser("payos.rb.owner", UserRole.CUSTOMER);
+        TestUser stranger = createTestUser("payos.rb.stranger", UserRole.CUSTOMER);
+        TestUser admin = createTestUser("payos.rb.admin", UserRole.ADMIN);
+
+        Product product = createTestProduct("Mochi Refund Bank Toy", ProductStatus.ACTIVE, null);
+        ProductVariant variant = createVariant(product, "Standard", 500_000L, 5);
+        addCartItem(owner, variant.getId(), 1);
+        String orderCode = checkoutAndReturnCode(owner, "PAYOS");
+        long payosOrderCode = createPayosOrderCode(owner, orderCode);
+        String txnRef = String.valueOf(payosOrderCode);
+
+        PayosWebhookRequest validSuccess = signedWebhook("00", "success", true,
+                webhookData(payosOrderCode, 500_000L, "00", "FT-REFBANK-1"));
+        mockMvc.perform(post(PAYMENTS_ENDPOINT + "/payos/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validSuccess)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        // 1. Customer cancels PAID order with RefundBankInfoRequest -> normalized and stored on Payment & returned in OrderDetailResponse
+        mockMvc.perform(post(ORDERS_ENDPOINT + "/" + orderCode + "/cancel")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bankCode", "vcb",
+                                "bankName", " Vietcombank ",
+                                "accountNumber", "0123456789",
+                                "accountName", " nguyen van a "
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.data.latestPaymentStatus").value("REFUND_PENDING"))
+                .andExpect(jsonPath("$.data.latestRefundBankInfo.bankCode").value("VCB"))
+                .andExpect(jsonPath("$.data.latestRefundBankInfo.bankName").value("Vietcombank"))
+                .andExpect(jsonPath("$.data.latestRefundBankInfo.accountNumber").value("0123456789"))
+                .andExpect(jsonPath("$.data.latestRefundBankInfo.accountName").value("NGUYEN VAN A"))
+                .andExpect(jsonPath("$.data.latestRefundBankInfo.submittedAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.latestPaymentRefundedAt").isEmpty());
+
+        Payment payment = paymentRepository.findByTxnRef(txnRef).orElseThrow();
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.REFUND_PENDING);
+        assertThat(payment.getRefundBankCode()).isEqualTo("VCB");
+        assertThat(payment.getRefundBankName()).isEqualTo("Vietcombank");
+        assertThat(payment.getRefundAccountNumber()).isEqualTo("0123456789");
+        assertThat(payment.getRefundAccountName()).isEqualTo("NGUYEN VAN A");
+        assertThat(payment.getRefundSubmittedAt()).isNotNull();
+
+        // 1b. Admin receives persistent notification alerting the refund request with deep link
+        mockMvc.perform(get("/api/v1/notifications")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].type").value("ORDER"))
+                .andExpect(jsonPath("$.data[0].title").value("Yêu cầu hoàn tiền đơn hàng"))
+                .andExpect(jsonPath("$.data[0].link").value("/admin/orders?code=" + orderCode))
+                .andExpect(jsonPath("$.data[0].read").value(false));
+
+        // 2. Non-owner gets 403 FORBIDDEN on PUT /api/v1/payments/{id}/refund-bank-info
+        mockMvc.perform(put(PAYMENTS_ENDPOINT + "/" + payment.getId() + "/refund-bank-info")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(stranger))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bankCode", "970436",
+                                "bankName", "Vietcombank",
+                                "accountNumber", "9988776655",
+                                "accountName", "STRANGER"
+                        ))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        // 3. Invalid account number gets 400 VALIDATION_ERROR with Vietnamese validation message
+        mockMvc.perform(put(PAYMENTS_ENDPOINT + "/" + payment.getId() + "/refund-bank-info")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bankCode", "970436",
+                                "bankName", "Vietcombank",
+                                "accountNumber", "12-3",
+                                "accountName", "NGUYEN VAN A"
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.error.details[0]")
+                        .value("accountNumber: Số tài khoản hoàn tiền phải từ 4 đến 32 ký tự chữ hoặc số"));
+
+        // 4. Owner updates refund bank info while REFUND_PENDING -> 200 OK
+        mockMvc.perform(put(PAYMENTS_ENDPOINT + "/" + payment.getId() + "/refund-bank-info")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bankCode", "970415",
+                                "bankName", "VietinBank",
+                                "accountNumber", "101234567890",
+                                "accountName", "tran thi b"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(payment.getId()))
+                .andExpect(jsonPath("$.data.refundBankInfo.bankCode").value("970415"))
+                .andExpect(jsonPath("$.data.refundBankInfo.bankName").value("VietinBank"))
+                .andExpect(jsonPath("$.data.refundBankInfo.accountNumber").value("101234567890"))
+                .andExpect(jsonPath("$.data.refundBankInfo.accountName").value("TRAN THI B"))
+                .andExpect(jsonPath("$.data.refundBankInfo.submittedAt").isNotEmpty());
+
+        // 4b. Admin receives notification that customer updated refund bank details
+        mockMvc.perform(get("/api/v1/notifications")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].title").value("Khách đã gửi STK hoàn tiền đơn hàng"))
+                .andExpect(jsonPath("$.data[0].link").value("/admin/orders?code=" + orderCode));
+
+        // 5. Admin confirms refund -> REFUNDED + refundedAt set, visible in OrderDetailResponse
+        mockMvc.perform(post(ADMIN_PAYMENTS_ENDPOINT + "/" + payment.getId() + "/refund")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REFUNDED"))
+                .andExpect(jsonPath("$.data.refundedAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.refundBankInfo.accountNumber").value("101234567890"));
+
+        mockMvc.perform(get(ORDERS_ENDPOINT + "/" + orderCode)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.latestPaymentStatus").value("REFUNDED"))
+                .andExpect(jsonPath("$.data.latestPaymentRefundedAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.latestRefundBankInfo.accountNumber").value("101234567890"));
+
+        // 6. Updating refund bank info on non-REFUND_PENDING payment -> 409 CONFLICT
+        mockMvc.perform(put(PAYMENTS_ENDPOINT + "/" + payment.getId() + "/refund-bank-info")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(owner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bankCode", "970415",
+                                "bankName", "VietinBank",
+                                "accountNumber", "109999999999",
+                                "accountName", "TRAN THI B"
+                        ))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("CONFLICT"));
     }
 
     private long createPayosOrderCode(TestUser customer, String orderCode) throws Exception {

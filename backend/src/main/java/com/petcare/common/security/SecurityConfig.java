@@ -81,6 +81,8 @@ public class SecurityConfig {
                                 "/api/v1/products/**",
                                 "/api/v1/services",
                                 "/api/v1/services/*",
+                                "/api/v1/branches",
+                                "/api/v1/vouchers/available",
                                 "/api/v1/payments/payos/return"
                         ).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/payments/payos/webhook").permitAll()
@@ -102,8 +104,11 @@ public class SecurityConfig {
                         .hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/bookings/**").hasAnyRole("ADMIN", "SALES")
                         .requestMatchers("/api/v1/staff/bookings/**").hasAnyRole("GROOMER", "ADMIN")
+                        .requestMatchers("/api/v1/shipper/orders/**").hasAnyRole("SHIPPER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/payments/*/refund").hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/users/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/support/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/support/**").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/reports/low-stock").hasAnyRole("ADMIN", "SALES")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()

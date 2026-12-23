@@ -7,11 +7,11 @@ import jakarta.validation.constraints.Size;
  * Authenticated password change payload.
  */
 public record ChangePasswordRequest(
-        @NotBlank(message = "Current password is required")
+        @NotBlank(message = "Vui lòng nhập mật khẩu hiện tại")
         String currentPassword,
 
-        @NotBlank(message = "New password is required")
-        @Size(min = 8, max = 100, message = "New password must be between 8 and 100 characters")
+        @NotBlank(message = "Vui lòng nhập mật khẩu mới")
+        @Size(min = 8, max = 100, message = "Mật khẩu mới phải từ 8 đến 100 ký tự")
         String newPassword
 ) {
 }

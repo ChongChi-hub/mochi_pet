@@ -29,7 +29,7 @@ public class PetAccessPolicy {
     public Pet requireOwnedPet(Long petId, AuthPrincipal principal) {
         requirePrincipal(principal);
         return petRepository.findByIdAndOwnerIdAndDeletedAtIsNull(petId, principal.userId())
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Pet not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy thú cưng"));
     }
 
     /**
@@ -45,27 +45,27 @@ public class PetAccessPolicy {
         }
         if (principal.role() == UserRole.GROOMER) {
             if (!bookingRepository.existsByPetIdAndGroomerId(petId, principal.userId())) {
-                throw new AppException(ErrorCode.FORBIDDEN, "Access denied");
+                throw new AppException(ErrorCode.FORBIDDEN, "Bạn không có quyền truy cập");
             }
             return findActivePetOrThrow(petId);
         }
         if (principal.role() == UserRole.SALES) {
             if (!bookingRepository.existsByPetId(petId)) {
-                throw new AppException(ErrorCode.FORBIDDEN, "Access denied");
+                throw new AppException(ErrorCode.FORBIDDEN, "Bạn không có quyền truy cập");
             }
             return findActivePetOrThrow(petId);
         }
-        throw new AppException(ErrorCode.FORBIDDEN, "Access denied");
+        throw new AppException(ErrorCode.FORBIDDEN, "Bạn không có quyền truy cập");
     }
 
     private Pet findActivePetOrThrow(Long petId) {
         return petRepository.findByIdAndDeletedAtIsNull(petId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Pet not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy thú cưng"));
     }
 
     void requirePrincipal(AuthPrincipal principal) {
         if (principal == null || principal.userId() == null) {
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Authentication required");
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục");
         }
     }
 }

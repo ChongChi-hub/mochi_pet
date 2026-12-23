@@ -12,25 +12,25 @@ import java.util.List;
  * Admin/Sales payload for creating or updating a catalog product.
  */
 public record AdminProductRequest(
-        @NotNull(message = "Category ID is required")
+        @NotNull(message = "Danh mục sản phẩm không được để trống")
         Long categoryId,
 
         Long brandId,
 
-        @NotBlank(message = "Product name is required")
-        @Size(max = 200, message = "Product name must not exceed 200 characters")
+        @NotBlank(message = "Tên sản phẩm không được để trống")
+        @Size(max = 200, message = "Tên sản phẩm không được vượt quá 200 ký tự")
         String name,
 
-        @NotBlank(message = "Product slug is required")
-        @Size(max = 220, message = "Product slug must not exceed 220 characters")
+        @NotBlank(message = "Đường dẫn (slug) sản phẩm không được để trống")
+        @Size(max = 220, message = "Đường dẫn (slug) sản phẩm không được vượt quá 220 ký tự")
         String slug,
 
         String description,
 
-        @NotNull(message = "Target species is required")
+        @NotNull(message = "Loài thú cưng phù hợp không được để trống")
         TargetSpecies targetSpecies,
 
-        @NotNull(message = "Target age group is required")
+        @NotNull(message = "Độ tuổi phù hợp không được để trống")
         TargetAgeGroup targetAgeGroup,
 
         Boolean isConsumable,

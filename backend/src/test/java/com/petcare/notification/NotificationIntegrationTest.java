@@ -236,6 +236,12 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(put("/api/v1/admin/orders/" + codOrderCode + "/status")
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin))
                         .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "READY_FOR_SHIPPING"))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/v1/admin/orders/" + codOrderCode + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("status", "SHIPPING"))))
                 .andExpect(status().isOk());
 
@@ -256,7 +262,7 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
                 .findByUserIdOrderByCreatedAtDescIdDesc(customer.user().getId(), PageRequest.of(0, 20))
                 .getContent();
 
-        assertThat(notifications).hasSize(6);
+        assertThat(notifications).hasSize(7);
         assertThat(notifications).allSatisfy(notification -> {
             assertThat(notification.getType()).isEqualTo(NotificationType.ORDER);
             assertThat(notification.isRead()).isFalse();

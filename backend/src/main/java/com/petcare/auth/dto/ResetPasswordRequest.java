@@ -7,11 +7,11 @@ import jakarta.validation.constraints.Size;
  * Password reset completion payload using an opaque single-use reset token.
  */
 public record ResetPasswordRequest(
-        @NotBlank(message = "Reset token is required")
+        @NotBlank(message = "Mã đặt lại mật khẩu không được để trống")
         String token,
 
-        @NotBlank(message = "New password is required")
-        @Size(min = 8, max = 100, message = "New password must be between 8 and 100 characters")
+        @NotBlank(message = "Vui lòng nhập mật khẩu mới")
+        @Size(min = 8, max = 100, message = "Mật khẩu mới phải từ 8 đến 100 ký tự")
         String newPassword
 ) {
 }

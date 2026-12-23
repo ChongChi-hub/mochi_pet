@@ -5,7 +5,7 @@ import { adminApi, getApiErrorMessage } from '../lib/api'
 import { useAuthStore } from '../stores/authStore'
 import type { UserRole, UserStatus } from '../types/auth'
 
-const ROLES: UserRole[] = ['ADMIN', 'SALES', 'GROOMER', 'CUSTOMER']
+const ROLES: UserRole[] = ['ADMIN', 'SALES', 'GROOMER', 'SHIPPER', 'CUSTOMER']
 
 export function AdminUsersPage() {
   const queryClient = useQueryClient()
@@ -112,7 +112,7 @@ export function AdminUsersPage() {
           <div>
             <h1 className="text-2xl font-bold text-[#12303A]">Quản trị người dùng</h1>
             <p className="text-sm text-[#4A636C]">
-              Quản lý tài khoản nhân viên (SALES / GROOMER) và khách hàng trực tiếp trên PostgreSQL
+              Quản lý tài khoản nhân viên (SALES / GROOMER / SHIPPER) và khách hàng trực tiếp trên PostgreSQL
             </p>
           </div>
         </div>

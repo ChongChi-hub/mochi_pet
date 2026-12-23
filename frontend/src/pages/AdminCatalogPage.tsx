@@ -60,7 +60,6 @@ export function AdminCatalogPage() {
   const [catSlugTouched, setCatSlugTouched] = useState(false)
   const [catParentId, setCatParentId] = useState('')
   const [brandName, setBrandName] = useState('')
-  const [brandLogoUrl, setBrandLogoUrl] = useState('')
 
   // Product create/edit form state
   const [formOpen, setFormOpen] = useState(false)
@@ -89,7 +88,6 @@ export function AdminCatalogPage() {
   const [editVariantName, setEditVariantName] = useState('')
   const [editVariantPrice, setEditVariantPrice] = useState('')
 
-  const [imageUrlInput, setImageUrlInput] = useState('')
   const [imageSortOrder, setImageSortOrder] = useState('0')
   const [uploadingImage, setUploadingImage] = useState(false)
 
@@ -199,7 +197,6 @@ export function AdminCatalogPage() {
       setActionErr(null)
       setActionMsg(`Đã tạo thương hiệu "${created.name}".`)
       setBrandName('')
-      setBrandLogoUrl('')
     },
     onError: (err) => {
       setActionMsg(null)
@@ -348,7 +345,6 @@ export function AdminCatalogPage() {
       invalidateCatalog()
       setActionErr(null)
       setActionMsg('Đã thêm ảnh sản phẩm.')
-      setImageUrlInput('')
     },
     onError: (err) => {
       setActionMsg(null)
@@ -421,16 +417,6 @@ export function AdminCatalogPage() {
     } finally {
       setUploadingImage(false)
     }
-  }
-
-  const handleAddImageUrl = (e: FormEvent) => {
-    e.preventDefault()
-    if (!managingProduct || !imageUrlInput.trim()) return
-    addImageMutation.mutate({
-      productId: managingProduct.id,
-      url: imageUrlInput.trim(),
-      sortOrder: Number(imageSortOrder || 0),
-    })
   }
 
   return (
@@ -590,7 +576,6 @@ export function AdminCatalogPage() {
               e.preventDefault()
               createBrandMutation.mutate({
                 name: brandName.trim(),
-                logoUrl: brandLogoUrl.trim() || undefined,
               })
             }}
             className="space-y-3 rounded-2xl bg-white p-4 border border-[#12303A]/10"
@@ -602,13 +587,6 @@ export function AdminCatalogPage() {
               value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
               placeholder="Tên thương hiệu (VD: Royal Canin)"
-              className="h-9 w-full rounded-xl border border-[#12303A]/15 px-3 text-xs"
-            />
-            <input
-              type="url"
-              value={brandLogoUrl}
-              onChange={(e) => setBrandLogoUrl(e.target.value)}
-              placeholder="URL logo HTTPS (tùy chọn)"
               className="h-9 w-full rounded-xl border border-[#12303A]/15 px-3 text-xs"
             />
             <button
@@ -1329,23 +1307,6 @@ export function AdminCatalogPage() {
                     placeholder="Thứ tự"
                   />
                 </div>
-
-                <form onSubmit={handleAddImageUrl} className="flex gap-2">
-                  <input
-                    type="url"
-                    value={imageUrlInput}
-                    onChange={(e) => setImageUrlInput(e.target.value)}
-                    placeholder="Hoặc dán URL HTTPS trực tiếp..."
-                    className="h-9 flex-1 rounded-xl border border-[#12303A]/15 px-3 text-xs"
-                  />
-                  <button
-                    type="submit"
-                    disabled={addImageMutation.isPending}
-                    className="h-9 rounded-xl border border-[#12303A]/15 px-3 text-xs font-semibold text-[#12303A]"
-                  >
-                    Thêm ảnh URL
-                  </button>
-                </form>
               </div>
             </div>
           </div>

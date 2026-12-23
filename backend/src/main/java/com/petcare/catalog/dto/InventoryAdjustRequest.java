@@ -8,15 +8,15 @@ import jakarta.validation.constraints.NotNull;
  * Admin/Sales payload for manual inventory adjustment with non-zero delta and mandatory reason note.
  */
 public record InventoryAdjustRequest(
-        @NotNull(message = "Variant ID is required")
+        @NotNull(message = "Mã phân loại sản phẩm không được để trống")
         Long variantId,
 
-        @NotNull(message = "Delta is required")
+        @NotNull(message = "Số lượng điều chỉnh không được để trống")
         Integer delta,
 
         InventoryMovementReason reason,
 
-        @NotBlank(message = "Note is required")
+        @NotBlank(message = "Ghi chú điều chỉnh không được để trống")
         String note
 ) {
 }

@@ -17,23 +17,23 @@ import java.util.List;
  * Payload for creating or updating a customer's pet profile.
  */
 public record PetRequest(
-        @NotBlank(message = "Pet name is required")
-        @Size(max = 150, message = "Pet name must not exceed 150 characters")
+        @NotBlank(message = "Tên thú cưng không được để trống")
+        @Size(max = 150, message = "Tên thú cưng không được vượt quá 150 ký tự")
         String name,
 
-        @NotNull(message = "Species is required")
+        @NotNull(message = "Loài thú cưng không được để trống")
         PetSpecies species,
 
-        @Size(max = 120, message = "Breed must not exceed 120 characters")
+        @Size(max = 120, message = "Giống thú cưng không được vượt quá 120 ký tự")
         String breed,
 
         PetGender gender,
 
         LocalDate birthDate,
 
-        @DecimalMin(value = "0.0", inclusive = false, message = "Weight must be greater than 0")
-        @DecimalMax(value = "150.00", message = "Weight must not exceed 150.00 kg")
-        @Digits(integer = 3, fraction = 2, message = "Weight must have at most 3 integer digits and 2 decimal places")
+        @DecimalMin(value = "0.0", inclusive = false, message = "Cân nặng phải lớn hơn 0")
+        @DecimalMax(value = "150.00", message = "Cân nặng không được vượt quá 150.00 kg")
+        @Digits(integer = 3, fraction = 2, message = "Cân nặng chỉ được có tối đa 3 chữ số phần nguyên và 2 chữ số thập phân")
         BigDecimal weightKg,
 
         CoatType coatType,

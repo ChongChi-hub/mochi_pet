@@ -69,7 +69,7 @@ public class AdminUserController {
             if (!ALLOWED_SORT_FIELDS.contains(order.getProperty())) {
                 throw new AppException(
                         ErrorCode.VALIDATION_ERROR,
-                        "Unsupported sort field: " + order.getProperty()
+                        "Trường sắp xếp không được hỗ trợ: " + order.getProperty()
                 );
             }
         }

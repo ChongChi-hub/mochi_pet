@@ -115,9 +115,9 @@ public class ServiceCatalogService {
     @Transactional(readOnly = true)
     public ServiceItem requireActiveService(Long serviceId) {
         ServiceItem service = serviceItemRepository.findById(serviceId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Service not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy dịch vụ"));
         if (!service.isActive()) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Service not found");
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy dịch vụ");
         }
         return service;
     }
@@ -129,7 +129,7 @@ public class ServiceCatalogService {
     public ServicePriceRule resolveMatchingRule(ServiceItem service, Pet pet) {
         BigDecimal weight = pet.getWeightKg();
         if (weight == null) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Pet weight is required for service quote");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Vui lòng cập nhật cân nặng của thú cưng để tính giá dịch vụ");
         }
 
         List<ServicePriceRule> weightMatchedRules = servicePriceRuleRepository
@@ -154,7 +154,7 @@ public class ServiceCatalogService {
             }
         }
 
-        throw new AppException(ErrorCode.VALIDATION_ERROR, "No pricing rule matches this pet species and weight");
+        throw new AppException(ErrorCode.VALIDATION_ERROR, "Không có bảng giá phù hợp với loài và cân nặng của thú cưng");
     }
 
     private PriceRuleSpecies toPreferredSpecies(PetSpecies species) {

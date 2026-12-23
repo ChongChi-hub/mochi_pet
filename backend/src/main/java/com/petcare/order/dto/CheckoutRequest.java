@@ -1,6 +1,8 @@
 package com.petcare.order.dto;
 
 import com.petcare.order.domain.PaymentMethod;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -9,15 +11,33 @@ import jakarta.validation.constraints.Size;
  */
 public record CheckoutRequest(
         Long addressId,
-        @Size(max = 150, message = "Receiver name must not exceed 150 characters")
+        @Size(max = 150, message = "Tên người nhận không được vượt quá 150 ký tự")
         String receiverName,
-        @Size(max = 30, message = "Receiver phone must not exceed 30 characters")
+        @Size(max = 30, message = "Số điện thoại người nhận không được vượt quá 30 ký tự")
         String receiverPhone,
-        @Size(max = 500, message = "Shipping address must not exceed 500 characters")
+        @Size(max = 500, message = "Địa chỉ giao hàng không được vượt quá 500 ký tự")
         String shippingAddress,
-        @NotNull(message = "Payment method is required")
+        @NotNull(message = "Phương thức thanh toán không được để trống")
         PaymentMethod paymentMethod,
-        @Size(max = 1000, message = "Order note must not exceed 1000 characters")
-        String note
+        @Size(max = 1000, message = "Ghi chú đơn hàng không được vượt quá 1000 ký tự")
+        String note,
+        @DecimalMin(value = "-90.0", message = "Vĩ độ phải nằm trong khoảng -90 đến 90")
+        @DecimalMax(value = "90.0", message = "Vĩ độ phải nằm trong khoảng -90 đến 90")
+        Double shippingLatitude,
+        @DecimalMin(value = "-180.0", message = "Kinh độ phải nằm trong khoảng -180 đến 180")
+        @DecimalMax(value = "180.0", message = "Kinh độ phải nằm trong khoảng -180 đến 180")
+        Double shippingLongitude,
+        @Size(max = 40, message = "Mã giảm giá không được vượt quá 40 ký tự")
+        String voucherCode
 ) {
+    public CheckoutRequest(
+            Long addressId,
+            String receiverName,
+            String receiverPhone,
+            String shippingAddress,
+            PaymentMethod paymentMethod,
+            String note
+    ) {
+        this(addressId, receiverName, receiverPhone, shippingAddress, paymentMethod, note, null, null, null);
+    }
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -6,11 +6,16 @@ import {
   ArrowLeft,
   CheckCircle2,
   CreditCard,
+  Landmark,
   MapPin,
   Package,
   RefreshCw,
   XCircle,
 } from 'lucide-react'
+import { DeliveryFailureAlert } from '../components/DeliveryFailureAlert'
+import { OrderTrackingMapSection } from '../components/OrderTrackingMapSection'
+import { RefundBankForm } from '../components/RefundBankForm'
+import { useWebSocketSubscription } from '../contexts/WebSocketContext'
 import { browserNavigation } from '../lib/api'
 import { orderApi } from '../lib/orderApi'
 import { paymentApi } from '../lib/paymentApi'
@@ -24,6 +29,9 @@ import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_BADGE_CLASSES,
   PAYMENT_STATUS_LABELS,
+  type OrderDetailResponse,
+  type OrderLocationPayload,
+  type RefundBankInfoRequest,
 } from '../types/commerce'
 
 export function OrderDetailPage() {
@@ -31,6 +39,13 @@ export function OrderDetailPage() {
   const queryClient = useQueryClient()
   const [actionMsg, setActionMsg] = useState<string | null>(null)
   const [actionErr, setActionErr] = useState<string | null>(null)
+  const [showCancelRefundForm, setShowCancelRefundForm] = useState(false)
+  const [editingRefundBank, setEditingRefundBank] = useState(false)
+  const [liveLocation, setLiveLocation] = useState<OrderLocationPayload | null>(null)
+
+  useEffect(() => {
+    setLiveLocation(null)
+  }, [code])
 
   const orderQuery = useQuery({
     queryKey: ['order', code],
@@ -38,17 +53,77 @@ export function OrderDetailPage() {
     enabled: Boolean(code),
   })
 
+  const activeOrderStatus = orderQuery.data?.status
+
+  useWebSocketSubscription<OrderLocationPayload>(
+    code ? `/user/queue/orders/${code}/location` : null,
+    (payload) => {
+      if (!payload || payload.orderCode !== code) {
+        return
+      }
+      setLiveLocation(payload)
+      queryClient.setQueryData<OrderDetailResponse>(['order', code], (prev) =>
+        prev
+          ? {
+              ...prev,
+              shipperLat: payload.latitude,
+              shipperLng: payload.longitude,
+              shipperLocationUpdatedAt: payload.updatedAt,
+            }
+          : prev,
+      )
+    },
+    Boolean(code && activeOrderStatus === 'SHIPPING'),
+  )
+
   const cancelMutation = useMutation({
-    mutationFn: () => orderApi.cancelOrder(code),
+    mutationFn: (refundBankInfo?: RefundBankInfoRequest) =>
+      refundBankInfo ? orderApi.cancelOrder(code, refundBankInfo) : orderApi.cancelOrder(code),
     onSuccess: (updated) => {
       queryClient.setQueryData(['order', code], updated)
       queryClient.invalidateQueries({ queryKey: ['orders'] })
+      setShowCancelRefundForm(false)
       setActionErr(null)
-      setActionMsg('Đơn hàng đã được hủy và tồn kho đã được hoàn lại.')
+      setActionMsg(
+        updated.latestPaymentStatus === 'REFUND_PENDING'
+          ? 'Đơn hàng đã được hủy và thông tin tài khoản nhận hoàn tiền đã được ghi nhận. Quản trị viên sẽ chuyển khoản hoàn tiền sớm nhất.'
+          : 'Đơn hàng đã được hủy và tồn kho đã được hoàn lại.',
+      )
     },
     onError: (err) => {
       setActionMsg(null)
       setActionErr(getCommerceErrorMessage(err, 'Không thể hủy đơn hàng.'))
+    },
+  })
+
+  const submitRefundBankMutation = useMutation({
+    mutationFn: ({
+      paymentId,
+      payload,
+    }: {
+      paymentId: number
+      payload: RefundBankInfoRequest
+    }) => paymentApi.submitRefundBankInfo(paymentId, payload),
+    onSuccess: (updatedPayment) => {
+      queryClient.setQueryData<OrderDetailResponse>(['order', code], (prev) =>
+        prev
+          ? {
+              ...prev,
+              latestRefundBankInfo: updatedPayment.refundBankInfo ?? prev.latestRefundBankInfo,
+            }
+          : prev,
+      )
+      queryClient.invalidateQueries({ queryKey: ['order', code] })
+      queryClient.invalidateQueries({ queryKey: ['orders'] })
+      setEditingRefundBank(false)
+      setActionErr(null)
+      setActionMsg('Đã lưu thông tin tài khoản nhận hoàn tiền.')
+    },
+    onError: (err) => {
+      setActionMsg(null)
+      setActionErr(
+        getCommerceErrorMessage(err, 'Không thể cập nhật thông tin tài khoản nhận hoàn tiền.'),
+      )
     },
   })
 
@@ -98,6 +173,16 @@ export function OrderDetailPage() {
 
   const order = orderQuery.data
   const canRetryPayos = order.paymentMethod === 'PAYOS' && order.status === 'PENDING_PAYMENT'
+  const requiresBankInfoOnCancel = order.paymentStatus === 'PAID'
+
+  const handleCancelClick = () => {
+    setActionErr(null)
+    if (requiresBankInfoOnCancel) {
+      setShowCancelRefundForm((prev) => !prev)
+      return
+    }
+    cancelMutation.mutate(undefined)
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
@@ -158,7 +243,7 @@ export function OrderDetailPage() {
             <button
               type="button"
               disabled={cancelMutation.isPending}
-              onClick={() => cancelMutation.mutate()}
+              onClick={handleCancelClick}
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#FF7A59]/40 bg-[#FFF0EB] px-4 text-xs font-semibold text-[#9A3412] hover:bg-[#FFE3DA] disabled:opacity-60"
             >
               <XCircle className="h-4 w-4" />
@@ -167,6 +252,18 @@ export function OrderDetailPage() {
           )}
         </div>
       </div>
+
+      {order.canCancel && requiresBankInfoOnCancel && showCancelRefundForm && (
+        <RefundBankForm
+          title="Nhập tài khoản ngân hàng để hủy đơn & nhận hoàn tiền"
+          description="Đơn hàng này đã được thanh toán qua PayOS. Vui lòng cung cấp tài khoản ngân hàng để Quản trị viên quét mã VietQR hoàn lại số tiền đã thanh toán."
+          submitLabel="Xác nhận hủy & gửi STK"
+          cancelLabel="Đóng"
+          isSubmitting={cancelMutation.isPending}
+          onCancel={() => setShowCancelRefundForm(false)}
+          onSubmit={(payload) => cancelMutation.mutate(payload)}
+        />
+      )}
 
       {actionMsg && (
         <div
@@ -188,6 +285,15 @@ export function OrderDetailPage() {
         </div>
       )}
 
+      {(order.status === 'DELIVERY_FAILED' || order.deliveryFailureReason) && (
+        <DeliveryFailureAlert
+          reason={order.deliveryFailureReason}
+          failedAt={order.deliveryFailedAt}
+          attemptCount={order.deliveryAttemptCount}
+          guidance="Shop/Shipper sẽ liên hệ giao lại hoặc hỗ trợ hủy đơn (và hoàn tiền nếu đã thanh toán PayOS)."
+        />
+      )}
+
       <div className="grid gap-6 md:grid-cols-2">
         {/* Shipping Info */}
         <section className="rounded-3xl border border-[#12303A]/10 bg-white p-5 shadow-xs space-y-2.5">
@@ -199,6 +305,42 @@ export function OrderDetailPage() {
             {order.receiverName} · {order.receiverPhone}
           </p>
           <p className="text-sm text-[#4A636C]">{order.shippingAddress}</p>
+          {order.branchName && (
+            <p className="text-xs text-[#4A636C]">
+              Chi nhánh xử lý: <strong className="text-[#12303A]">{order.branchName}</strong>
+              {order.shippingDistanceKm != null
+                ? ` (${order.shippingDistanceKm.toFixed(1)} km)`
+                : ''}
+            </p>
+          )}
+          {order.shipperName && (
+            <div className="rounded-xl bg-[var(--color-surface-alt)] p-3 text-xs text-[#12303A] space-y-0.5">
+              <p>
+                Nhân viên giao hàng (Shipper): <strong>{order.shipperName}</strong>
+              </p>
+              {order.shipperPhone && (
+                <p>
+                  SĐT liên hệ Shipper:{' '}
+                  <a
+                    href={`tel:${order.shipperPhone}`}
+                    className="font-semibold text-[var(--color-primary)] hover:underline"
+                  >
+                    {order.shipperPhone}
+                  </a>
+                </p>
+              )}
+              {order.shipperAssignedAt && (
+                <p className="text-[#4A636C]">
+                  Tiếp nhận giao lúc: {formatDateTimeVi(order.shipperAssignedAt)}
+                </p>
+              )}
+              {order.deliveredAt && (
+                <p className="font-semibold text-[#047857]">
+                  Đã giao hàng lúc: {formatDateTimeVi(order.deliveredAt)}
+                </p>
+              )}
+            </div>
+          )}
           {order.note && (
             <p className="rounded-xl bg-[#FAFCFC] p-3 text-xs text-[#4A636C]">
               <strong className="text-[#12303A]">Ghi chú: </strong>
@@ -233,6 +375,123 @@ export function OrderDetailPage() {
           )}
         </section>
       </div>
+
+      {(order.status === 'SHIPPING' ||
+        order.shippingLat != null ||
+        order.shipperLat != null ||
+        liveLocation != null) && (
+        <OrderTrackingMapSection
+          order={order}
+          liveLocation={liveLocation}
+          testId="customer-order-tracking-map"
+        />
+      )}
+
+      {/* Refund Bank Info Section */}
+      {order.latestPaymentStatus === 'REFUND_PENDING' && order.latestPaymentId && (
+        <section className="rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-base font-bold text-[#12303A]">
+              <Landmark className="h-4 w-4 text-[var(--color-primary)]" />
+              <h2>Thông tin tài khoản nhận hoàn tiền</h2>
+            </div>
+            {order.latestRefundBankInfo && !editingRefundBank && (
+              <button
+                type="button"
+                onClick={() => setEditingRefundBank(true)}
+                className="rounded-xl border border-[#12303A]/15 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+              >
+                Cập nhật tài khoản hoàn tiền
+              </button>
+            )}
+          </div>
+
+          {order.latestRefundBankInfo && !editingRefundBank ? (
+            <div className="grid gap-3 rounded-2xl bg-[var(--color-surface-alt)] p-4 text-sm sm:grid-cols-3">
+              <div>
+                <p className="text-xs text-[#4A636C]">Ngân hàng</p>
+                <p className="font-bold text-[#12303A]">
+                  {order.latestRefundBankInfo.bankName} ({order.latestRefundBankInfo.bankCode})
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[#4A636C]">Số tài khoản</p>
+                <p className="font-mono font-bold text-[#12303A]">
+                  {order.latestRefundBankInfo.accountNumber}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-[#4A636C]">Tên chủ tài khoản</p>
+                <p className="font-bold text-[#12303A]">
+                  {order.latestRefundBankInfo.accountName}
+                </p>
+              </div>
+              {order.latestRefundBankInfo.submittedAt && (
+                <p className="text-xs text-[#4A636C] sm:col-span-3">
+                  Đã gửi lúc: {formatDateTimeVi(order.latestRefundBankInfo.submittedAt)}
+                </p>
+              )}
+            </div>
+          ) : (
+            <RefundBankForm
+              initialValue={order.latestRefundBankInfo}
+              title={
+                order.latestRefundBankInfo
+                  ? 'Cập nhật tài khoản nhận hoàn tiền'
+                  : 'Cung cấp tài khoản nhận hoàn tiền'
+              }
+              submitLabel="Lưu tài khoản hoàn tiền"
+              cancelLabel={order.latestRefundBankInfo ? 'Hủy' : undefined}
+              onCancel={
+                order.latestRefundBankInfo ? () => setEditingRefundBank(false) : undefined
+              }
+              isSubmitting={submitRefundBankMutation.isPending}
+              onSubmit={(payload) =>
+                submitRefundBankMutation.mutate({
+                  paymentId: order.latestPaymentId!,
+                  payload,
+                })
+              }
+            />
+          )}
+        </section>
+      )}
+
+      {order.latestPaymentStatus === 'REFUNDED' && order.latestRefundBankInfo && (
+        <section className="rounded-3xl border border-[#047857]/25 bg-[#ECFDF5] p-6 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-base font-bold text-[#047857]">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <h2>Đã hoàn tiền về tài khoản</h2>
+            </div>
+            {order.latestPaymentRefundedAt && (
+              <span className="text-xs font-semibold text-[#047857]">
+                Hoàn tiền lúc: {formatDateTimeVi(order.latestPaymentRefundedAt)}
+              </span>
+            )}
+          </div>
+          <div className="grid gap-3 rounded-2xl bg-white p-4 text-sm sm:grid-cols-3">
+            <div>
+              <p className="text-xs text-[#4A636C]">Ngân hàng</p>
+              <p className="font-bold text-[#12303A]">
+                {order.latestRefundBankInfo.bankName} ({order.latestRefundBankInfo.bankCode})
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-[#4A636C]">Số tài khoản</p>
+              <p className="font-mono font-bold text-[#12303A]">
+                {order.latestRefundBankInfo.accountNumber}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-[#4A636C]">Tên chủ tài khoản</p>
+              <p className="font-bold text-[#12303A]">
+                {order.latestRefundBankInfo.accountName}
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Items & Breakdown */}
       <section className="rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-xs space-y-4">
@@ -272,7 +531,9 @@ export function OrderDetailPage() {
           </div>
           {order.discount > 0 && (
             <div className="flex justify-between text-[#4A636C]">
-              <span>Giảm giá</span>
+              <span>
+                Giảm giá{order.voucherCode ? ` (${order.voucherCode})` : ''}
+              </span>
               <span className="font-semibold text-[#0E7C7B]">-{formatVnd(order.discount)}</span>
             </div>
           )}

@@ -1,7 +1,12 @@
 import { api } from './api'
 import type { ApiResponse } from '../types/auth'
 import type { BalancePaymentResponse } from '../types/booking'
-import type { PayosCreateResponse, PayosReturnResponse, PaymentResponse } from '../types/commerce'
+import type {
+  PayosCreateResponse,
+  PayosReturnResponse,
+  PaymentResponse,
+  RefundBankInfoRequest,
+} from '../types/commerce'
 
 export type PayosCreateTarget =
   | string
@@ -42,6 +47,17 @@ export const paymentApi = {
   async confirmManualRefund(paymentId: number): Promise<PaymentResponse> {
     const res = await api.post<ApiResponse<PaymentResponse>>(
       `/admin/payments/${paymentId}/refund`,
+    )
+    return res.data.data
+  },
+
+  async submitRefundBankInfo(
+    paymentId: number,
+    payload: RefundBankInfoRequest,
+  ): Promise<PaymentResponse> {
+    const res = await api.put<ApiResponse<PaymentResponse>>(
+      `/payments/${paymentId}/refund-bank-info`,
+      payload,
     )
     return res.data.data
   },

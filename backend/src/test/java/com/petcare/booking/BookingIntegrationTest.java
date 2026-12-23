@@ -325,6 +325,96 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void cancelConfirmedBookingOver24hWithRefundBankInfo_persistsAndAllowsUpdateWhileRefundPending() throws Exception {
+        TestUser customer = createTestUser("bkg.rb.c@petcare.local", "Refund Customer", UserRole.CUSTOMER, UserStatus.ACTIVE);
+        TestUser stranger = createTestUser("bkg.rb.s@petcare.local", "Stranger Customer", UserRole.CUSTOMER, UserStatus.ACTIVE);
+        TestUser groomer = createTestUser("bkg.rb.g@petcare.local", "Refund Groomer", UserRole.GROOMER, UserStatus.ACTIVE);
+        TestUser admin = createTestUser("bkg.rb.a@petcare.local", "Refund Admin", UserRole.ADMIN, UserStatus.ACTIVE);
+
+        Pet pet = createPet(customer.user(), "Mochi", PetSpecies.DOG, new BigDecimal("6.50"));
+        ServiceItem service = createServiceWithDogRules("Tam Spa Refund", 200_000L, 60);
+
+        LocalDate farDate = LocalDate.now(VN_ZONE).plusDays(5);
+        saveShift(groomer.user(), (short) farDate.getDayOfWeek().getValue(), LocalTime.of(8, 0), LocalTime.of(18, 0));
+        Instant farSlot = farDate.atTime(14, 0).atZone(VN_ZONE).toInstant();
+
+        Booking booking = createDirectBooking(
+                "BKG-REFBANK-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(),
+                customer.user(),
+                pet,
+                service,
+                groomer.user(),
+                farSlot,
+                farSlot.plus(60, ChronoUnit.MINUTES),
+                BookingStatus.CONFIRMED,
+                200_000L,
+                60_000L
+        );
+        Payment deposit = saveBookingPayment(booking, PaymentType.BOOKING_DEPOSIT, PaymentProvider.PAYOS, 60_000L, PaymentStatus.SUCCESS);
+
+        mockMvc.perform(post("/api/v1/bookings/" + booking.getCode() + "/cancel")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bankCode", "970436",
+                                "bankName", "Vietcombank",
+                                "accountNumber", "0123456789",
+                                "accountName", "le thi c"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.data.payments[0].status").value("REFUND_PENDING"))
+                .andExpect(jsonPath("$.data.payments[0].refundBankInfo.bankCode").value("970436"))
+                .andExpect(jsonPath("$.data.payments[0].refundBankInfo.bankName").value("Vietcombank"))
+                .andExpect(jsonPath("$.data.payments[0].refundBankInfo.accountNumber").value("0123456789"))
+                .andExpect(jsonPath("$.data.payments[0].refundBankInfo.accountName").value("LE THI C"))
+                .andExpect(jsonPath("$.data.payments[0].refundBankInfo.submittedAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.payments[0].refundedAt").isEmpty());
+
+        Payment updated = paymentRepository.findById(deposit.getId()).orElseThrow();
+        assertThat(updated.getStatus()).isEqualTo(PaymentStatus.REFUND_PENDING);
+        assertThat(updated.getRefundBankCode()).isEqualTo("970436");
+        assertThat(updated.getRefundAccountName()).isEqualTo("LE THI C");
+
+        // Owner can update refund bank info on booking deposit while REFUND_PENDING; non-owner gets 403
+        mockMvc.perform(put("/api/v1/payments/" + deposit.getId() + "/refund-bank-info")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(stranger))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bankCode", "970415",
+                                "bankName", "VietinBank",
+                                "accountNumber", "1122334455",
+                                "accountName", "STRANGER"
+                        ))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/v1/payments/" + deposit.getId() + "/refund-bank-info")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "bankCode", "tcb",
+                                "bankName", "Techcombank",
+                                "accountNumber", "190333444555",
+                                "accountName", "le thi c"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookingCode").value(booking.getCode()))
+                .andExpect(jsonPath("$.data.refundBankInfo.bankCode").value("TCB"))
+                .andExpect(jsonPath("$.data.refundBankInfo.accountNumber").value("190333444555"))
+                .andExpect(jsonPath("$.data.refundBankInfo.accountName").value("LE THI C"));
+
+        // Admin receives both the initial booking deposit refund request alert and bank update alert
+        mockMvc.perform(get("/api/v1/notifications")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].type").value("BOOKING"))
+                .andExpect(jsonPath("$.data[0].title").value("Khách đã gửi STK hoàn tiền cọc Spa"))
+                .andExpect(jsonPath("$.data[0].link").value("/admin/bookings?code=" + booking.getCode()))
+                .andExpect(jsonPath("$.data[1].title").value("Yêu cầu hoàn tiền cọc lịch Spa"))
+                .andExpect(jsonPath("$.data[1].link").value("/admin/bookings?code=" + booking.getCode()));
+    }
+
+    @Test
     void rescheduleCustomerBooking_succeedsOnFreeSlotIncludingSelfOverlap_andReturns409OnCollisionOrOutOfShift()
             throws Exception {
         TestUser customer = createTestUser("bkg.resched.c@petcare.local", "Resched Customer", UserRole.CUSTOMER, UserStatus.ACTIVE);

@@ -9,12 +9,12 @@ import jakarta.validation.constraints.Size;
 public record AdminCategoryRequest(
         Long parentId,
 
-        @NotBlank(message = "Category name is required")
-        @Size(max = 120, message = "Category name must not exceed 120 characters")
+        @NotBlank(message = "Tên danh mục không được để trống")
+        @Size(max = 120, message = "Tên danh mục không được vượt quá 120 ký tự")
         String name,
 
-        @NotBlank(message = "Category slug is required")
-        @Size(max = 150, message = "Category slug must not exceed 150 characters")
+        @NotBlank(message = "Đường dẫn (slug) danh mục không được để trống")
+        @Size(max = 150, message = "Đường dẫn (slug) danh mục không được vượt quá 150 ký tự")
         String slug
 ) {
 }

@@ -83,7 +83,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     response,
                     HttpStatus.FORBIDDEN,
                     ErrorCode.ACCOUNT_LOCKED,
-                    "Account is locked"
+                    "Tài khoản đã bị khóa"
             );
             return;
         }

@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotNull;
  * Admin/Sales payload for toggling a product's visibility status ({@code ACTIVE} or {@code HIDDEN}).
  */
 public record AdminProductStatusRequest(
-        @NotNull(message = "Product status is required")
+        @NotNull(message = "Trạng thái sản phẩm không được để trống")
         ProductStatus status
 ) {
 }

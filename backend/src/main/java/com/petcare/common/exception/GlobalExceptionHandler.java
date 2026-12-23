@@ -43,15 +43,20 @@ public class GlobalExceptionHandler {
         List<String> details = ex.getBindingResult().getFieldErrors().stream()
                 .map(this::formatFieldError)
                 .toList();
-        return buildErrorResponse(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "Validation failed", details);
+        return buildErrorResponse(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ", details);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleConstraintViolation(ConstraintViolationException ex) {
         List<String> details = ex.getConstraintViolations().stream()
-                .map(v -> v.getPropertyPath() + ": " + v.getMessage())
+                .map(v -> {
+                    String message = v.getMessage() != null && !v.getMessage().isBlank()
+                            ? v.getMessage()
+                            : "giá trị không hợp lệ";
+                    return v.getPropertyPath() + ": " + message;
+                })
                 .toList();
-        return buildErrorResponse(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "Validation failed", details);
+        return buildErrorResponse(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ", details);
     }
 
     @ExceptionHandler(PropertyReferenceException.class)
@@ -59,8 +64,8 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(
                 ErrorCode.VALIDATION_ERROR,
                 HttpStatus.BAD_REQUEST,
-                "Invalid sort field",
-                List.of(ex.getPropertyName() + ": unsupported sort field")
+                "Trường sắp xếp không hợp lệ",
+                List.of(ex.getPropertyName() + ": trường sắp xếp không được hỗ trợ")
         );
     }
 
@@ -70,28 +75,28 @@ public class GlobalExceptionHandler {
         MethodArgumentTypeMismatchException.class
     })
     public ResponseEntity<ApiResponse<Void>> handleMalformedRequest(Exception ex) {
-        return buildErrorResponse(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "Malformed request payload", List.of());
+        return buildErrorResponse(ErrorCode.VALIDATION_ERROR, HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không đúng định dạng", List.of());
     }
 
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ApiResponse<Void>> handleAuthenticationException(AuthenticationException ex) {
-        return buildErrorResponse(ErrorCode.UNAUTHORIZED, HttpStatus.UNAUTHORIZED, "Authentication required", List.of());
+        return buildErrorResponse(ErrorCode.UNAUTHORIZED, HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập", List.of());
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccessDeniedException(AccessDeniedException ex) {
-        return buildErrorResponse(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, "Access denied", List.of());
+        return buildErrorResponse(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện thao tác này", List.of());
     }
 
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
     public ResponseEntity<ApiResponse<Void>> handleNotFound(Exception ex) {
-        return buildErrorResponse(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, "Resource not found", List.of());
+        return buildErrorResponse(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, "Không tìm thấy tài nguyên yêu cầu", List.of());
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleUnexpectedException(Exception ex) {
         log.error("Unhandled exception", ex);
-        return buildErrorResponse(ErrorCode.INTERNAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", List.of());
+        return buildErrorResponse(ErrorCode.INTERNAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR, "Đã xảy ra lỗi hệ thống, vui lòng thử lại sau", List.of());
     }
 
     private ResponseEntity<ApiResponse<Void>> buildErrorResponse(
@@ -104,7 +109,7 @@ public class GlobalExceptionHandler {
     }
 
     private String formatFieldError(FieldError error) {
-        String defaultMessage = error.getDefaultMessage() != null ? error.getDefaultMessage() : "invalid value";
+        String defaultMessage = error.getDefaultMessage() != null ? error.getDefaultMessage() : "giá trị không hợp lệ";
         return error.getField() + ": " + defaultMessage;
     }
 }

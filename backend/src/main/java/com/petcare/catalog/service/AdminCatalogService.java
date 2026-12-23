@@ -97,7 +97,7 @@ public class AdminCatalogService {
     @Transactional
     public CategoryResponse updateCategory(Long id, AdminCategoryRequest request) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Category not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy danh mục"));
         applyCategoryRequest(category, request, id);
         Category saved = saveCategoryWithConflictGuard(category);
         return toCategoryResponse(saved);
@@ -106,18 +106,18 @@ public class AdminCatalogService {
     @Transactional
     public void deleteCategory(Long id) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Category not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy danh mục"));
         if (categoryRepository.existsByParentId(id)) {
-            throw new AppException(ErrorCode.CONFLICT, "Cannot delete category with child categories");
+            throw new AppException(ErrorCode.CONFLICT, "Không thể xóa danh mục đang có danh mục con");
         }
         if (productRepository.existsByCategoryIdAndDeletedAtIsNull(id)) {
-            throw new AppException(ErrorCode.CONFLICT, "Cannot delete category with existing products");
+            throw new AppException(ErrorCode.CONFLICT, "Không thể xóa danh mục đang có sản phẩm");
         }
         try {
             categoryRepository.delete(category);
             categoryRepository.flush();
         } catch (DataIntegrityViolationException ex) {
-            throw new AppException(ErrorCode.CONFLICT, "Cannot delete category referenced by existing products");
+            throw new AppException(ErrorCode.CONFLICT, "Không thể xóa danh mục đang được sản phẩm sử dụng");
         }
     }
 
@@ -132,7 +132,7 @@ public class AdminCatalogService {
     @Transactional
     public BrandResponse updateBrand(Long id, AdminBrandRequest request) {
         Brand brand = brandRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Brand not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy thương hiệu"));
         applyBrandRequest(brand, request, id);
         Brand saved = saveBrandWithConflictGuard(brand);
         return BrandResponse.from(saved);
@@ -222,7 +222,7 @@ public class AdminCatalogService {
         Product product = findNonDeletedProduct(productId);
         String sku = request.sku().trim();
         if (productVariantRepository.existsBySku(sku)) {
-            throw new AppException(ErrorCode.CONFLICT, "Variant SKU already exists");
+            throw new AppException(ErrorCode.CONFLICT, "Mã SKU phân loại đã tồn tại");
         }
 
         int initialStock = request.stockQty() != null ? request.stockQty() : 0;
@@ -250,16 +250,16 @@ public class AdminCatalogService {
     @Transactional
     public ProductVariantResponse updateVariant(Long variantId, AdminUpdateVariantRequest request) {
         ProductVariant variant = productVariantRepository.findById(variantId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Product variant not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy phân loại sản phẩm"));
         if (variant.getProduct().getDeletedAt() != null) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Product not found");
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy sản phẩm");
         }
 
         String sku = request.sku().trim();
         productVariantRepository.findBySku(sku)
                 .filter(existing -> !existing.getId().equals(variantId))
                 .ifPresent(existing -> {
-                    throw new AppException(ErrorCode.CONFLICT, "Variant SKU already exists");
+                    throw new AppException(ErrorCode.CONFLICT, "Mã SKU phân loại đã tồn tại");
                 });
 
         variant.setSku(sku);
@@ -273,7 +273,7 @@ public class AdminCatalogService {
     @Transactional
     public ProductImageResponse addProductImage(Long productId, AdminProductImageRequest request) {
         Product product = findNonDeletedProduct(productId);
-        String validatedUrl = InputValidationSupport.validateHttpUrl(request.url(), "Image URL");
+        String validatedUrl = InputValidationSupport.validateHttpUrl(request.url(), "URL hình ảnh");
 
         ProductImage image = new ProductImage();
         image.setProduct(product);
@@ -286,7 +286,7 @@ public class AdminCatalogService {
     public void deleteProductImage(Long productId, Long imageId) {
         findNonDeletedProduct(productId);
         ProductImage image = productImageRepository.findByIdAndProductId(imageId, productId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Product image not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy hình ảnh sản phẩm"));
         productImageRepository.delete(image);
     }
 
@@ -295,7 +295,7 @@ public class AdminCatalogService {
         categoryRepository.findBySlug(slug)
                 .filter(existing -> currentCategoryId == null || !existing.getId().equals(currentCategoryId))
                 .ifPresent(existing -> {
-                    throw new AppException(ErrorCode.CONFLICT, "Category slug already exists");
+                    throw new AppException(ErrorCode.CONFLICT, "Đường dẫn (slug) danh mục đã tồn tại");
                 });
 
         Category parent = resolveParentCategory(currentCategoryId, request.parentId());
@@ -309,17 +309,17 @@ public class AdminCatalogService {
             return null;
         }
         if (currentCategoryId != null && currentCategoryId.equals(parentId)) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Category cannot be its own parent");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Danh mục không thể là danh mục cha của chính nó");
         }
         Category parent = categoryRepository.findById(parentId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Parent category not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy danh mục cha"));
 
         if (currentCategoryId != null) {
             Set<Long> visited = new HashSet<>();
             Category cursor = parent;
             while (cursor != null) {
                 if (currentCategoryId.equals(cursor.getId())) {
-                    throw new AppException(ErrorCode.VALIDATION_ERROR, "Category hierarchy cycle is not allowed");
+                    throw new AppException(ErrorCode.VALIDATION_ERROR, "Cấu trúc danh mục cha-con không được tạo vòng lặp");
                 }
                 if (!visited.add(cursor.getId())) {
                     break;
@@ -335,11 +335,11 @@ public class AdminCatalogService {
         brandRepository.findByNameIgnoreCase(name)
                 .filter(existing -> currentBrandId == null || !existing.getId().equals(currentBrandId))
                 .ifPresent(existing -> {
-                    throw new AppException(ErrorCode.CONFLICT, "Brand name already exists");
+                    throw new AppException(ErrorCode.CONFLICT, "Tên thương hiệu đã tồn tại");
                 });
 
         brand.setName(name);
-        brand.setLogoUrl(InputValidationSupport.validateOptionalHttpUrl(request.logoUrl(), "Logo URL"));
+        brand.setLogoUrl(InputValidationSupport.validateOptionalHttpUrl(request.logoUrl(), "URL logo"));
     }
 
     private void applyProductRequest(Product product, AdminProductRequest request, Long currentProductId) {
@@ -347,15 +347,15 @@ public class AdminCatalogService {
         productRepository.findBySlug(slug)
                 .filter(existing -> currentProductId == null || !existing.getId().equals(currentProductId))
                 .ifPresent(existing -> {
-                    throw new AppException(ErrorCode.CONFLICT, "Product slug already exists");
+                    throw new AppException(ErrorCode.CONFLICT, "Đường dẫn (slug) sản phẩm đã tồn tại");
                 });
 
         Category category = categoryRepository.findById(request.categoryId())
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Category not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy danh mục"));
         Brand brand = request.brandId() == null
                 ? null
                 : brandRepository.findById(request.brandId())
-                        .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Brand not found"));
+                        .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy thương hiệu"));
 
         List<String> normalizedAllergens = InputValidationSupport.normalizeAndValidateAllergenTags(
                 request.allergenTags()
@@ -374,7 +374,7 @@ public class AdminCatalogService {
 
     private Product findNonDeletedProduct(Long id) {
         return productRepository.findByIdAndDeletedAtIsNull(id)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Product not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy sản phẩm"));
     }
 
     private AdminProductResponse toAdminProductResponse(Product product) {
@@ -392,7 +392,7 @@ public class AdminCatalogService {
         try {
             return categoryRepository.saveAndFlush(category);
         } catch (DataIntegrityViolationException ex) {
-            throw new AppException(ErrorCode.CONFLICT, "Category slug already exists");
+            throw new AppException(ErrorCode.CONFLICT, "Đường dẫn (slug) danh mục đã tồn tại");
         }
     }
 
@@ -400,7 +400,7 @@ public class AdminCatalogService {
         try {
             return brandRepository.saveAndFlush(brand);
         } catch (DataIntegrityViolationException ex) {
-            throw new AppException(ErrorCode.CONFLICT, "Brand name already exists");
+            throw new AppException(ErrorCode.CONFLICT, "Tên thương hiệu đã tồn tại");
         }
     }
 
@@ -408,7 +408,7 @@ public class AdminCatalogService {
         try {
             return productRepository.saveAndFlush(product);
         } catch (DataIntegrityViolationException ex) {
-            throw new AppException(ErrorCode.CONFLICT, "Product slug already exists");
+            throw new AppException(ErrorCode.CONFLICT, "Đường dẫn (slug) sản phẩm đã tồn tại");
         }
     }
 
@@ -416,7 +416,7 @@ public class AdminCatalogService {
         try {
             return productVariantRepository.saveAndFlush(variant);
         } catch (DataIntegrityViolationException ex) {
-            throw new AppException(ErrorCode.CONFLICT, "Variant SKU already exists");
+            throw new AppException(ErrorCode.CONFLICT, "Mã SKU phân loại đã tồn tại");
         }
     }
 }

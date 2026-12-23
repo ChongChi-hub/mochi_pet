@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
@@ -12,6 +13,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react'
+import { AdminVietQrRefundBox } from '../components/AdminVietQrRefundBox'
 import { SpaProgressTimeline } from '../components/SpaProgressTimeline'
 import { useWebSocket, useWebSocketSubscription } from '../contexts/WebSocketContext'
 import { bookingApi } from '../lib/bookingApi'
@@ -42,12 +44,21 @@ export function AdminBookingsPage() {
   const currentUser = useAuthStore((state) => state.user)
   const isAdmin = currentUser?.role === 'ADMIN'
 
+  const [searchParams] = useSearchParams()
+  const codeFromQuery = searchParams.get('code')
+
   const [searchText, setSearchText] = useState('')
   const [statusFilter, setStatusFilter] = useState<BookingStatus | ''>('')
   const [dateFilter, setDateFilter] = useState('')
   const [groomerFilter, setGroomerFilter] = useState<number | ''>('')
   const [page, setPage] = useState(0)
-  const [selectedCode, setSelectedCode] = useState<string | null>(null)
+  const [selectedCode, setSelectedCode] = useState<string | null>(codeFromQuery)
+
+  useEffect(() => {
+    if (codeFromQuery) {
+      setSelectedCode(codeFromQuery)
+    }
+  }, [codeFromQuery])
   const [assignGroomerId, setAssignGroomerId] = useState<number | ''>('')
   const [balancePayosUrl, setBalancePayosUrl] = useState<string | null>(null)
   const [actionMsg, setActionMsg] = useState<string | null>(null)
@@ -163,8 +174,9 @@ export function AdminBookingsPage() {
   const refundMutation = useMutation({
     mutationFn: (paymentId: number) => paymentApi.confirmManualRefund(paymentId),
     onSuccess: (payment) => {
-      if (selectedCode) {
-        queryClient.invalidateQueries({ queryKey: ['admin', 'booking', selectedCode] })
+      const targetCode = payment.bookingCode ?? selectedCode
+      if (targetCode) {
+        queryClient.invalidateQueries({ queryKey: ['admin', 'booking', targetCode] })
       }
       queryClient.invalidateQueries({ queryKey: ['admin', 'bookings'] })
       setActionErr(null)
@@ -495,6 +507,19 @@ export function AdminBookingsPage() {
                   </div>
                 )}
               </div>
+
+              {detail.payments
+                .filter((p) => p.status === 'REFUND_PENDING' || p.status === 'REFUNDED')
+                .map((payment) => (
+                  <AdminVietQrRefundBox
+                    key={`vietqr-refund-${payment.id}`}
+                    paymentStatus={payment.status}
+                    refundBankInfo={payment.refundBankInfo}
+                    refundedAt={payment.refundedAt}
+                    amount={payment.amount}
+                    referenceCode={detail.code}
+                  />
+                ))}
 
               {balancePayosUrl && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-primary)]/30 bg-white p-4 text-xs">

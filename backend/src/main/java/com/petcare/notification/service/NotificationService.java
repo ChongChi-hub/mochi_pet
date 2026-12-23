@@ -7,13 +7,21 @@ import com.petcare.notification.domain.Notification;
 import com.petcare.notification.domain.NotificationType;
 import com.petcare.notification.dto.NotificationResponse;
 import com.petcare.notification.dto.UnreadCountResponse;
+import com.petcare.notification.event.AdminRefundRequestedEvent;
 import com.petcare.notification.event.BookingNotificationEvent;
 import com.petcare.notification.event.BookingProgressEvent;
+import com.petcare.notification.event.DeliveryFailedAlertEvent;
 import com.petcare.notification.event.NotificationPushEvent;
 import com.petcare.notification.event.OrderNotificationEvent;
 import com.petcare.notification.event.ReminderNotificationEvent;
+import com.petcare.notification.event.ShipperOrderReadyEvent;
 import com.petcare.notification.repository.NotificationRepository;
+import com.petcare.user.domain.User;
+import com.petcare.user.domain.UserRole;
+import com.petcare.user.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
+import java.util.EnumSet;
+import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Page;
@@ -73,10 +81,10 @@ public class NotificationService {
     public NotificationResponse markAsRead(Long userId, Long notificationId) {
         requireUserId(userId);
         if (notificationId == null) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Notification not found");
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy thông báo");
         }
         Notification notification = notificationRepository.findByIdAndUserId(notificationId, userId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Notification not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy thông báo"));
         if (!notification.isRead()) {
             notification.setRead(true);
             notification = notificationRepository.saveAndFlush(notification);
@@ -145,6 +153,51 @@ public class NotificationService {
     }
 
     /**
+     * Broadcasts a refund-request or refund-bank-update notification to every active ADMIN account.
+     */
+    @EventListener
+    public void onAdminRefundRequested(AdminRefundRequestedEvent event) {
+        List<User> activeAdmins = userRepository.findByRoleAndStatus(UserRole.ADMIN, UserStatus.ACTIVE);
+        for (User admin : activeAdmins) {
+            createNotification(admin.getId(), event.type(), event.title(), event.content(), event.link());
+        }
+    }
+
+    /**
+     * Broadcasts an order-ready-for-shipping notification to every active SHIPPER account.
+     */
+    @EventListener
+    public void onShipperOrderReady(ShipperOrderReadyEvent event) {
+        List<User> activeShippers = userRepository.findByRoleAndStatus(UserRole.SHIPPER, UserStatus.ACTIVE);
+        for (User shipper : activeShippers) {
+            createNotification(shipper.getId(), NotificationType.ORDER, event.title(), event.content(), event.link());
+        }
+    }
+
+    /**
+     * Broadcasts a delivery-failure alert to every active ADMIN and SALES account.
+     */
+    @EventListener
+    public void onDeliveryFailedAlert(DeliveryFailedAlertEvent event) {
+        List<User> recipients = userRepository.findByRoleInAndStatus(
+                EnumSet.of(UserRole.ADMIN, UserRole.SALES),
+                UserStatus.ACTIVE
+        );
+        String content = "Shipper báo đơn hàng " + event.orderCode()
+                + " giao không thành công: " + event.reason() + ".";
+        String link = "/admin/orders?code=" + event.orderCode();
+        for (User recipient : recipients) {
+            createNotification(
+                    recipient.getId(),
+                    NotificationType.ORDER,
+                    "Đơn hàng giao không thành công",
+                    content,
+                    link
+            );
+        }
+    }
+
+    /**
      * Persists a PROGRESS notification synchronously inside the publisher's active transaction.
      */
     @EventListener
@@ -181,7 +234,7 @@ public class NotificationService {
 
     private static void requireUserId(Long userId) {
         if (userId == null) {
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Authentication required");
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập");
         }
     }
 }

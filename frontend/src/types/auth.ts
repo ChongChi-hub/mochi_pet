@@ -1,4 +1,4 @@
-export type UserRole = 'ADMIN' | 'SALES' | 'GROOMER' | 'CUSTOMER'
+export type UserRole = 'ADMIN' | 'SALES' | 'GROOMER' | 'SHIPPER' | 'CUSTOMER'
 
 export type UserStatus = 'ACTIVE' | 'LOCKED'
 
@@ -100,6 +100,8 @@ export interface AddressItem {
   district: string
   ward: string
   street: string
+  latitude?: number | null
+  longitude?: number | null
   isDefault: boolean
 }
 
@@ -110,6 +112,8 @@ export interface AddressRequest {
   district: string
   ward: string
   street: string
+  latitude?: number | null
+  longitude?: number | null
   isDefault: boolean
 }
 

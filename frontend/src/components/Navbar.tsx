@@ -1,37 +1,84 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { LogOut, Menu, Pause, Play, Shield, ShoppingCart, User, X } from 'lucide-react'
+import {
+  ChevronDown,
+  LogOut,
+  Menu,
+  Shield,
+  ShoppingCart,
+  User,
+  X,
+} from 'lucide-react'
 import { authApi } from '../lib/api'
 import { cartApi } from '../lib/cartApi'
+import { navigationApi } from '../lib/navigationApi'
 import { useAuthStore } from '../stores/authStore'
-import { useSeasonalTheme } from '../themes/SeasonalContext'
 import { BrandLogo } from './BrandLogo'
 import { NotificationBell } from './NotificationBell'
 import { SeasonalHeaderDecor } from './SeasonalHeaderDecor'
+
+function NavCountBadge({ count, label }: { count?: number; label?: string }) {
+  if (!count || count <= 0) {
+    return null
+  }
+  return (
+    <span
+      aria-label={label ? `${label}: ${count}` : `${count} thông báo mới`}
+      className="ml-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#EF4444] px-1 text-[10px] font-bold leading-none text-white shadow-xs"
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  )
+}
 
 export function Navbar() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { effectsEnabled, setEffectsEnabled } = useSeasonalTheme()
   const user = useAuthStore((state) => state.user)
   const accessToken = useAuthStore((state) => state.accessToken)
   const refreshToken = useAuthStore((state) => state.refreshToken)
   const clearAuth = useAuthStore((state) => state.clearAuth)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
+  const adminMenuRef = useRef<HTMLDivElement>(null)
 
   const isAuthenticated = Boolean(accessToken && user)
   const isCustomer = Boolean(isAuthenticated && user?.role === 'CUSTOMER')
   const isAdmin = Boolean(isAuthenticated && user?.role === 'ADMIN')
+  const isGroomerOnly = Boolean(isAuthenticated && user?.role === 'GROOMER')
   const isGroomerOrAdmin = Boolean(
     isAuthenticated && (user?.role === 'GROOMER' || user?.role === 'ADMIN'),
   )
-  const isAdminRoute = pathname.startsWith('/admin') || pathname.startsWith('/staff')
+  const isShipperOnly = Boolean(isAuthenticated && user?.role === 'SHIPPER')
+  const isShipperOrAdmin = Boolean(
+    isAuthenticated && (user?.role === 'SHIPPER' || user?.role === 'ADMIN'),
+  )
+  const isAdminRoute =
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/staff') ||
+    pathname.startsWith('/shipper')
   const isCatalogStaff = Boolean(
     isAuthenticated && (user?.role === 'ADMIN' || user?.role === 'SALES'),
   )
+
+  useEffect(() => {
+    setMobileOpen(false)
+    setAdminMenuOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
+    if (!adminMenuOpen) return
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (adminMenuRef.current && !adminMenuRef.current.contains(event.target as Node)) {
+        setAdminMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick)
+    return () => document.removeEventListener('mousedown', handleOutsideClick)
+  }, [adminMenuOpen])
 
   const cartQuery = useQuery({
     queryKey: ['cart'],
@@ -39,6 +86,14 @@ export function Navbar() {
     enabled: isCustomer,
   })
   const cartTotalQty = isCustomer ? (cartQuery.data?.totalQuantity ?? 0) : 0
+
+  const badgesQuery = useQuery({
+    queryKey: ['navigation', 'badges'],
+    queryFn: navigationApi.getBadges,
+    enabled: isAuthenticated,
+    refetchInterval: 30_000,
+  })
+  const badges = isAuthenticated ? badgesQuery.data : undefined
 
   const handleLogout = async () => {
     setLoggingOut(true)
@@ -49,19 +104,27 @@ export function Navbar() {
     } catch {
       // Clear local session even if server token already expired/revoked
     } finally {
-      clearAuth()
+      clearAuth(true)
       queryClient.clear()
       setLoggingOut(false)
       setMobileOpen(false)
-      navigate('/login')
+      setAdminMenuOpen(false)
+      navigate('/login', { replace: true, state: null })
     }
   }
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+    `inline-flex shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold transition-colors ${
       isActive
         ? 'bg-[var(--color-surface)] text-[var(--color-primary)]'
-        : 'text-[#12303A] hover:text-[var(--color-primary)]'
+        : 'text-[#12303A] hover:bg-[#F4FAF9] hover:text-[var(--color-primary)]'
+    }`
+
+  const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
+    `rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+      isActive
+        ? 'bg-[var(--color-surface)] text-[var(--color-primary)]'
+        : 'text-[#12303A] hover:bg-[#F4FAF9] hover:text-[var(--color-primary)]'
     }`
 
   return (
@@ -69,104 +132,146 @@ export function Navbar() {
       className="sticky top-0 z-30 border-b bg-white/95 backdrop-blur-md"
       style={{ borderColor: 'var(--header-accent-border)' }}
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
         <BrandLogo />
 
-        <nav aria-label="Điều hướng chính" className="hidden items-center gap-2 md:flex">
-          <NavLink to="/" end className={navLinkClass}>
-            Trang chủ
-          </NavLink>
-          <NavLink to="/products" className={navLinkClass}>
-            Cửa hàng
-          </NavLink>
-          <NavLink to="/services" className={navLinkClass}>
-            Dịch vụ Spa
-          </NavLink>
-          {isAuthenticated && (
-            <NavLink to="/profile" className={navLinkClass}>
-              Hồ sơ cá nhân
-            </NavLink>
-          )}
-          {isCustomer && (
+        <nav
+          aria-label="Điều hướng chính"
+          className="hidden min-w-0 items-center gap-1 xl:flex"
+        >
+          {!isAdmin && (
             <>
-              <NavLink to="/pets" className={navLinkClass}>
-                Thú cưng của tôi
+              <NavLink to="/" end className={navLinkClass}>
+                Trang chủ
               </NavLink>
-              <NavLink to="/bookings" className={navLinkClass}>
-                Lịch Spa
+              <NavLink to="/products" className={navLinkClass}>
+                Cửa hàng
               </NavLink>
-              <NavLink to="/orders" className={navLinkClass}>
-                Đơn hàng
+              <NavLink to="/services" className={navLinkClass}>
+                Dịch vụ Spa
               </NavLink>
             </>
           )}
+
+          {isCustomer && (
+            <>
+              <NavLink to="/pets" className={navLinkClass}>
+                Thú cưng
+              </NavLink>
+              <NavLink to="/bookings" className={navLinkClass}>
+                <span>Lịch Spa</span>
+                <NavCountBadge count={badges?.customerBookings} label="Lịch Spa" />
+              </NavLink>
+              <NavLink to="/orders" className={navLinkClass}>
+                <span>Đơn hàng</span>
+                <NavCountBadge count={badges?.customerOrders} label="Đơn hàng" />
+              </NavLink>
+            </>
+          )}
+
           {isCatalogStaff && (
             <>
+              {isAdmin && (
+                <NavLink to="/admin/dashboard" className={navLinkClass}>
+                  Dashboard
+                </NavLink>
+              )}
               <NavLink to="/admin/catalog" className={navLinkClass}>
                 Sản phẩm
               </NavLink>
               <NavLink to="/admin/inventory" className={navLinkClass}>
-                Tồn kho
+                <span>Tồn kho</span>
+                <NavCountBadge count={badges?.adminInventory} label="Tồn kho cảnh báo" />
               </NavLink>
               <NavLink to="/admin/orders" className={navLinkClass}>
-                Đơn hàng
+                <span>Đơn hàng</span>
+                <NavCountBadge count={badges?.adminOrders} label="Đơn hàng cần xử lý" />
               </NavLink>
               <NavLink to="/admin/bookings" className={navLinkClass}>
-                Lịch đặt Spa
+                <span>Lịch đặt Spa</span>
+                <NavCountBadge count={badges?.adminBookings} label="Lịch đặt Spa" />
               </NavLink>
             </>
           )}
-          {isGroomerOrAdmin && (
+
+          {isGroomerOnly && (
             <NavLink to="/staff/bookings" className={navLinkClass}>
-              Lịch Groomer
+              <span>Lịch Groomer</span>
+              <NavCountBadge count={badges?.staffBookings} label="Lịch Groomer" />
             </NavLink>
           )}
+
+          {isShipperOnly && (
+            <NavLink to="/shipper/orders" className={navLinkClass}>
+              <span>Giao hàng</span>
+              <NavCountBadge count={badges?.shipperOrders} label="Đơn giao hàng" />
+            </NavLink>
+          )}
+
           {isAdmin && (
-            <>
-              <NavLink to="/admin/dashboard" className={navLinkClass}>
-                Dashboard
-              </NavLink>
-              <NavLink to="/admin/services" className={navLinkClass}>
-                Dịch vụ &amp; Ca
-              </NavLink>
-              <NavLink to="/admin/users" className={navLinkClass}>
-                Quản trị người dùng
-              </NavLink>
-            </>
+            <div ref={adminMenuRef} className="relative shrink-0">
+              <button
+                type="button"
+                aria-expanded={adminMenuOpen}
+                onClick={() => setAdminMenuOpen((prev) => !prev)}
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold text-[#12303A] transition-colors hover:bg-[#F4FAF9] hover:text-[var(--color-primary)]"
+              >
+                <span>Quản trị</span>
+                <NavCountBadge count={badges?.adminSupport} label="Quản trị CSKH" />
+                <ChevronDown className="h-3.5 w-3.5" />
+              </button>
+              {adminMenuOpen && (
+                <div className="absolute top-full left-0 z-40 mt-2 w-56 rounded-2xl border border-[#12303A]/12 bg-white p-1.5 shadow-lg">
+                  <NavLink to="/admin/support" className={mobileLinkClass + ' flex items-center justify-between'}>
+                    <span>CSKH &amp; Phản ánh</span>
+                    <NavCountBadge count={badges?.adminSupport} label="CSKH chưa đọc" />
+                  </NavLink>
+                  <NavLink to="/admin/branches" className={mobileLinkClass + ' block'}>
+                    Chi nhánh &amp; Cơ sở
+                  </NavLink>
+                  <NavLink to="/admin/vouchers" className={mobileLinkClass + ' block'}>
+                    Phiếu giảm giá
+                  </NavLink>
+                  <NavLink to="/admin/services" className={mobileLinkClass + ' block'}>
+                    Dịch vụ &amp; Ca
+                  </NavLink>
+                  <NavLink to="/staff/bookings" className={mobileLinkClass + ' flex items-center justify-between'}>
+                    <span>Lịch Groomer</span>
+                    <NavCountBadge count={badges?.staffBookings} label="Lịch Groomer" />
+                  </NavLink>
+                  <NavLink to="/shipper/orders" className={mobileLinkClass + ' flex items-center justify-between'}>
+                    <span>Đơn giao (Shipper)</span>
+                    <NavCountBadge count={badges?.shipperOrders} label="Đơn giao hàng" />
+                  </NavLink>
+                  <NavLink to="/admin/users" className={mobileLinkClass + ' block'}>
+                    Quản trị người dùng
+                  </NavLink>
+                  <div className="my-1 border-t border-[#12303A]/10" />
+                  <NavLink to="/" end className={mobileLinkClass + ' block'}>
+                    Trang chủ
+                  </NavLink>
+                  <NavLink to="/products" className={mobileLinkClass + ' block'}>
+                    Cửa hàng
+                  </NavLink>
+                  <NavLink to="/services" className={mobileLinkClass + ' block'}>
+                    Dịch vụ Spa
+                  </NavLink>
+                </div>
+              )}
+            </div>
           )}
         </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2">
           {isAuthenticated && <NotificationBell />}
 
-          <div className="hidden items-center gap-2.5 md:flex">
-            {!isAdminRoute && (
-              <button
-                type="button"
-                onClick={() => setEffectsEnabled(!effectsEnabled)}
-                title={effectsEnabled ? 'Tạm dừng tuyết rơi' : 'Bật hiệu ứng tuyết rơi'}
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
-              >
-                {effectsEnabled ? (
-                  <>
-                    <Pause className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                    <span>Tắt tuyết</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-3.5 w-3.5 text-[var(--color-accent)]" />
-                    <span>Bật tuyết</span>
-                  </>
-                )}
-              </button>
-            )}
-
+          <div className="hidden shrink-0 items-center gap-2 xl:flex">
             {isCustomer && (
               <Link
                 to="/cart"
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#12303A]/15 bg-white px-2.5 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
               >
-                <ShoppingCart className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                <ShoppingCart className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" />
                 <span>Giỏ hàng</span>
                 <span className="rounded-full bg-[var(--color-accent)] px-1.5 py-0.5 text-[10px] font-bold text-white">
                   {cartTotalQty}
@@ -178,15 +283,16 @@ export function Navbar() {
               <>
                 <Link
                   to="/profile"
-                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#12303A]/12 bg-[#F4FAF9] px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+                  title="Hồ sơ cá nhân"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#12303A]/12 bg-[#F4FAF9] px-2.5 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
                 >
                   {user.role === 'ADMIN' ? (
-                    <Shield className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    <Shield className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" />
                   ) : (
-                    <User className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    <User className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" />
                   )}
-                  <span className="max-w-[140px] truncate">{user.fullName}</span>
-                  <span className="rounded-full bg-[var(--color-badge)] px-2 py-0.5 text-[10px] font-bold text-[#12303A]">
+                  <span className="max-w-[110px] truncate">{user.fullName}</span>
+                  <span className="rounded-full bg-[var(--color-badge)] px-1.5 py-0.5 text-[10px] font-bold text-[#12303A]">
                     {user.role}
                   </span>
                 </Link>
@@ -194,9 +300,9 @@ export function Navbar() {
                   type="button"
                   disabled={loggingOut}
                   onClick={handleLogout}
-                  className="btn-press inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#12303A]/15 bg-white px-3.5 text-xs font-semibold text-[#12303A] hover:bg-[#FFF3F0] hover:text-[var(--color-accent)] disabled:opacity-60"
+                  className="btn-press inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A] hover:bg-[#FFF3F0] hover:text-[var(--color-accent)] disabled:opacity-60"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
+                  <LogOut className="h-3.5 w-3.5 shrink-0" />
                   <span>Đăng xuất</span>
                 </button>
               </>
@@ -204,13 +310,13 @@ export function Navbar() {
               <>
                 <Link
                   to="/login"
-                  className="inline-flex h-10 items-center justify-center rounded-xl border border-[#12303A]/15 bg-white px-4 text-sm font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+                  className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-[#12303A]/15 bg-white px-3.5 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
                 >
                   Đăng nhập
                 </Link>
                 <Link
                   to="/register"
-                  className="btn-press inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
+                  className="btn-press inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-[var(--color-primary)] px-3.5 text-xs font-semibold text-white"
                 >
                   Đăng ký
                 </Link>
@@ -222,7 +328,7 @@ export function Navbar() {
             type="button"
             aria-label="Mở menu điều hướng"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#12303A]/15 text-[#12303A] md:hidden"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#12303A]/15 text-[#12303A] xl:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -230,35 +336,45 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-[#12303A]/10 bg-white px-4 py-4 md:hidden">
-          <div className="flex flex-col gap-2">
-            <NavLink to="/" end className={navLinkClass} onClick={() => setMobileOpen(false)}>
+        <div className="border-t border-[#12303A]/10 bg-white px-4 py-4 xl:hidden">
+          <div className="flex flex-col gap-1.5">
+            <NavLink to="/" end className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
               Trang chủ
             </NavLink>
-            <NavLink to="/products" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+            <NavLink to="/products" className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
               Cửa hàng
             </NavLink>
-            <NavLink to="/services" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+            <NavLink to="/services" className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
               Dịch vụ Spa
             </NavLink>
             {isAuthenticated && (
-              <NavLink to="/profile" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+              <NavLink to="/profile" className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
                 Hồ sơ cá nhân
               </NavLink>
             )}
             {isCustomer && (
               <>
-                <NavLink to="/pets" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                <NavLink to="/pets" className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
                   Thú cưng của tôi
                 </NavLink>
-                <NavLink to="/bookings" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-                  Lịch Spa
+                <NavLink
+                  to="/bookings"
+                  className={mobileLinkClass + ' flex items-center justify-between'}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <span>Lịch Spa</span>
+                  <NavCountBadge count={badges?.customerBookings} label="Lịch Spa" />
                 </NavLink>
-                <NavLink to="/cart" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+                <NavLink to="/cart" className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
                   Giỏ hàng ({cartTotalQty})
                 </NavLink>
-                <NavLink to="/orders" className={navLinkClass} onClick={() => setMobileOpen(false)}>
-                  Đơn hàng
+                <NavLink
+                  to="/orders"
+                  className={mobileLinkClass + ' flex items-center justify-between'}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <span>Đơn hàng</span>
+                  <NavCountBadge count={badges?.customerOrders} label="Đơn hàng" />
                 </NavLink>
               </>
             )}
@@ -266,76 +382,103 @@ export function Navbar() {
               <>
                 <NavLink
                   to="/admin/catalog"
-                  className={navLinkClass}
+                  className={mobileLinkClass}
                   onClick={() => setMobileOpen(false)}
                 >
                   Sản phẩm
                 </NavLink>
                 <NavLink
                   to="/admin/inventory"
-                  className={navLinkClass}
+                  className={mobileLinkClass + ' flex items-center justify-between'}
                   onClick={() => setMobileOpen(false)}
                 >
-                  Tồn kho
+                  <span>Tồn kho</span>
+                  <NavCountBadge count={badges?.adminInventory} label="Tồn kho cảnh báo" />
                 </NavLink>
                 <NavLink
                   to="/admin/orders"
-                  className={navLinkClass}
+                  className={mobileLinkClass + ' flex items-center justify-between'}
                   onClick={() => setMobileOpen(false)}
                 >
-                  Đơn hàng
+                  <span>Đơn hàng</span>
+                  <NavCountBadge count={badges?.adminOrders} label="Đơn hàng cần xử lý" />
                 </NavLink>
                 <NavLink
                   to="/admin/bookings"
-                  className={navLinkClass}
+                  className={mobileLinkClass + ' flex items-center justify-between'}
                   onClick={() => setMobileOpen(false)}
                 >
-                  Lịch đặt Spa
+                  <span>Lịch đặt Spa</span>
+                  <NavCountBadge count={badges?.adminBookings} label="Lịch đặt Spa" />
                 </NavLink>
               </>
             )}
             {isGroomerOrAdmin && (
               <NavLink
                 to="/staff/bookings"
-                className={navLinkClass}
+                className={mobileLinkClass + ' flex items-center justify-between'}
                 onClick={() => setMobileOpen(false)}
               >
-                Lịch Groomer
+                <span>Lịch Groomer</span>
+                <NavCountBadge count={badges?.staffBookings} label="Lịch Groomer" />
+              </NavLink>
+            )}
+            {isShipperOrAdmin && (
+              <NavLink
+                to="/shipper/orders"
+                className={mobileLinkClass + ' flex items-center justify-between'}
+                onClick={() => setMobileOpen(false)}
+              >
+                <span>{isAdmin ? 'Đơn giao (Shipper)' : 'Giao hàng'}</span>
+                <NavCountBadge count={badges?.shipperOrders} label="Đơn giao hàng" />
               </NavLink>
             )}
             {isAdmin && (
               <>
                 <NavLink
                   to="/admin/dashboard"
-                  className={navLinkClass}
+                  className={mobileLinkClass}
                   onClick={() => setMobileOpen(false)}
                 >
                   Dashboard
                 </NavLink>
                 <NavLink
+                  to="/admin/support"
+                  className={mobileLinkClass + ' flex items-center justify-between'}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <span>CSKH &amp; Phản ánh</span>
+                  <NavCountBadge count={badges?.adminSupport} label="CSKH chưa đọc" />
+                </NavLink>
+                <NavLink
+                  to="/admin/branches"
+                  className={mobileLinkClass}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Chi nhánh &amp; Cơ sở
+                </NavLink>
+                <NavLink
+                  to="/admin/vouchers"
+                  className={mobileLinkClass}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Phiếu giảm giá
+                </NavLink>
+                <NavLink
                   to="/admin/services"
-                  className={navLinkClass}
+                  className={mobileLinkClass}
                   onClick={() => setMobileOpen(false)}
                 >
                   Dịch vụ &amp; Ca
                 </NavLink>
                 <NavLink
                   to="/admin/users"
-                  className={navLinkClass}
+                  className={mobileLinkClass}
                   onClick={() => setMobileOpen(false)}
                 >
                   Quản trị người dùng
                 </NavLink>
               </>
-            )}
-            {!isAdminRoute && (
-              <button
-                type="button"
-                onClick={() => setEffectsEnabled(!effectsEnabled)}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#12303A]/15 px-3 text-xs font-semibold text-[#12303A]"
-              >
-                {effectsEnabled ? 'Tắt tuyết rơi' : 'Bật tuyết rơi'}
-              </button>
             )}
             {isAuthenticated ? (
               <button

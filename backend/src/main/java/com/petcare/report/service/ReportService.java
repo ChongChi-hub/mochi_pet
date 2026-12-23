@@ -175,7 +175,7 @@ public class ReportService {
         LocalDate effectiveTo = to != null ? to : LocalDate.now(clock.withZone(VN_ZONE));
         LocalDate effectiveFrom = from != null ? from : effectiveTo.minusDays(DEFAULT_WINDOW_DAYS);
         if (effectiveFrom.isAfter(effectiveTo)) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "from date must not be after to date");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Ngày bắt đầu không được lớn hơn ngày kết thúc");
         }
         Instant start = effectiveFrom.atStartOfDay(VN_ZONE).toInstant();
         Instant end = effectiveTo.plusDays(1).atStartOfDay(VN_ZONE).toInstant();

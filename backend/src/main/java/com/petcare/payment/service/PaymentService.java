@@ -31,6 +31,7 @@ import com.petcare.payment.dto.PayosPaymentLinkResult;
 import com.petcare.payment.dto.PayosReturnResponse;
 import com.petcare.payment.dto.PayosWebhookRequest;
 import com.petcare.payment.dto.PayosWebhookResponse;
+import com.petcare.payment.dto.RefundBankInfoRequest;
 import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.user.domain.UserRole;
 import java.security.SecureRandom;
@@ -136,12 +137,12 @@ public class PaymentService {
     @Transactional
     public PayosCreateResponse createPayosPayment(Long userId, PayosCreateRequest request) {
         if (userId == null) {
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Authentication required");
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục");
         }
         String orderCode = request != null ? InputValidationSupport.normalizeOptionalText(request.orderCode()) : null;
         String bookingCode = request != null ? InputValidationSupport.normalizeOptionalText(request.bookingCode()) : null;
         if ((orderCode == null) == (bookingCode == null)) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Exactly one of orderCode or bookingCode is required");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Vui lòng cung cấp đúng một mã đơn hàng hoặc mã lịch hẹn");
         }
 
         if (orderCode != null) {
@@ -155,7 +156,7 @@ public class PaymentService {
      */
     public PayosReturnResponse verifyAndSyncReturn(Long orderCode, Boolean cancel) {
         if (orderCode == null || orderCode <= 0) {
-            return new PayosReturnResponse(false, false, "NOT_FOUND", null, null, null, null, "Payment transaction not found");
+            return new PayosReturnResponse(false, false, "NOT_FOUND", null, null, null, null, "Không tìm thấy giao dịch thanh toán");
         }
 
         String txnRef = String.valueOf(orderCode);
@@ -169,7 +170,7 @@ public class PaymentService {
                     null,
                     txnRef,
                     null,
-                    "Payment transaction not found"
+                    "Không tìm thấy giao dịch thanh toán"
             );
         }
 
@@ -186,7 +187,7 @@ public class PaymentService {
                         context.bookingCode(),
                         txnRef,
                         context.amount(),
-                        "PayOS payment link not found"
+                        "Không tìm thấy liên kết thanh toán PayOS"
                 );
             }
             throw ex;
@@ -206,7 +207,7 @@ public class PaymentService {
                     context.bookingCode(),
                     txnRef,
                     context.amount(),
-                    "Payment verified successfully"
+                    "Xác nhận thanh toán thành công"
             );
         }
 
@@ -221,14 +222,14 @@ public class PaymentService {
                     context.bookingCode(),
                     txnRef,
                     context.amount(),
-                    "Payment failed or cancelled (" + normalizedStatus + ")"
+                    "Thanh toán thất bại hoặc đã bị hủy (" + normalizedStatus + ")"
             );
         }
 
         // Only PayOS authoritative CANCELLED/EXPIRED status settles failure; cancel=true on PENDING stays non-mutating.
         String message = Boolean.TRUE.equals(cancel)
-                ? "Payment cancellation requested; awaiting gateway confirmation (" + normalizedStatus + ")"
-                : "Payment status is " + normalizedStatus;
+                ? "Đã ghi nhận yêu cầu hủy thanh toán, đang chờ xác nhận từ cổng thanh toán (" + normalizedStatus + ")"
+                : "Trạng thái thanh toán hiện tại: " + normalizedStatus;
         return new PayosReturnResponse(
                 true,
                 false,
@@ -249,13 +250,13 @@ public class PaymentService {
         if (payload == null
                 || payload.data() == null
                 || !payosService.verifyWebhookSignature(payload.data(), payload.signature())) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Invalid PayOS webhook signature");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Chữ ký webhook PayOS không hợp lệ");
         }
 
         Long orderCode = parsePositiveLong(payload.data().get("orderCode"));
         Long amount = parsePositiveLong(payload.data().get("amount"));
         if (orderCode == null || amount == null) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Invalid PayOS webhook payload");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Dữ liệu webhook PayOS không hợp lệ");
         }
 
         String txnRef = String.valueOf(orderCode);
@@ -294,29 +295,29 @@ public class PaymentService {
     ) {
         String normalizedCode = InputValidationSupport.normalizeOptionalText(bookingCode);
         if (normalizedCode == null) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Booking not found");
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn");
         }
 
         Booking booking = bookingRepository.findByCodeForUpdate(normalizedCode)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
 
         if (!ALLOWED_BALANCE_BOOKING_STATUSES.contains(booking.getStatus())) {
             throw new AppException(
                     ErrorCode.CONFLICT,
-                    "Booking balance cannot be collected in status: " + booking.getStatus()
+                    "Không thể thu phần tiền còn lại cho lịch hẹn ở trạng thái: " + booking.getStatus()
             );
         }
 
         if (request == null || request.provider() == null) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Payment provider is required");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Phương thức thanh toán không được để trống");
         }
         if (request.provider() == PaymentProvider.COD) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Only CASH or PAYOS is supported for booking balance");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Thanh toán phần còn lại của lịch hẹn chỉ hỗ trợ tiền mặt (CASH) hoặc PayOS");
         }
 
         long remaining = booking.getTotalAmount() - paymentRepository.sumSuccessfulAmountByBookingId(booking.getId());
         if (remaining <= 0) {
-            throw new AppException(ErrorCode.CONFLICT, "Booking balance is already fully paid");
+            throw new AppException(ErrorCode.CONFLICT, "Lịch hẹn đã được thanh toán đầy đủ");
         }
 
         markPendingPaymentsFailed(
@@ -366,11 +367,11 @@ public class PaymentService {
     public PaymentResponse getPayment(Long userId, UserRole role, String txnRef) {
         String normalizedTxnRef = InputValidationSupport.normalizeOptionalText(txnRef);
         if (normalizedTxnRef == null) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Payment not found");
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy giao dịch thanh toán");
         }
 
         Payment payment = paymentRepository.findByTxnRef(normalizedTxnRef)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Payment not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy giao dịch thanh toán"));
 
         boolean isStaff = role == UserRole.ADMIN || role == UserRole.SALES;
         boolean isOrderOwner = userId != null
@@ -380,10 +381,48 @@ public class PaymentService {
                 && payment.getBooking() != null
                 && payment.getBooking().getCustomer().getId().equals(userId);
         if (!isStaff && !isOrderOwner && !isBookingCustomer) {
-            throw new AppException(ErrorCode.FORBIDDEN, "Access denied");
+            throw new AppException(ErrorCode.FORBIDDEN, "Bạn không có quyền truy cập");
         }
 
         return PaymentResponse.from(payment);
+    }
+
+    /**
+     * Allows the owning customer to submit or update their refund destination bank account while a payment is {@code REFUND_PENDING}.
+     */
+    @Transactional
+    public PaymentResponse updateRefundBankInfo(Long userId, Long paymentId, RefundBankInfoRequest request) {
+        LockedPaymentContext context = lockParentAndPayment(paymentId);
+        Order order = context.order();
+        Booking booking = context.booking();
+        Payment payment = context.payment();
+
+        boolean isOrderOwner = userId != null
+                && order != null
+                && order.getUser().getId().equals(userId);
+        boolean isBookingCustomer = userId != null
+                && booking != null
+                && booking.getCustomer().getId().equals(userId);
+        if (!isOrderOwner && !isBookingCustomer) {
+            throw new AppException(
+                    ErrorCode.FORBIDDEN,
+                    "Bạn không có quyền cập nhật thông tin hoàn tiền cho giao dịch này"
+            );
+        }
+
+        if (payment.getStatus() != PaymentStatus.REFUND_PENDING) {
+            throw new AppException(
+                    ErrorCode.CONFLICT,
+                    "Chỉ có thể cập nhật tài khoản nhận hoàn tiền khi giao dịch đang chờ hoàn tiền"
+            );
+        }
+
+        PaymentRefundSupport.applyRefundBankInfo(payment, request, Instant.now(clock));
+        Payment saved = paymentRepository.saveAndFlush(payment);
+        if (order != null || booking != null) {
+            eventPublisher.publishEvent(PaymentRefundSupport.buildRefundBankUpdatedAlert(order, booking, saved));
+        }
+        return PaymentResponse.from(saved);
     }
 
     /**
@@ -391,35 +430,20 @@ public class PaymentService {
      */
     @Transactional
     public PaymentResponse confirmRefund(Long paymentId) {
-        if (paymentId == null) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Payment not found");
-        }
-
-        // Lock parent (Order or Booking) before Payment to enforce canonical lock order.
-        Long orderId = paymentRepository.findOrderIdById(paymentId).orElse(null);
-        Long bookingId = orderId == null ? paymentRepository.findBookingIdById(paymentId).orElse(null) : null;
-
-        Order order = null;
-        Booking booking = null;
-        if (orderId != null) {
-            order = orderRepository.findByIdForUpdate(orderId)
-                    .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Order not found"));
-        } else if (bookingId != null) {
-            booking = bookingRepository.findByIdForUpdate(bookingId)
-                    .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
-        }
-
-        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Payment not found"));
+        LockedPaymentContext context = lockParentAndPayment(paymentId);
+        Order order = context.order();
+        Booking booking = context.booking();
+        Payment payment = context.payment();
 
         if (payment.getStatus() != PaymentStatus.REFUND_PENDING) {
             throw new AppException(
                     ErrorCode.CONFLICT,
-                    "Payment cannot be refunded from status: " + payment.getStatus()
+                    "Không thể hoàn tiền cho giao dịch ở trạng thái: " + payment.getStatus()
             );
         }
 
         payment.setStatus(PaymentStatus.REFUNDED);
+        payment.setRefundedAt(Instant.now(clock));
         if (order != null) {
             order.setPaymentStatus(OrderPaymentStatus.REFUNDED);
             orderRepository.saveAndFlush(order);
@@ -442,20 +466,47 @@ public class PaymentService {
         return PaymentResponse.from(saved);
     }
 
+    private LockedPaymentContext lockParentAndPayment(Long paymentId) {
+        if (paymentId == null) {
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy giao dịch thanh toán");
+        }
+
+        // Lock parent (Order or Booking) before Payment to enforce canonical lock order.
+        Long orderId = paymentRepository.findOrderIdById(paymentId).orElse(null);
+        Long bookingId = orderId == null ? paymentRepository.findBookingIdById(paymentId).orElse(null) : null;
+
+        Order order = null;
+        Booking booking = null;
+        if (orderId != null) {
+            order = orderRepository.findByIdForUpdate(orderId)
+                    .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng"));
+        } else if (bookingId != null) {
+            booking = bookingRepository.findByIdForUpdate(bookingId)
+                    .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
+        }
+
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy giao dịch thanh toán"));
+        return new LockedPaymentContext(order, booking, payment);
+    }
+
+    private record LockedPaymentContext(Order order, Booking booking, Payment payment) {
+    }
+
     private PayosCreateResponse createOrderPayosPayment(Long userId, String orderCode) {
         Order order = orderRepository.findByCodeForUpdate(orderCode)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Order not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng"));
         if (!order.getUser().getId().equals(userId)) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Order not found");
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng");
         }
 
         if (order.getPaymentMethod() != PaymentMethod.PAYOS
                 || order.getStatus() != OrderStatus.PENDING_PAYMENT
                 || order.getPaymentStatus() != OrderPaymentStatus.PENDING) {
-            throw new AppException(ErrorCode.CONFLICT, "Order is not eligible for PayOS payment");
+            throw new AppException(ErrorCode.CONFLICT, "Đơn hàng không đủ điều kiện thanh toán qua PayOS");
         }
         if (order.getTotal() == null || order.getTotal() <= 0) {
-            throw new AppException(ErrorCode.CONFLICT, "Order total must be positive");
+            throw new AppException(ErrorCode.CONFLICT, "Tổng tiền đơn hàng phải lớn hơn 0");
         }
 
         markPendingPaymentsFailed(paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.getId()), null);
@@ -490,19 +541,19 @@ public class PaymentService {
 
     private PayosCreateResponse createBookingDepositPayosPayment(Long userId, String bookingCode) {
         Booking booking = bookingRepository.findByCodeForUpdate(bookingCode)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
         if (!booking.getCustomer().getId().equals(userId)) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Booking not found");
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn");
         }
 
         Instant now = Instant.now(clock);
         if (booking.getStatus() != BookingStatus.PENDING_DEPOSIT
                 || booking.getHoldExpiresAt() == null
                 || booking.getHoldExpiresAt().isBefore(now)) {
-            throw new AppException(ErrorCode.CONFLICT, "Booking is not eligible for deposit payment");
+            throw new AppException(ErrorCode.CONFLICT, "Lịch hẹn không đủ điều kiện thanh toán tiền cọc");
         }
         if (booking.getDepositAmount() == null || booking.getDepositAmount() <= 0) {
-            throw new AppException(ErrorCode.CONFLICT, "Booking deposit amount must be positive");
+            throw new AppException(ErrorCode.CONFLICT, "Số tiền đặt cọc lịch hẹn phải lớn hơn 0");
         }
 
         markPendingPaymentsFailed(
@@ -567,7 +618,7 @@ public class PaymentService {
         }
 
         if (expectedAmount != null && !expectedAmount.equals(payment.getAmount())) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "PayOS webhook amount mismatch");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Số tiền trong webhook PayOS không khớp với giao dịch");
         }
 
         if (order != null) {
@@ -610,6 +661,7 @@ public class PaymentService {
             orderRepository.saveAndFlush(order);
 
             String note = "Hủy/thất bại thanh toán PayOS (" + (failureReason != null ? failureReason : "unknown") + ")";
+            orderService.releaseVoucherForOrder(order);
             orderService.restoreStockForOrder(order, order.getUser(), note);
             publishOrderNotification(
                     order,
@@ -758,7 +810,7 @@ public class PaymentService {
         try {
             return objectMapper.writeValueAsString(value);
         } catch (JsonProcessingException ex) {
-            throw new AppException(ErrorCode.INTERNAL_ERROR, "Failed to serialize PayOS payload");
+            throw new AppException(ErrorCode.INTERNAL_ERROR, "Không thể xử lý dữ liệu PayOS");
         }
     }
 

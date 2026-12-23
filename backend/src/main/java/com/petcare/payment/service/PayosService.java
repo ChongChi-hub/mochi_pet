@@ -163,12 +163,12 @@ public class PayosService {
             log.error("Failed to create PayOS payment link for orderCode={}", orderCode, ex);
             throw new AppException(
                     ErrorCode.BAD_GATEWAY,
-                    "Failed to communicate with PayOS gateway"
+                    "Không thể kết nối tới cổng thanh toán PayOS"
             );
         }
 
         if (response == null) {
-            throw new AppException(ErrorCode.BAD_GATEWAY, "Failed to create PayOS payment link: empty response");
+            throw new AppException(ErrorCode.BAD_GATEWAY, "Không thể tạo liên kết thanh toán PayOS: phản hồi trống");
         }
 
         String code = textOrNull(response.get("code"));
@@ -179,7 +179,7 @@ public class PayosService {
                 || checkoutUrl == null || checkoutUrl.isBlank()) {
             throw new AppException(
                     ErrorCode.BAD_GATEWAY,
-                    "Failed to create PayOS payment link: code=" + code + ", desc=" + desc
+                    "Không thể tạo liên kết thanh toán PayOS: mã lỗi=" + code + ", mô tả=" + desc
             );
         }
 
@@ -214,18 +214,18 @@ public class PayosService {
         } catch (HttpClientErrorException.NotFound ex) {
             throw new AppException(
                     ErrorCode.NOT_FOUND,
-                    "PayOS payment link not found for orderCode: " + orderCode
+                    "Không tìm thấy liên kết thanh toán PayOS cho mã giao dịch: " + orderCode
             );
         } catch (RestClientException ex) {
             log.error("Failed to query PayOS payment link for orderCode={}", orderCode, ex);
             throw new AppException(
                     ErrorCode.BAD_GATEWAY,
-                    "Failed to communicate with PayOS gateway"
+                    "Không thể kết nối tới cổng thanh toán PayOS"
             );
         }
 
         if (response == null) {
-            throw new AppException(ErrorCode.BAD_GATEWAY, "Failed to query PayOS payment link: empty response");
+            throw new AppException(ErrorCode.BAD_GATEWAY, "Không thể tra cứu liên kết thanh toán PayOS: phản hồi trống");
         }
 
         String code = textOrNull(response.get("code"));
@@ -233,7 +233,7 @@ public class PayosService {
         if ("404".equals(code) || "101".equals(code)) {
             throw new AppException(
                     ErrorCode.NOT_FOUND,
-                    "PayOS payment link not found for orderCode: " + orderCode
+                    "Không tìm thấy liên kết thanh toán PayOS cho mã giao dịch: " + orderCode
             );
         }
 
@@ -241,7 +241,7 @@ public class PayosService {
         if (!"00".equals(code) || dataNode == null || dataNode.isNull()) {
             throw new AppException(
                     ErrorCode.BAD_GATEWAY,
-                    "Failed to query PayOS payment link: code=" + code + ", desc=" + desc
+                    "Không thể tra cứu liên kết thanh toán PayOS: mã lỗi=" + code + ", mô tả=" + desc
             );
         }
 
@@ -267,7 +267,7 @@ public class PayosService {
             byte[] digest = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
             return HEX_FORMAT.formatHex(digest);
         } catch (GeneralSecurityException ex) {
-            throw new AppException(ErrorCode.INTERNAL_ERROR, "Failed to compute PayOS HMAC signature");
+            throw new AppException(ErrorCode.INTERNAL_ERROR, "Không thể tạo chữ ký bảo mật PayOS");
         }
     }
 
@@ -282,7 +282,7 @@ public class PayosService {
             try {
                 return objectMapper.writeValueAsString(value);
             } catch (JsonProcessingException ex) {
-                throw new AppException(ErrorCode.INTERNAL_ERROR, "Failed to serialize PayOS webhook field");
+                throw new AppException(ErrorCode.INTERNAL_ERROR, "Không thể xử lý trường dữ liệu webhook PayOS");
             }
         }
         String text = String.valueOf(value);
@@ -321,7 +321,7 @@ public class PayosService {
         if (value == null || value.isBlank()) {
             throw new AppException(
                     ErrorCode.INTERNAL_ERROR,
-                    "PayOS configuration is incomplete: missing " + propertyName
+                    "Cấu hình PayOS chưa đầy đủ: thiếu " + propertyName
             );
         }
         return value.trim();

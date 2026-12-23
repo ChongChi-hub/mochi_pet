@@ -250,6 +250,66 @@ class UserIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void addresses_saveUpdateAndValidateOptionalCoordinates() throws Exception {
+        AuthTokens customer = registerCustomer("addr.coords@petcare.local", "Coord Owner", "0901223344");
+
+        MvcResult createResult = mockMvc.perform(post("/api/v1/users/me/addresses")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customer.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "receiverName", "Coord Owner",
+                                "phone", "0901223344",
+                                "province", "Ho Chi Minh",
+                                "district", "District 1",
+                                "ward", "Ben Nghe",
+                                "street", "45 Nguyen Hue",
+                                "isDefault", true,
+                                "latitude", 10.7756,
+                                "longitude", 106.7019
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.latitude").value(10.7756))
+                .andExpect(jsonPath("$.data.longitude").value(106.7019))
+                .andReturn();
+        long addressId = objectMapper.readTree(createResult.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        mockMvc.perform(put("/api/v1/users/me/addresses/" + addressId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customer.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "receiverName", "Coord Owner",
+                                "phone", "0901223344",
+                                "province", "Ho Chi Minh",
+                                "district", "District 7",
+                                "ward", "Tan Phu",
+                                "street", "100 Nguyen Van Linh",
+                                "isDefault", true,
+                                "latitude", 10.7295,
+                                "longitude", 106.7218
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.latitude").value(10.7295))
+                .andExpect(jsonPath("$.data.longitude").value(106.7218));
+
+        mockMvc.perform(post("/api/v1/users/me/addresses")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customer.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "receiverName", "Bad Coord",
+                                "phone", "0901223344",
+                                "province", "Ho Chi Minh",
+                                "district", "District 1",
+                                "ward", "Ben Nghe",
+                                "street", "1 Le Loi",
+                                "latitude", 91.0,
+                                "longitude", 106.7
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
     void adminUsers_nonAdminRolesReturn403JsonEnvelope() throws Exception {
         AuthTokens customer = registerCustomer("rbac.customer@petcare.local", "Customer", "0901000010");
         createUserDirectly("rbac.sales@petcare.local", "StaffPass123!", "Sales", UserRole.SALES);

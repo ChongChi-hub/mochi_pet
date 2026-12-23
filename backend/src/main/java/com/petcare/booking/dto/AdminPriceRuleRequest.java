@@ -12,30 +12,30 @@ import java.math.BigDecimal;
  * Admin request payload for creating or updating a service weight/species pricing rule.
  */
 public record AdminPriceRuleRequest(
-        @NotNull(message = "Service ID is required")
+        @NotNull(message = "Mã dịch vụ không được để trống")
         Long serviceId,
 
-        @NotNull(message = "Species is required")
+        @NotNull(message = "Loài thú cưng không được để trống")
         PriceRuleSpecies species,
 
-        @NotNull(message = "Minimum weight is required")
-        @DecimalMin(value = "0.00", message = "Minimum weight must be >= 0.00")
-        @DecimalMax(value = "999.99", message = "Weight must not exceed 999.99 kg")
-        @Digits(integer = 3, fraction = 2, message = "Weight must have at most 3 integer digits and 2 decimals")
+        @NotNull(message = "Cân nặng tối thiểu không được để trống")
+        @DecimalMin(value = "0.00", message = "Cân nặng tối thiểu phải lớn hơn hoặc bằng 0.00 kg")
+        @DecimalMax(value = "999.99", message = "Cân nặng không được vượt quá 999.99 kg")
+        @Digits(integer = 3, fraction = 2, message = "Cân nặng chỉ được có tối đa 3 chữ số phần nguyên và 2 chữ số thập phân")
         BigDecimal minWeightKg,
 
-        @NotNull(message = "Maximum weight is required")
-        @DecimalMin(value = "0.00", message = "Maximum weight must be >= 0.00")
-        @DecimalMax(value = "999.99", message = "Weight must not exceed 999.99 kg")
-        @Digits(integer = 3, fraction = 2, message = "Weight must have at most 3 integer digits and 2 decimals")
+        @NotNull(message = "Cân nặng tối đa không được để trống")
+        @DecimalMin(value = "0.00", message = "Cân nặng tối đa phải lớn hơn hoặc bằng 0.00 kg")
+        @DecimalMax(value = "999.99", message = "Cân nặng không được vượt quá 999.99 kg")
+        @Digits(integer = 3, fraction = 2, message = "Cân nặng chỉ được có tối đa 3 chữ số phần nguyên và 2 chữ số thập phân")
         BigDecimal maxWeightKg,
 
-        @NotNull(message = "Price is required")
-        @Min(value = 0, message = "Price must be >= 0")
+        @NotNull(message = "Giá dịch vụ không được để trống")
+        @Min(value = 0, message = "Giá dịch vụ phải lớn hơn hoặc bằng 0")
         Long price,
 
-        @NotNull(message = "Duration minutes is required")
-        @Min(value = 1, message = "Duration minutes must be >= 1")
+        @NotNull(message = "Thời lượng thực hiện không được để trống")
+        @Min(value = 1, message = "Thời lượng thực hiện phải từ 1 phút trở lên")
         Integer durationMinutes
 ) {
 }

@@ -327,4 +327,146 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
         assertThat(payosProperties.getReturnUrl()).contains("payos-return");
         assertThat(payosProperties.getCancelUrl()).contains("payos-return");
     }
+
+    @Test
+    @Transactional
+    void v15MigrationSupportsShipperRoleReadyForShippingStatusColumnsAndIndexes() {
+        List<String> versions = jdbcTemplate.queryForList(
+                "SELECT version FROM flyway_schema_history WHERE success = true ORDER BY installed_rank",
+                String.class
+        );
+        assertThat(versions).contains("15");
+
+        List<String> orderColumns = jdbcTemplate.queryForList(
+                """
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'orders'
+                  AND column_name IN ('shipper_id', 'shipper_assigned_at', 'delivered_at')
+                """,
+                String.class
+        );
+        assertThat(orderColumns).containsExactlyInAnyOrder(
+                "shipper_id",
+                "shipper_assigned_at",
+                "delivered_at"
+        );
+
+        List<String> indexes = jdbcTemplate.queryForList(
+                """
+                SELECT indexname FROM pg_indexes
+                WHERE schemaname = 'public'
+                  AND indexname IN ('idx_orders_ready_for_shipping', 'idx_orders_shipper_status_created')
+                """,
+                String.class
+        );
+        assertThat(indexes).containsExactlyInAnyOrder(
+                "idx_orders_ready_for_shipping",
+                "idx_orders_shipper_status_created"
+        );
+
+        User customer = new User();
+        customer.setEmail("v15.customer@petcare.local");
+        customer.setPasswordHash(passwordEncoder.encode("Password123!"));
+        customer.setFullName("V15 Customer");
+        customer.setRole(UserRole.CUSTOMER);
+        customer.setStatus(UserStatus.ACTIVE);
+        customer = userRepository.saveAndFlush(customer);
+
+        User shipper = new User();
+        shipper.setEmail("v15.shipper@petcare.local");
+        shipper.setPasswordHash(passwordEncoder.encode("Password123!"));
+        shipper.setFullName("V15 Shipper");
+        shipper.setRole(UserRole.SHIPPER);
+        shipper.setStatus(UserStatus.ACTIVE);
+        shipper = userRepository.saveAndFlush(shipper);
+
+        Order order = new Order();
+        order.setCode("MP-V15-SHIP-01");
+        order.setUser(customer);
+        order.setStatus(OrderStatus.READY_FOR_SHIPPING);
+        order.setSubtotal(100_000L);
+        order.setShippingFee(30_000L);
+        order.setDiscount(0L);
+        order.setTotal(130_000L);
+        order.setReceiverName("Nguoi Nhan");
+        order.setReceiverPhone("0901234567");
+        order.setShippingAddress("123 Le Loi");
+        order.setPaymentMethod(PaymentMethod.COD);
+        order.setPaymentStatus(OrderPaymentStatus.PENDING);
+        order.setShipper(shipper);
+        order.setShipperAssignedAt(Instant.now());
+        order = orderRepository.saveAndFlush(order);
+
+        entityManager.clear();
+
+        Order reloaded = orderRepository.findByCode("MP-V15-SHIP-01").orElseThrow();
+        assertThat(reloaded.getStatus()).isEqualTo(OrderStatus.READY_FOR_SHIPPING);
+        assertThat(reloaded.getShipper().getId()).isEqualTo(shipper.getId());
+        assertThat(reloaded.getShipperAssignedAt()).isNotNull();
+    }
+
+    @Test
+    void v16MigrationSupportsDeliveryFailedStatusColumnsAndAttemptCountConstraint() {
+        List<String> versions = jdbcTemplate.queryForList(
+                "SELECT version FROM flyway_schema_history WHERE success = true ORDER BY installed_rank",
+                String.class
+        );
+        assertThat(versions).contains("16");
+
+        List<String> orderColumns = jdbcTemplate.queryForList(
+                """
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'orders'
+                  AND column_name IN ('delivery_failure_reason', 'delivery_failed_at', 'delivery_attempt_count')
+                """,
+                String.class
+        );
+        assertThat(orderColumns).containsExactlyInAnyOrder(
+                "delivery_failure_reason",
+                "delivery_failed_at",
+                "delivery_attempt_count"
+        );
+
+        Long userId = jdbcTemplate.queryForObject("SELECT id FROM users ORDER BY id LIMIT 1", Long.class);
+
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                """
+                INSERT INTO orders (
+                    code, user_id, status, subtotal, shipping_fee, discount, total,
+                    receiver_name, receiver_phone, shipping_address, payment_method, payment_status,
+                    delivery_attempt_count
+                ) VALUES (
+                    'ORD-BAD-ATTEMPT', ?, 'DELIVERY_FAILED', 100000, 0, 0, 100000,
+                    'Test', '0900000000', '123 Le Loi', 'COD', 'PENDING', -1
+                )
+                """,
+                userId
+        )).isInstanceOf(DataIntegrityViolationException.class);
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO orders (
+                    code, user_id, status, subtotal, shipping_fee, discount, total,
+                    receiver_name, receiver_phone, shipping_address, payment_method, payment_status,
+                    delivery_failure_reason, delivery_failed_at, delivery_attempt_count
+                ) VALUES (
+                    'ORD-V16-OK', ?, 'DELIVERY_FAILED', 100000, 0, 0, 100000,
+                    'Test', '0900000000', '123 Le Loi', 'COD', 'PENDING',
+                    'Khach khong nghe may', NOW(), 1
+                )
+                """,
+                userId
+        );
+        try {
+            Order reloaded = orderRepository.findByCode("ORD-V16-OK").orElseThrow();
+            assertThat(reloaded.getStatus()).isEqualTo(OrderStatus.DELIVERY_FAILED);
+            assertThat(reloaded.getDeliveryFailureReason()).isEqualTo("Khach khong nghe may");
+            assertThat(reloaded.getDeliveryFailedAt()).isNotNull();
+            assertThat(reloaded.getDeliveryAttemptCount()).isEqualTo(1);
+        } finally {
+            jdbcTemplate.update("DELETE FROM orders WHERE code = 'ORD-V16-OK'");
+        }
+    }
 }

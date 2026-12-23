@@ -95,7 +95,7 @@ public class PetService {
     public PetResponse createPet(AuthPrincipal principal, PetRequest request) {
         petAccessPolicy.requirePrincipal(principal);
         User owner = userRepository.findById(principal.userId())
-                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Authentication required"));
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục"));
 
         List<String> normalizedTags = validateAndNormalizeRequest(request);
 
@@ -119,7 +119,7 @@ public class PetService {
     @Transactional
     public PetResponse updateAvatar(Long petId, AuthPrincipal principal, PetAvatarRequest request) {
         Pet pet = petAccessPolicy.requireOwnedPet(petId, principal);
-        String validatedUrl = InputValidationSupport.validateHttpUrl(request.avatarUrl(), "Avatar URL");
+        String validatedUrl = InputValidationSupport.validateHttpUrl(request.avatarUrl(), "URL ảnh đại diện");
         pet.setAvatarUrl(validatedUrl);
         return PetResponse.from(petRepository.save(pet));
     }
@@ -142,7 +142,7 @@ public class PetService {
 
     private void validateBirthDate(LocalDate birthDate) {
         if (birthDate != null && birthDate.isAfter(LocalDate.now(clock))) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Birth date cannot be in the future");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Ngày sinh không được ở trong tương lai");
         }
     }
 
@@ -151,7 +151,7 @@ public class PetService {
             return;
         }
         if (weightKg.compareTo(BigDecimal.ZERO) <= 0 || weightKg.compareTo(MAX_WEIGHT_KG) > 0) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Weight must be greater than 0 and at most 150.00 kg");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Cân nặng phải lớn hơn 0 và không vượt quá 150.00 kg");
         }
     }
 

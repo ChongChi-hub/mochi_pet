@@ -5,6 +5,7 @@ import com.petcare.order.domain.OrderStatus;
 import com.petcare.order.domain.PaymentMethod;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -49,4 +50,10 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
             PaymentMethod paymentMethod,
             Instant cutoff
     );
+
+    long countByStatusIn(Collection<OrderStatus> statuses);
+
+    long countByStatusAndShipperIsNull(OrderStatus status);
+
+    long countByStatusAndShipperId(OrderStatus status, Long shipperId);
 }

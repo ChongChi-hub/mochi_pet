@@ -1,5 +1,6 @@
 import { api } from './api'
 import type { ApiMeta, ApiResponse } from '../types/auth'
+import type { RefundBankInfoRequest } from '../types/commerce'
 import type {
   AdminListBookingsParams,
   AdminPriceRuleRequest,
@@ -93,10 +94,14 @@ export const bookingApi = {
     return res.data.data
   },
 
-  async cancelCustomerBooking(code: string): Promise<BookingDetail> {
-    const res = await api.post<ApiResponse<BookingDetail>>(
-      `/bookings/${encodeURIComponent(code)}/cancel`,
-    )
+  async cancelCustomerBooking(
+    code: string,
+    refundBankInfo?: RefundBankInfoRequest,
+  ): Promise<BookingDetail> {
+    const url = `/bookings/${encodeURIComponent(code)}/cancel`
+    const res = refundBankInfo
+      ? await api.post<ApiResponse<BookingDetail>>(url, refundBankInfo)
+      : await api.post<ApiResponse<BookingDetail>>(url)
     return res.data.data
   },
 

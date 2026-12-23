@@ -11,7 +11,7 @@ public record PayosCreateRequest(
         String bookingCode
 ) {
     @JsonIgnore
-    @AssertTrue(message = "Exactly one of orderCode or bookingCode is required")
+    @AssertTrue(message = "Vui lòng cung cấp đúng một mã đơn hàng hoặc mã lịch hẹn")
     public boolean isTargetValid() {
         boolean hasOrder = orderCode != null && !orderCode.isBlank();
         boolean hasBooking = bookingCode != null && !bookingCode.isBlank();

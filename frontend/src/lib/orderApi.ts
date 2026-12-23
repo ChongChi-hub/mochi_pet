@@ -7,12 +7,27 @@ import type {
   OrderDetailResponse,
   OrderStatus,
   OrderSummaryResponse,
+  RefundBankInfoRequest,
+  ShipperListOrdersParams,
+  ShipperOrderScope,
+  ShippingQuoteRequest,
+  ShippingQuoteResponse,
 } from '../types/commerce'
+
+export type { ShipperOrderScope }
 
 /**
  * Customer and staff order REST client.
  */
 export const orderApi = {
+  async quoteShipping(payload: ShippingQuoteRequest): Promise<ShippingQuoteResponse> {
+    const res = await api.post<ApiResponse<ShippingQuoteResponse>>(
+      '/orders/shipping-quote',
+      payload,
+    )
+    return res.data.data
+  },
+
   async checkout(payload: CheckoutRequest): Promise<OrderDetailResponse> {
     const res = await api.post<ApiResponse<OrderDetailResponse>>('/orders/checkout', payload)
     return res.data.data
@@ -45,10 +60,14 @@ export const orderApi = {
     return res.data.data
   },
 
-  async cancelOrder(code: string): Promise<OrderDetailResponse> {
-    const res = await api.post<ApiResponse<OrderDetailResponse>>(
-      `/orders/${encodeURIComponent(code)}/cancel`,
-    )
+  async cancelOrder(
+    code: string,
+    refundBankInfo?: RefundBankInfoRequest,
+  ): Promise<OrderDetailResponse> {
+    const url = `/orders/${encodeURIComponent(code)}/cancel`
+    const res = refundBankInfo
+      ? await api.post<ApiResponse<OrderDetailResponse>>(url, refundBankInfo)
+      : await api.post<ApiResponse<OrderDetailResponse>>(url)
     return res.data.data
   },
 
@@ -88,6 +107,75 @@ export const orderApi = {
     const res = await api.put<ApiResponse<OrderDetailResponse>>(
       `/admin/orders/${encodeURIComponent(code)}/status`,
       { status },
+    )
+    return res.data.data
+  },
+
+  async listShipperOrders(
+    params: ShipperListOrdersParams = {},
+  ): Promise<{ items: OrderSummaryResponse[]; meta: ApiMeta }> {
+    const res = await api.get<ApiResponse<OrderSummaryResponse[]>>('/shipper/orders', {
+      params: {
+        scope: params.scope ?? 'AVAILABLE',
+        status: params.status || undefined,
+        q: params.q?.trim() || undefined,
+        page: params.page ?? 0,
+        size: params.size ?? 20,
+      },
+    })
+    return {
+      items: res.data.data,
+      meta: res.data.meta ?? {
+        page: params.page ?? 0,
+        size: params.size ?? 20,
+        total: res.data.data.length,
+      },
+    }
+  },
+
+  async getShipperOrder(code: string): Promise<OrderDetailResponse> {
+    const res = await api.get<ApiResponse<OrderDetailResponse>>(
+      `/shipper/orders/${encodeURIComponent(code)}`,
+    )
+    return res.data.data
+  },
+
+  async acceptShipperOrder(code: string): Promise<OrderDetailResponse> {
+    const res = await api.post<ApiResponse<OrderDetailResponse>>(
+      `/shipper/orders/${encodeURIComponent(code)}/accept`,
+    )
+    return res.data.data
+  },
+
+  async completeShipperOrder(code: string): Promise<OrderDetailResponse> {
+    const res = await api.post<ApiResponse<OrderDetailResponse>>(
+      `/shipper/orders/${encodeURIComponent(code)}/complete`,
+    )
+    return res.data.data
+  },
+
+  async failShipperOrder(code: string, reason: string): Promise<OrderDetailResponse> {
+    const res = await api.post<ApiResponse<OrderDetailResponse>>(
+      `/shipper/orders/${encodeURIComponent(code)}/fail`,
+      { reason },
+    )
+    return res.data.data
+  },
+
+  async redeliverShipperOrder(code: string): Promise<OrderDetailResponse> {
+    const res = await api.post<ApiResponse<OrderDetailResponse>>(
+      `/shipper/orders/${encodeURIComponent(code)}/redeliver`,
+    )
+    return res.data.data
+  },
+
+  async updateShipperLocation(
+    code: string,
+    payload: { latitude: number; longitude: number },
+  ): Promise<OrderDetailResponse> {
+    const res = await api.post<ApiResponse<OrderDetailResponse>>(
+      `/shipper/orders/${encodeURIComponent(code)}/location`,
+      payload,
     )
     return res.data.data
   },

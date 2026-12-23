@@ -132,7 +132,7 @@ public class AuthService {
     public RegisterOtpResponse register(RegisterRequest request) {
         String normalizedEmail = normalizeEmail(request.email());
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw new AppException(ErrorCode.EMAIL_EXISTS, "Email is already registered");
+            throw new AppException(ErrorCode.EMAIL_EXISTS, "Email đã được đăng ký");
         }
 
         Instant now = clock.instant();
@@ -142,7 +142,7 @@ public class AuthService {
         if (existing != null
                 && !existing.getExpiresAt().isBefore(now)
                 && existing.getLastSentAt().plusSeconds(OTP_RESEND_COOLDOWN_SECONDS).isAfter(now)) {
-            throw new AppException(ErrorCode.RATE_LIMITED, "Please wait before requesting another OTP");
+            throw new AppException(ErrorCode.RATE_LIMITED, "Vui lòng đợi trước khi yêu cầu mã OTP mới");
         }
 
         registrationOtpRepository.consumeAllActiveByEmail(normalizedEmail, now);
@@ -182,7 +182,7 @@ public class AuthService {
                 return new VerifyOutcome.Failure(
                         ErrorCode.TOKEN_INVALID,
                         HttpStatus.BAD_REQUEST,
-                        "Invalid or expired OTP"
+                        "Mã OTP không hợp lệ hoặc đã hết hạn"
                 );
             }
 
@@ -192,7 +192,7 @@ public class AuthService {
                 return new VerifyOutcome.Failure(
                         ErrorCode.RATE_LIMITED,
                         HttpStatus.TOO_MANY_REQUESTS,
-                        "Too many failed OTP attempts. Please request a new code"
+                        "Bạn đã nhập sai mã OTP quá nhiều lần. Vui lòng yêu cầu mã mới"
                 );
             }
 
@@ -205,14 +205,14 @@ public class AuthService {
                     return new VerifyOutcome.Failure(
                             ErrorCode.RATE_LIMITED,
                             HttpStatus.TOO_MANY_REQUESTS,
-                            "Too many failed OTP attempts. Please request a new code"
+                            "Bạn đã nhập sai mã OTP quá nhiều lần. Vui lòng yêu cầu mã mới"
                     );
                 }
                 registrationOtpRepository.saveAndFlush(pending);
                 return new VerifyOutcome.Failure(
                         ErrorCode.VALIDATION_ERROR,
                         HttpStatus.BAD_REQUEST,
-                        "Invalid OTP code"
+                        "Mã OTP không chính xác"
                 );
             }
 
@@ -222,7 +222,7 @@ public class AuthService {
                 return new VerifyOutcome.Failure(
                         ErrorCode.EMAIL_EXISTS,
                         HttpStatus.CONFLICT,
-                        "Email is already registered"
+                        "Email đã được đăng ký"
                 );
             }
 
@@ -240,7 +240,7 @@ public class AuthService {
             try {
                 user = userRepository.saveAndFlush(user);
             } catch (DataIntegrityViolationException ex) {
-                throw new AppException(ErrorCode.EMAIL_EXISTS, "Email is already registered");
+                throw new AppException(ErrorCode.EMAIL_EXISTS, "Email đã được đăng ký");
             }
 
             return new VerifyOutcome.Success(issueAuthResponse(user));
@@ -256,22 +256,22 @@ public class AuthService {
     public RegisterOtpResponse resendRegistrationOtp(ResendRegistrationOtpRequest request) {
         String normalizedEmail = normalizeEmail(request.email());
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw new AppException(ErrorCode.EMAIL_EXISTS, "Email is already registered");
+            throw new AppException(ErrorCode.EMAIL_EXISTS, "Email đã được đăng ký");
         }
 
         Instant now = clock.instant();
         RegistrationOtp pending = registrationOtpRepository
                 .findLatestActiveByEmailForUpdate(normalizedEmail)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "No pending registration found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy yêu cầu đăng ký đang chờ xác thực"));
 
         if (pending.getLastSentAt().plusSeconds(OTP_RESEND_COOLDOWN_SECONDS).isAfter(now)) {
-            throw new AppException(ErrorCode.RATE_LIMITED, "Please wait before requesting another OTP");
+            throw new AppException(ErrorCode.RATE_LIMITED, "Vui lòng đợi trước khi yêu cầu mã OTP mới");
         }
 
         if (pending.getResendCount() >= MAX_OTP_RESENDS) {
             throw new AppException(
                     ErrorCode.RATE_LIMITED,
-                    "Maximum OTP resend limit reached. Please register again"
+                    "Đã vượt quá số lần gửi lại mã OTP. Vui lòng đăng ký lại"
             );
         }
 
@@ -296,10 +296,10 @@ public class AuthService {
         loginRateLimiter.checkAndRecordAttempt(clientIp, normalizedEmail);
 
         User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
-                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Invalid email or password"));
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Email hoặc mật khẩu không chính xác"));
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Invalid email or password");
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Email hoặc mật khẩu không chính xác");
         }
 
         requireActiveUser(user);
@@ -310,12 +310,12 @@ public class AuthService {
     public AuthResponse refresh(RefreshRequest request) {
         String tokenHash = tokenHashService.sha256Hex(request.refreshToken());
         RefreshToken existingToken = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
-                .orElseThrow(() -> new AppException(ErrorCode.TOKEN_INVALID, "Invalid or expired refresh token"));
+                .orElseThrow(() -> new AppException(ErrorCode.TOKEN_INVALID, "Refresh token không hợp lệ hoặc đã hết hạn"));
 
         if (!tokenHashService.matchesHash(request.refreshToken(), existingToken.getTokenHash())
                 || existingToken.isRevoked()
                 || existingToken.getExpiresAt().isBefore(Instant.now())) {
-            throw new AppException(ErrorCode.TOKEN_INVALID, "Invalid or expired refresh token");
+            throw new AppException(ErrorCode.TOKEN_INVALID, "Refresh token không hợp lệ hoặc đã hết hạn");
         }
 
         User user = existingToken.getUser();
@@ -345,12 +345,12 @@ public class AuthService {
     public void changePassword(AuthPrincipal principal, ChangePasswordRequest request) {
         requirePrincipal(principal);
         User user = userRepository.findById(principal.userId())
-                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Authentication required"));
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập"));
 
         requireActiveUser(user);
 
         if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Current password is incorrect");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Mật khẩu hiện tại không chính xác");
         }
 
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
@@ -386,7 +386,7 @@ public class AuthService {
                 .orElseThrow(() -> new AppException(
                         ErrorCode.TOKEN_INVALID,
                         HttpStatus.BAD_REQUEST,
-                        "Invalid or expired password reset token"
+                        "Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn"
                 ));
 
         if (!tokenHashService.matchesHash(request.token(), resetToken.getTokenHash())
@@ -395,7 +395,7 @@ public class AuthService {
             throw new AppException(
                     ErrorCode.TOKEN_INVALID,
                     HttpStatus.BAD_REQUEST,
-                    "Invalid or expired password reset token"
+                    "Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn"
             );
         }
 
@@ -441,13 +441,13 @@ public class AuthService {
 
     private void requirePrincipal(AuthPrincipal principal) {
         if (principal == null || principal.userId() == null) {
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Authentication required");
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập");
         }
     }
 
     private void requireActiveUser(User user) {
         if (user.getStatus() != UserStatus.ACTIVE) {
-            throw new AppException(ErrorCode.ACCOUNT_LOCKED, "Account is locked");
+            throw new AppException(ErrorCode.ACCOUNT_LOCKED, "Tài khoản đã bị khóa");
         }
     }
 

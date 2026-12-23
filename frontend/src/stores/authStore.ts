@@ -31,9 +31,10 @@ interface AuthState {
   accessToken: string | null
   refreshToken: string | null
   user: UserSummary | null
+  suppressRedirectFrom: boolean
   setAuth: (payload: AuthResponse) => void
   setUser: (user: UserSummary) => void
-  clearAuth: () => void
+  clearAuth: (suppressRedirectFrom?: boolean) => void
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -42,23 +43,31 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       refreshToken: null,
       user: null,
+      suppressRedirectFrom: false,
       setAuth: (payload) =>
         set({
           accessToken: payload.accessToken,
           refreshToken: payload.refreshToken,
           user: payload.user,
+          suppressRedirectFrom: false,
         }),
       setUser: (user) => set({ user }),
-      clearAuth: () =>
+      clearAuth: (suppressRedirectFrom = false) =>
         set({
           accessToken: null,
           refreshToken: null,
           user: null,
+          suppressRedirectFrom,
         }),
     }),
     {
       name: 'petcare-auth',
       storage: createJSONStorage(() => safeStorage),
+      partialize: (state) => ({
+        accessToken: state.accessToken,
+        refreshToken: state.refreshToken,
+        user: state.user,
+      }),
     },
   ),
 )

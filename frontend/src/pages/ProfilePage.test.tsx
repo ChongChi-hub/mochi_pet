@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { authApi, userApi } from '../lib/api'
+import { uploadApi } from '../lib/uploadApi'
 import { useAuthStore } from '../stores/authStore'
 import type { UserProfile } from '../types/auth'
 import { ProfilePage } from './ProfilePage'
@@ -127,5 +128,89 @@ describe('ProfilePage', () => {
     expect(useAuthStore.getState().accessToken).toBeNull()
     expect(useAuthStore.getState().refreshToken).toBeNull()
     expect(screen.getByRole('status').textContent).toContain('Đổi mật khẩu thành công')
+  })
+
+  it('uploads user avatar from device via uploadApi and updates profile', async () => {
+    vi.spyOn(userApi, 'getMe').mockResolvedValue(BASE_PROFILE)
+    vi.spyOn(userApi, 'listAddresses').mockResolvedValue([])
+    const uploadSpy = vi
+      .spyOn(uploadApi, 'uploadImage')
+      .mockResolvedValueOnce('https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg')
+    const updateAvatarSpy = vi.spyOn(userApi, 'updateAvatar').mockResolvedValueOnce({
+      ...BASE_PROFILE,
+      avatarUrl: 'https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg',
+    })
+
+    renderProfile()
+
+    const fileInput = await screen.findByLabelText(/Tải ảnh từ thiết bị/i)
+    const file = new File(['avatar-bytes'], 'avatar.png', { type: 'image/png' })
+    fireEvent.change(fileInput, { target: { files: [file] } })
+
+    await waitFor(() => {
+      expect(uploadSpy).toHaveBeenCalledWith(file, 'profiles')
+      expect(updateAvatarSpy).toHaveBeenCalledWith({
+        avatarUrl: 'https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg',
+      })
+      expect(screen.getByText('Đã cập nhật ảnh đại diện.')).toBeTruthy()
+    })
+  })
+
+  it('pins coordinates via map GPS in address form and submits them with createAddress', async () => {
+    vi.spyOn(userApi, 'getMe').mockResolvedValue(BASE_PROFILE)
+    vi.spyOn(userApi, 'listAddresses').mockResolvedValue([])
+    const createAddrSpy = vi.spyOn(userApi, 'createAddress').mockResolvedValueOnce({
+      id: 77,
+      receiverName: 'Mochi Owner',
+      phone: '0901112233',
+      province: 'TP.HCM',
+      district: 'Quận 1',
+      ward: 'Bến Nghé',
+      street: '10 Đồng Khởi',
+      latitude: 10.7755,
+      longitude: 106.7033,
+      isDefault: false,
+    })
+
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (ok: PositionCallback) =>
+          ok({
+            coords: { latitude: 10.7755, longitude: 106.7033 },
+          } as GeolocationPosition),
+      },
+    })
+
+    renderProfile()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Thêm địa chỉ/i }))
+    expect(screen.getByTestId('profile-address-map')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Vị trí hiện tại \(GPS\)/i }))
+    expect(await screen.findByText(/Đã ghim tọa độ: 10\.77550, 106\.70330/)).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Tỉnh / Thành phố'), { target: { value: 'TP.HCM' } })
+    fireEvent.change(screen.getByLabelText('Quận / Huyện'), { target: { value: 'Quận 1' } })
+    fireEvent.change(screen.getByLabelText('Phường / Xã'), { target: { value: 'Bến Nghé' } })
+    fireEvent.change(screen.getByLabelText('Số nhà, tên đường'), {
+      target: { value: '10 Đồng Khởi' },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /Lưu địa chỉ/i }))
+
+    await waitFor(() => {
+      expect(createAddrSpy).toHaveBeenCalledWith({
+        receiverName: 'Mochi Owner',
+        phone: '0901112233',
+        province: 'TP.HCM',
+        district: 'Quận 1',
+        ward: 'Bến Nghé',
+        street: '10 Đồng Khởi',
+        latitude: 10.7755,
+        longitude: 106.7033,
+        isDefault: false,
+      })
+    })
   })
 })

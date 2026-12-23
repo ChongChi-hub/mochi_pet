@@ -6,7 +6,9 @@ export type OrderStatus =
   | 'PENDING_PAYMENT'
   | 'CONFIRMED'
   | 'PROCESSING'
+  | 'READY_FOR_SHIPPING'
   | 'SHIPPING'
+  | 'DELIVERY_FAILED'
   | 'COMPLETED'
   | 'CANCELLED'
 
@@ -27,7 +29,9 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   PENDING_PAYMENT: 'Chờ thanh toán',
   CONFIRMED: 'Đã xác nhận',
   PROCESSING: 'Đang chuẩn bị',
+  READY_FOR_SHIPPING: 'Chờ shipper nhận',
   SHIPPING: 'Đang giao hàng',
+  DELIVERY_FAILED: 'Giao không thành công',
   COMPLETED: 'Hoàn thành',
   CANCELLED: 'Đã hủy',
 }
@@ -56,7 +60,9 @@ export const ORDER_STATUS_BADGE_CLASSES: Record<OrderStatus, string> = {
   PENDING_PAYMENT: 'bg-[#FFF7E0] text-[#9A6B00]',
   CONFIRMED: 'bg-[var(--color-surface)] text-[#0E7C7B]',
   PROCESSING: 'bg-[#E6F4F3] text-[#12303A]',
+  READY_FOR_SHIPPING: 'bg-[#FEF3C7] text-[#92400E]',
   SHIPPING: 'bg-[#EEF2FF] text-[#3730A3]',
+  DELIVERY_FAILED: 'bg-[#FFF0EB] text-[#9A3412]',
   COMPLETED: 'bg-[#ECFDF5] text-[#047857]',
   CANCELLED: 'bg-[#FFF0EB] text-[#9A3412]',
 }
@@ -106,6 +112,34 @@ export interface CheckoutRequest {
   shippingAddress?: string
   paymentMethod: PaymentMethod
   note?: string
+  shippingLatitude?: number | null
+  shippingLongitude?: number | null
+  voucherCode?: string | null
+}
+
+export interface ShippingQuoteRequest {
+  addressId?: number | null
+  shippingLatitude?: number | null
+  shippingLongitude?: number | null
+  subtotal: number
+}
+
+export interface ShippingQuoteResponse {
+  branchId: number | null
+  branchName: string | null
+  branchAddress: string | null
+  branchLat: number | null
+  branchLng: number | null
+  distanceKm: number | null
+  shippingFee: number
+  freeShippingApplied: boolean
+}
+
+export interface OrderLocationPayload {
+  orderCode: string
+  latitude: number
+  longitude: number
+  updatedAt: string
 }
 
 export interface OrderSummaryResponse {
@@ -118,6 +152,21 @@ export interface OrderSummaryResponse {
   itemCount: number
   receiverName: string
   receiverPhone: string
+  shipperId?: number | null
+  shipperName?: string | null
+  shipperPhone?: string | null
+  deliveryFailureReason?: string | null
+  deliveryFailedAt?: string | null
+  deliveryAttemptCount?: number | null
+  branchId?: number | null
+  branchName?: string | null
+  shippingDistanceKm?: number | null
+  shippingLat?: number | null
+  shippingLng?: number | null
+  shipperLat?: number | null
+  shipperLng?: number | null
+  shipperLocationUpdatedAt?: string | null
+  voucherCode?: string | null
   createdAt: string
 }
 
@@ -130,6 +179,21 @@ export interface OrderItemResponse {
   unitPrice: number
   quantity: number
   lineTotal: number
+}
+
+export interface RefundBankInfo {
+  bankCode: string
+  bankName: string
+  accountNumber: string
+  accountName: string
+  submittedAt?: string | null
+}
+
+export interface RefundBankInfoRequest {
+  bankCode: string
+  bankName: string
+  accountNumber: string
+  accountName: string
 }
 
 export interface OrderDetailResponse {
@@ -150,9 +214,38 @@ export interface OrderDetailResponse {
   latestPaymentId: number | null
   latestPaymentTxnRef: string | null
   latestPaymentStatus: PaymentStatus | null
+  latestRefundBankInfo?: RefundBankInfo | null
+  latestPaymentRefundedAt?: string | null
+  shipperId?: number | null
+  shipperName?: string | null
+  shipperPhone?: string | null
+  shipperAssignedAt?: string | null
+  deliveredAt?: string | null
+  deliveryFailureReason?: string | null
+  deliveryFailedAt?: string | null
+  deliveryAttemptCount?: number | null
+  branchId?: number | null
+  branchName?: string | null
+  shippingDistanceKm?: number | null
+  shippingLat?: number | null
+  shippingLng?: number | null
+  shipperLat?: number | null
+  shipperLng?: number | null
+  shipperLocationUpdatedAt?: string | null
+  voucherCode?: string | null
   items: OrderItemResponse[]
   createdAt: string
   updatedAt: string
+}
+
+export type ShipperOrderScope = 'AVAILABLE' | 'MINE'
+
+export interface ShipperListOrdersParams {
+  scope?: ShipperOrderScope
+  status?: OrderStatus | ''
+  q?: string
+  page?: number
+  size?: number
 }
 
 export interface ListOrdersParams {
@@ -204,6 +297,8 @@ export interface PaymentResponse {
   status: PaymentStatus
   paidAt: string | null
   createdAt: string
+  refundBankInfo?: RefundBankInfo | null
+  refundedAt?: string | null
 }
 
 /**

@@ -25,13 +25,13 @@ class CloudinarySignServiceTest {
 
         UploadSignResponse response = service.sign(new UploadSignRequest("pets", "image/jpeg", 1024L));
 
-        // SHA-1("folder=mochi-pet/pets&timestamp=1700000000secret-xyz")
+        // SHA-1("asset_folder=mochi-pet/pets&timestamp=1700000000secret-xyz")
         assertThat(response.cloudName()).isEqualTo("mochi-cloud");
         assertThat(response.apiKey()).isEqualTo("key-123");
         assertThat(response.timestamp()).isEqualTo(1_700_000_000L);
         assertThat(response.folder()).isEqualTo("mochi-pet/pets");
         assertThat(response.uploadUrl()).isEqualTo("https://api.cloudinary.com/v1_1/mochi-cloud/image/upload");
-        assertThat(response.signature()).isEqualTo("ccaf8aa154dcd8c4a3989a0c223b4e2af81abefe");
+        assertThat(response.signature()).isEqualTo("c1731967c389e873b7579be52e3c0ece68e2b801");
     }
 
     @Test

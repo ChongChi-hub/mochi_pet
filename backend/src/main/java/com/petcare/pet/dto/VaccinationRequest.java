@@ -11,14 +11,14 @@ import java.time.LocalDate;
  * Payload for creating or updating a pet vaccination or deworming record.
  */
 public record VaccinationRequest(
-        @NotBlank(message = "Vaccine name is required")
-        @Size(max = 150, message = "Vaccine name must not exceed 150 characters")
+        @NotBlank(message = "Tên vắc-xin không được để trống")
+        @Size(max = 150, message = "Tên vắc-xin không được vượt quá 150 ký tự")
         String vaccineName,
 
-        @NotNull(message = "Vaccination type is required")
+        @NotNull(message = "Loại tiêm phòng không được để trống")
         VaccinationType type,
 
-        @NotNull(message = "Vaccinated date is required")
+        @NotNull(message = "Ngày tiêm không được để trống")
         LocalDate vaccinatedAt,
 
         LocalDate nextDueAt,

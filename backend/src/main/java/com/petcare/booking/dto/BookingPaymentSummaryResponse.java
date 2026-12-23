@@ -4,6 +4,7 @@ import com.petcare.payment.domain.Payment;
 import com.petcare.payment.domain.PaymentProvider;
 import com.petcare.payment.domain.PaymentStatus;
 import com.petcare.payment.domain.PaymentType;
+import com.petcare.payment.dto.RefundBankInfoResponse;
 import java.time.Instant;
 
 /**
@@ -17,7 +18,9 @@ public record BookingPaymentSummaryResponse(
         long amount,
         PaymentStatus status,
         Instant paidAt,
-        Instant createdAt
+        Instant createdAt,
+        RefundBankInfoResponse refundBankInfo,
+        Instant refundedAt
 ) {
     public static BookingPaymentSummaryResponse from(Payment payment) {
         return new BookingPaymentSummaryResponse(
@@ -28,7 +31,9 @@ public record BookingPaymentSummaryResponse(
                 payment.getAmount(),
                 payment.getStatus(),
                 payment.getPaidAt(),
-                payment.getCreatedAt()
+                payment.getCreatedAt(),
+                RefundBankInfoResponse.from(payment),
+                payment.getRefundedAt()
         );
     }
 }

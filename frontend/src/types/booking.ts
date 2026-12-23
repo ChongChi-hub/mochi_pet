@@ -1,7 +1,14 @@
 import axios from 'axios'
 import { getApiErrorMessage } from '../lib/api'
 import type { ApiResponse } from '../types/auth'
-import type { PaymentProvider, PaymentResponse, PaymentStatus, PaymentType } from './commerce'
+import type {
+  PaymentProvider,
+  PaymentResponse,
+  PaymentStatus,
+  PaymentType,
+  RefundBankInfo,
+} from './commerce'
+export type { RefundBankInfo } from './commerce'
 import type { PetSpecies } from './pet'
 
 export type ServiceType = 'SPA' | 'GROOMING' | 'HOTEL'
@@ -172,6 +179,8 @@ export interface BookingPaymentSummary {
   status: PaymentStatus
   paidAt: string | null
   createdAt: string
+  refundBankInfo?: RefundBankInfo | null
+  refundedAt?: string | null
 }
 
 export interface BookingSummary {
@@ -391,7 +400,8 @@ export function getBookingErrorMessage(err: unknown, fallback: string): string {
     if (code === 'SLOT_TAKEN') {
       return 'Khung giờ hoặc Groomer bạn chọn vừa có người đặt. Vui lòng chọn khung giờ khác.'
     }
-    if (msg.toLowerCase().includes('weight')) {
+    const normalizedMsg = msg.toLowerCase()
+    if (normalizedMsg.includes('weight') || normalizedMsg.includes('cân nặng')) {
       return 'Thú cưng chưa có thông tin cân nặng hợp lệ. Vui lòng cập nhật cân nặng trong hồ sơ thú cưng.'
     }
   }

@@ -7,7 +7,7 @@ import java.time.Instant;
  * Customer request payload to reschedule an existing booking to a new start time and optional groomer.
  */
 public record RescheduleBookingRequest(
-        @NotNull Instant startTime,
+        @NotNull(message = "Vui lòng chọn thời gian bắt đầu mới") Instant startTime,
         Long groomerId
 ) {
 }

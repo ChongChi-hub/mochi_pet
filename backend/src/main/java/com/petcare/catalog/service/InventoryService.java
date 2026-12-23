@@ -58,7 +58,7 @@ public class InventoryService {
             int size
     ) {
         if (lowStockThreshold != null && lowStockThreshold < 0) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Low stock threshold must be greater than or equal to 0");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Ngưỡng tồn kho thấp phải lớn hơn hoặc bằng 0");
         }
         Pageable pageable = buildPageable(page, size);
         String normalizedQuery = InputValidationSupport.normalizeOptionalText(query);
@@ -86,13 +86,13 @@ public class InventoryService {
     @Transactional
     public InventoryItemResponse adjustStock(InventoryAdjustRequest request, AuthPrincipal principal) {
         if (request.delta() == 0) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Delta must not be zero");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Số lượng điều chỉnh phải khác 0");
         }
         InventoryMovementReason effectiveReason = request.reason() != null
                 ? request.reason()
                 : InventoryMovementReason.ADJUST;
         if (effectiveReason != InventoryMovementReason.IMPORT && effectiveReason != InventoryMovementReason.ADJUST) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Adjustment reason must be IMPORT or ADJUST");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Lý do điều chỉnh phải là IMPORT hoặc ADJUST");
         }
         return applyStockMovement(
                 request.variantId(),
@@ -125,10 +125,10 @@ public class InventoryService {
         ProductVariant variant = findActiveVariantForUpdate(variantId);
         long nextStock = (long) variant.getStockQty() + delta;
         if (nextStock < 0) {
-            throw new AppException(ErrorCode.CONFLICT, "Insufficient stock for adjustment");
+            throw new AppException(ErrorCode.CONFLICT, "Tồn kho không đủ để thực hiện điều chỉnh");
         }
         if (nextStock > Integer.MAX_VALUE) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Resulting stock quantity exceeds maximum allowed value");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Số lượng tồn kho sau điều chỉnh vượt quá giới hạn cho phép");
         }
 
         variant.setStockQty((int) nextStock);
@@ -147,21 +147,21 @@ public class InventoryService {
 
     private ProductVariant findActiveVariantForUpdate(Long variantId) {
         ProductVariant variant = productVariantRepository.findByIdForUpdate(variantId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Product variant not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy phân loại sản phẩm"));
         ensureProductNotDeleted(variant);
         return variant;
     }
 
     private ProductVariant findActiveVariant(Long variantId) {
         ProductVariant variant = productVariantRepository.findById(variantId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Product variant not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy phân loại sản phẩm"));
         ensureProductNotDeleted(variant);
         return variant;
     }
 
     private void ensureProductNotDeleted(ProductVariant variant) {
         if (variant.getProduct().getDeletedAt() != null) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Product variant not found");
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy phân loại sản phẩm");
         }
     }
 

@@ -12,17 +12,17 @@ import java.util.Locale;
  * Request payload for recording a spa/grooming progress milestone on an active booking.
  */
 public record UpdateBookingProgressRequest(
-        @NotNull(message = "Progress step is required")
+        @NotNull(message = "Bước tiến trình không được để trống")
         BookingProgressStep step,
 
-        @Size(max = 1000, message = "Progress note must not exceed 1000 characters")
+        @Size(max = 1000, message = "Ghi chú tiến trình không được vượt quá 1000 ký tự")
         String note,
 
-        @Size(max = 1000, message = "Media URL must not exceed 1000 characters")
+        @Size(max = 1000, message = "Đường dẫn hình ảnh/video không được vượt quá 1000 ký tự")
         String mediaUrl
 ) {
     @JsonIgnore
-    @AssertTrue(message = "Media URL must start with http://, https://, or /")
+    @AssertTrue(message = "Đường dẫn hình ảnh/video phải bắt đầu bằng http://, https:// hoặc /")
     public boolean isMediaUrlValid() {
         return isValidMediaUrl(mediaUrl);
     }

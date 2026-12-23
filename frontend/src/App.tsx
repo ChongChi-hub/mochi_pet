@@ -2,14 +2,18 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { Navbar } from './components/Navbar'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { SeasonalEffectCanvas } from './components/SeasonalEffectCanvas'
+import { SupportWidget } from './components/SupportWidget'
 import { WebSocketProvider } from './contexts/WebSocketContext'
 import { AdminBookingsPage } from './pages/AdminBookingsPage'
+import { AdminBranchesPage } from './pages/AdminBranchesPage'
 import { AdminCatalogPage } from './pages/AdminCatalogPage'
 import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { AdminInventoryPage } from './pages/AdminInventoryPage'
 import { AdminOrdersPage } from './pages/AdminOrdersPage'
 import { AdminServicesPage } from './pages/AdminServicesPage'
+import { AdminSupportPage } from './pages/AdminSupportPage'
 import { AdminUsersPage } from './pages/AdminUsersPage'
+import { AdminVouchersPage } from './pages/AdminVouchersPage'
 import { BookingDetailPage } from './pages/BookingDetailPage'
 import { BookingsPage } from './pages/BookingsPage'
 import { BookSpaPage } from './pages/BookSpaPage'
@@ -29,11 +33,15 @@ import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { ServicesPage } from './pages/ServicesPage'
+import { ShipperOrdersPage } from './pages/ShipperOrdersPage'
 import { StaffBookingsPage } from './pages/StaffBookingsPage'
 
 export function AppShell() {
   const { pathname } = useLocation()
-  const isAdminRoute = pathname.startsWith('/admin') || pathname.startsWith('/staff')
+  const isAdminRoute =
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/staff') ||
+    pathname.startsWith('/shipper')
 
   return (
     <div className="relative min-h-screen bg-[#FAFCFC] text-[var(--color-ink)]">
@@ -163,6 +171,30 @@ export function AppShell() {
             }
           />
           <Route
+            path="/admin/branches"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminBranchesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/vouchers"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminVouchersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/support"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminSupportPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/catalog"
             element={
               <ProtectedRoute allowedRoles={['ADMIN', 'SALES']}>
@@ -202,9 +234,19 @@ export function AppShell() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/shipper/orders"
+            element={
+              <ProtectedRoute allowedRoles={['SHIPPER', 'ADMIN']}>
+                <ShipperOrdersPage />
+              </ProtectedRoute>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+
+      <SupportWidget />
     </div>
   )
 }

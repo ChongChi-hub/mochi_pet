@@ -1,18 +1,25 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   ArrowLeft,
+  CheckCircle2,
   CreditCard,
+  LocateFixed,
   MapPin,
   ShoppingBag,
+  Tag,
   Truck,
+  X,
 } from 'lucide-react'
+import { LeafletMap, type LeafletMapMarker } from '../components/LeafletMap'
 import { browserNavigation, userApi } from '../lib/api'
+import { branchApi } from '../lib/branchApi'
 import { cartApi } from '../lib/cartApi'
 import { orderApi } from '../lib/orderApi'
 import { paymentApi } from '../lib/paymentApi'
+import { voucherApi } from '../lib/voucherApi'
 import { useAuthStore } from '../stores/authStore'
 import { formatVnd } from '../types/catalog'
 import {
@@ -22,6 +29,7 @@ import {
   type CheckoutRequest,
   type PaymentMethod,
 } from '../types/commerce'
+import type { VoucherPreviewResponse, VoucherResponse } from '../types/voucher'
 
 export function CheckoutPage() {
   const navigate = useNavigate()
@@ -48,8 +56,23 @@ export function CheckoutPage() {
   const [shippingAddress, setShippingAddress] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD')
   const [note, setNote] = useState('')
+  const [customCoords, setCustomCoords] = useState<{ lat: number; lng: number } | null>(null)
+  const [mapNote, setMapNote] = useState<string | null>(null)
+  const [voucherInput, setVoucherInput] = useState('')
+  const [appliedVoucher, setAppliedVoucher] = useState<VoucherPreviewResponse | null>(null)
+  const [voucherError, setVoucherError] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [redirecting, setRedirecting] = useState(false)
+
+  const branchesQuery = useQuery({
+    queryKey: ['branches', 'public'],
+    queryFn: branchApi.listPublicBranches,
+  })
+
+  const availableVouchersQuery = useQuery({
+    queryKey: ['vouchers', 'available'],
+    queryFn: voucherApi.listAvailableVouchers,
+  })
 
   useEffect(() => {
     if (addressInitialized || !addressesQuery.isSuccess) return
@@ -69,6 +92,8 @@ export function CheckoutPage() {
       const order = await orderApi.checkout(payload)
       queryClient.invalidateQueries({ queryKey: ['cart'] })
       queryClient.invalidateQueries({ queryKey: ['orders'] })
+      queryClient.invalidateQueries({ queryKey: ['vouchers'] })
+      queryClient.invalidateQueries({ queryKey: ['navigation', 'badges'] })
 
       if (payload.paymentMethod === 'PAYOS') {
         setRedirecting(true)
@@ -89,6 +114,64 @@ export function CheckoutPage() {
       setSubmitError(
         getCommerceErrorMessage(err, 'Không thể hoàn tất đặt hàng. Vui lòng thử lại.'),
       )
+    },
+  })
+
+  const cart = cartQuery.data ?? { items: [], totalQuantity: 0, subtotal: 0 }
+
+  const selectedSavedAddress = useMemo(
+    () => addresses.find((a) => a.id === selectedAddressId) ?? null,
+    [addresses, selectedAddressId],
+  )
+
+  const activeCoords = useMemo(() => {
+    if (customCoords) {
+      return customCoords
+    }
+    if (
+      addressMode === 'saved' &&
+      selectedSavedAddress?.latitude != null &&
+      selectedSavedAddress?.longitude != null
+    ) {
+      return {
+        lat: selectedSavedAddress.latitude,
+        lng: selectedSavedAddress.longitude,
+      }
+    }
+    return null
+  }, [addressMode, customCoords, selectedSavedAddress])
+
+  const quoteQuery = useQuery({
+    queryKey: [
+      'orders',
+      'shipping-quote',
+      addressMode,
+      addressMode === 'saved' ? selectedAddressId : null,
+      customCoords?.lat ?? null,
+      customCoords?.lng ?? null,
+      cart.subtotal,
+    ],
+    queryFn: () =>
+      orderApi.quoteShipping({
+        addressId: addressMode === 'saved' ? selectedAddressId : null,
+        shippingLatitude: customCoords?.lat ?? null,
+        shippingLongitude: customCoords?.lng ?? null,
+        subtotal: cart.subtotal,
+      }),
+    enabled: cart.items.length > 0,
+  })
+
+  const previewVoucherMutation = useMutation({
+    mutationFn: ({ code, subtotal }: { code: string; subtotal: number }) =>
+      voucherApi.previewVoucher({ code, subtotal }),
+    onSuccess: (res) => {
+      setAppliedVoucher(res)
+      setVoucherInput(res.code)
+      setVoucherError(null)
+    },
+    onError: (err) => {
+      setAppliedVoucher(null)
+      setVoucherError(getCommerceErrorMessage(err, 'Không thể áp dụng phiếu giảm giá.'))
     },
   })
 
@@ -116,8 +199,6 @@ export function CheckoutPage() {
     )
   }
 
-  const cart = cartQuery.data ?? { items: [], totalQuantity: 0, subtotal: 0 }
-
   if (cart.items.length === 0 && !redirecting && !checkoutMutation.isPending) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 lg:px-8">
@@ -138,20 +219,106 @@ export function CheckoutPage() {
     )
   }
 
-  const shippingFee = calculateShippingFee(cart.subtotal)
-  const total = cart.subtotal + shippingFee
+  const shippingQuote = quoteQuery.data
+  const shippingFee = shippingQuote?.shippingFee ?? calculateShippingFee(cart.subtotal)
+  const discount = appliedVoucher?.discountAmount ?? 0
+  const total = Math.max(0, cart.subtotal - discount) + shippingFee
+
+  const activeBranches = branchesQuery.data ?? []
+  const mapMarkers: LeafletMapMarker[] = [
+    ...activeBranches.map((b) => ({
+      id: `branch-${b.id}`,
+      lat: b.latitude,
+      lng: b.longitude,
+      label: b.isHeadquarters ? `${b.name} (Cơ sở chính)` : b.name,
+      kind: 'branch' as const,
+    })),
+    ...(activeCoords
+      ? [
+          {
+            id: 'checkout-customer-pin',
+            lat: activeCoords.lat,
+            lng: activeCoords.lng,
+            label: 'Điểm nhận hàng của bạn',
+            kind: 'customer' as const,
+          },
+        ]
+      : []),
+  ]
+
+  const mapPolylines: Array<[number, number][]> =
+    activeCoords &&
+    shippingQuote?.branchLat != null &&
+    shippingQuote?.branchLng != null
+      ? [
+          [
+            [shippingQuote.branchLat, shippingQuote.branchLng],
+            [activeCoords.lat, activeCoords.lng],
+          ],
+        ]
+      : []
+
+  const mapCenter: [number, number] = activeCoords
+    ? [activeCoords.lat, activeCoords.lng]
+    : activeBranches.length > 0
+      ? [activeBranches[0].latitude, activeBranches[0].longitude]
+      : [10.7769, 106.7009]
+
+  const handleUseCurrentGps = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setMapNote('Trình duyệt không hỗ trợ định vị GPS.')
+      return
+    }
+    setMapNote(null)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCustomCoords({
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        })
+      },
+      () => {
+        setMapNote('Không thể lấy vị trí hiện tại. Vui lòng chọn trực tiếp trên bản đồ.')
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    )
+  }
+
+  const handleApplyVoucherCode = (rawCode: string) => {
+    const normalized = rawCode.trim().toUpperCase()
+    if (!normalized) {
+      setVoucherError('Vui lòng nhập mã giảm giá.')
+      return
+    }
+    setVoucherError(null)
+    previewVoucherMutation.mutate({ code: normalized, subtotal: cart.subtotal })
+  }
+
+  const availableVouchers: VoucherResponse[] = availableVouchersQuery.data ?? []
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     setSubmitError(null)
 
     const trimmedNote = note.trim() || undefined
+    const coordExtras: Pick<CheckoutRequest, 'shippingLatitude' | 'shippingLongitude'> =
+      customCoords
+        ? {
+            shippingLatitude: customCoords.lat,
+            shippingLongitude: customCoords.lng,
+          }
+        : {}
+    const voucherExtras: Pick<CheckoutRequest, 'voucherCode'> = appliedVoucher
+      ? { voucherCode: appliedVoucher.code }
+      : {}
 
     if (addressMode === 'saved' && selectedAddressId !== null) {
       checkoutMutation.mutate({
         addressId: selectedAddressId,
         paymentMethod,
         note: trimmedNote,
+        ...coordExtras,
+        ...voucherExtras,
       })
       return
     }
@@ -167,6 +334,8 @@ export function CheckoutPage() {
       shippingAddress: shippingAddress.trim(),
       paymentMethod,
       note: trimmedNote,
+      ...coordExtras,
+      ...voucherExtras,
     })
   }
 
@@ -234,6 +403,7 @@ export function CheckoutPage() {
                         onChange={() => {
                           setAddressMode('saved')
                           setSelectedAddressId(addr.id)
+                          setCustomCoords(null)
                         }}
                         className="mt-1 h-4 w-4 accent-[var(--color-primary)]"
                       />
@@ -266,7 +436,10 @@ export function CheckoutPage() {
                     type="radio"
                     name="shipping-source"
                     checked={addressMode === 'manual'}
-                    onChange={() => setAddressMode('manual')}
+                    onChange={() => {
+                      setAddressMode('manual')
+                      setCustomCoords(null)
+                    }}
                     className="h-4 w-4 accent-[var(--color-primary)]"
                   />
                   <span>Nhập địa chỉ giao hàng khác</span>
@@ -333,6 +506,78 @@ export function CheckoutPage() {
               </div>
             )}
 
+            <div className="space-y-3 rounded-2xl border border-[#12303A]/10 bg-[#FAFCFC] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-[#12303A]">
+                    Bản đồ chọn điểm giao &amp; tính phí theo khoảng cách
+                  </p>
+                  <p className="text-[11px] text-[#4A636C]">
+                    15.000đ cho 3km đầu + 5.000đ/km tiếp theo (0đ ship trong ≤ 15km với đơn ≥ 500.000đ)
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleUseCurrentGps}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--color-primary)]/30 bg-white px-2.5 text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-surface)]"
+                  >
+                    <LocateFixed className="h-3.5 w-3.5" />
+                    <span>Vị trí hiện tại (GPS)</span>
+                  </button>
+                  {customCoords && (
+                    <button
+                      type="button"
+                      onClick={() => setCustomCoords(null)}
+                      className="inline-flex h-8 items-center rounded-lg border border-[#12303A]/15 bg-white px-2.5 text-xs font-semibold text-[#4A636C]"
+                    >
+                      Xóa ghim
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {mapNote && (
+                <p className="text-xs font-medium text-[#9A3412]">{mapNote}</p>
+              )}
+
+              <LeafletMap
+                testId="checkout-delivery-map"
+                interactivePick
+                showAddressSearch
+                heightClassName="h-60"
+                center={mapCenter}
+                markers={mapMarkers}
+                polylines={mapPolylines}
+                onPickLocation={(lat, lng, resolvedAddress) => {
+                  setCustomCoords({
+                    lat: Number(lat.toFixed(6)),
+                    lng: Number(lng.toFixed(6)),
+                  })
+                  setMapNote(null)
+                  if (addressMode === 'manual' && resolvedAddress && !shippingAddress.trim()) {
+                    setShippingAddress(resolvedAddress)
+                  }
+                }}
+              />
+
+              {shippingQuote?.branchName && (
+                <div className="rounded-xl border border-[#0E7C7B]/20 bg-[var(--color-surface)] px-3.5 py-2.5 text-xs text-[#12303A]">
+                  <p className="font-semibold">
+                    Xuất phát từ: <span className="text-[#0E7C7B]">{shippingQuote.branchName}</span>
+                    {shippingQuote.distanceKm !== null && (
+                      <span> · Khoảng cách: {shippingQuote.distanceKm.toFixed(1)} km</span>
+                    )}
+                  </p>
+                  {shippingQuote.branchAddress && (
+                    <p className="mt-0.5 text-[11px] text-[#4A636C]">
+                      {shippingQuote.branchAddress}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div>
               <label
                 htmlFor="checkout-note"
@@ -350,6 +595,115 @@ export function CheckoutPage() {
                 className="w-full rounded-xl border border-[#12303A]/18 p-3 text-sm"
               />
             </div>
+          </section>
+
+          {/* Vouchers */}
+          <section className="rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-xs space-y-4">
+            <div className="flex items-center gap-2 border-b border-[#12303A]/10 pb-3">
+              <Tag className="h-5 w-5 text-[var(--color-primary)]" />
+              <h2 className="text-lg font-bold text-[#12303A]">Phiếu giảm giá</h2>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <input
+                id="checkout-voucher-code"
+                type="text"
+                value={voucherInput}
+                onChange={(e) => {
+                  setVoucherInput(e.target.value.toUpperCase())
+                  if (voucherError) setVoucherError(null)
+                }}
+                placeholder="Nhập mã giảm giá (VD: MOCHI20)"
+                aria-label="Mã giảm giá"
+                className="h-10 min-w-[200px] flex-1 rounded-xl border border-[#12303A]/18 px-3 text-sm uppercase"
+              />
+              <button
+                type="button"
+                disabled={previewVoucherMutation.isPending}
+                onClick={() => handleApplyVoucherCode(voucherInput)}
+                className="inline-flex h-10 items-center justify-center rounded-xl bg-[#12303A] px-4 text-xs font-semibold text-white hover:bg-[#0E7C7B] disabled:opacity-60"
+              >
+                {previewVoucherMutation.isPending ? 'Đang kiểm tra...' : 'Áp dụng'}
+              </button>
+            </div>
+
+            {voucherError && (
+              <p role="alert" className="text-xs font-medium text-[#9A3412]">
+                {voucherError}
+              </p>
+            )}
+
+            {appliedVoucher && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#047857]/25 bg-[#ECFDF5] px-4 py-2.5 text-xs">
+                <div className="flex items-center gap-2 text-[#047857]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <div>
+                    <span className="font-bold">{appliedVoucher.code}</span> · {appliedVoucher.name}{' '}
+                    <span className="font-bold">(-{formatVnd(appliedVoucher.discountAmount)})</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Bỏ phiếu giảm giá"
+                  onClick={() => {
+                    setAppliedVoucher(null)
+                    setVoucherError(null)
+                  }}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#047857] hover:bg-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+
+            {availableVouchers.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[#4A636C]">
+                  Phiếu giảm giá khả dụng (nhấn để áp dụng):
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {availableVouchers.map((v) => {
+                    const isSelected = appliedVoucher?.code === v.code
+                    const discountSummary =
+                      v.discountType === 'PERCENT'
+                        ? `Giảm ${v.discountValue}%${
+                            v.maxDiscountAmount ? ` (tối đa ${formatVnd(v.maxDiscountAmount)})` : ''
+                          }`
+                        : `Giảm ${formatVnd(v.discountValue)}`
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => handleApplyVoucherCode(v.code)}
+                        className={`rounded-2xl border p-3 text-left transition-colors ${
+                          isSelected
+                            ? 'border-[var(--color-primary)] bg-[var(--color-surface)]'
+                            : 'border-[#12303A]/12 bg-[#FAFCFC] hover:border-[var(--color-primary)]/45'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-bold text-[var(--color-primary)]">
+                            {v.code}
+                          </span>
+                          <span className="rounded-full bg-[#FFF7E0] px-2 py-0.5 text-[10px] font-bold text-[#9A6B00]">
+                            Còn {v.remainingCount}/{v.usageLimit} lượt
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs font-bold text-[#12303A]">{v.name}</p>
+                        <p className="mt-0.5 text-[11px] font-semibold text-[#0E7C7B]">
+                          {discountSummary}
+                        </p>
+                        {v.minOrderAmount != null && v.minOrderAmount > 0 && (
+                          <p className="mt-0.5 text-[10px] text-[#4A636C]">
+                            Đơn tối thiểu {formatVnd(v.minOrderAmount)}
+                          </p>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
           </section>
 
           {/* Payment Method */}
@@ -428,12 +782,23 @@ export function CheckoutPage() {
               <div className="flex items-center justify-between text-[#4A636C]">
                 <span className="inline-flex items-center gap-1.5">
                   <Truck className="h-4 w-4 text-[var(--color-primary)]" />
-                  Phí vận chuyển
+                  <span>
+                    Phí vận chuyển
+                    {shippingQuote?.distanceKm != null
+                      ? ` (${shippingQuote.distanceKm.toFixed(1)} km)`
+                      : ''}
+                  </span>
                 </span>
                 <span className="font-semibold text-[#12303A]">
                   {shippingFee === 0 ? 'Miễn phí' : formatVnd(shippingFee)}
                 </span>
               </div>
+              {discount > 0 && appliedVoucher && (
+                <div className="flex justify-between text-[#0E7C7B]">
+                  <span>Giảm giá ({appliedVoucher.code})</span>
+                  <span className="font-semibold">-{formatVnd(discount)}</span>
+                </div>
+              )}
               <div className="flex justify-between border-t border-[#12303A]/10 pt-3 text-base font-bold text-[#12303A]">
                 <span>Tổng thanh toán</span>
                 <span className="text-[var(--color-primary)]">{formatVnd(total)}</span>

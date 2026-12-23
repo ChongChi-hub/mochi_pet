@@ -7,10 +7,10 @@ import jakarta.validation.constraints.NotBlank;
  * Admin/Sales payload for attaching an ordered image URL to a product.
  */
 public record AdminProductImageRequest(
-        @NotBlank(message = "Image URL is required")
+        @NotBlank(message = "URL hình ảnh không được để trống")
         String url,
 
-        @Min(value = 0, message = "Sort order must be greater than or equal to 0")
+        @Min(value = 0, message = "Thứ tự hiển thị phải lớn hơn hoặc bằng 0")
         Integer sortOrder
 ) {
 }

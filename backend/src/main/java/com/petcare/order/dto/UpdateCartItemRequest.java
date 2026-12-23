@@ -7,8 +7,8 @@ import jakarta.validation.constraints.NotNull;
  * Request payload to update the quantity of an existing cart item (0 removes the item).
  */
 public record UpdateCartItemRequest(
-        @NotNull(message = "quantity is required")
-        @Min(value = 0, message = "quantity must be at least 0")
+        @NotNull(message = "Số lượng không được để trống")
+        @Min(value = 0, message = "Số lượng phải lớn hơn hoặc bằng 0")
         Integer quantity
 ) {
 }

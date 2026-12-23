@@ -27,7 +27,9 @@ import com.petcare.notification.event.StaffScheduleEvent;
 import com.petcare.payment.domain.Payment;
 import com.petcare.payment.domain.PaymentStatus;
 import com.petcare.payment.domain.PaymentType;
+import com.petcare.payment.dto.RefundBankInfoRequest;
 import com.petcare.payment.repository.PaymentRepository;
+import com.petcare.payment.service.PaymentRefundSupport;
 import com.petcare.pet.domain.Pet;
 import com.petcare.pet.service.PetAccessPolicy;
 import com.petcare.user.domain.User;
@@ -278,14 +280,14 @@ public class BookingService {
         if (request.startTime().isBefore(now.plus(MIN_LEAD_MINUTES, ChronoUnit.MINUTES))) {
             throw new AppException(
                     ErrorCode.VALIDATION_ERROR,
-                    "Booking start time must be at least 15 minutes from now"
+                    "Thời gian bắt đầu lịch hẹn phải cách hiện tại ít nhất 15 phút"
             );
         }
 
         String note = InputValidationSupport.normalizeOptionalText(request.note());
         PreparedBookingCreation prepared = readOnlyTxTemplate.execute(status -> {
             User customer = userRepository.findById(principal.userId())
-                    .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Authentication required"));
+                    .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục"));
             Pet pet = petAccessPolicy.requireOwnedPet(request.petId(), principal);
             ServiceItem service = serviceCatalogService.requireActiveService(request.serviceId());
             ServicePriceRule rule = serviceCatalogService.resolveMatchingRule(service, pet);
@@ -350,14 +352,14 @@ public class BookingService {
                 ));
             } catch (DataAccessException ex) {
                 if (isSlotExclusionViolation(ex)) {
-                    throw new AppException(ErrorCode.SLOT_TAKEN, "Selected time slot is no longer available");
+                    throw new AppException(ErrorCode.SLOT_TAKEN, "Khung giờ đã chọn không còn trống");
                 }
                 throw ex;
             }
         }
 
         if (prepared.candidates().isEmpty()) {
-            throw new AppException(ErrorCode.SLOT_TAKEN, "No groomer is available for the selected time slot");
+            throw new AppException(ErrorCode.SLOT_TAKEN, "Không có nhân viên chăm sóc trống lịch vào khung giờ đã chọn");
         }
 
         TransactionTemplate attemptTemplate = TransactionSynchronizationManager.isActualTransactionActive()
@@ -381,7 +383,7 @@ public class BookingService {
             } catch (DataAccessException ex) {
                 if (!isSlotExclusionViolation(ex) || attemptTemplate == requiredTxTemplate) {
                     if (isSlotExclusionViolation(ex)) {
-                        throw new AppException(ErrorCode.SLOT_TAKEN, "No groomer is available for the selected time slot");
+                        throw new AppException(ErrorCode.SLOT_TAKEN, "Không có nhân viên chăm sóc trống lịch vào khung giờ đã chọn");
                     }
                     throw ex;
                 }
@@ -389,7 +391,7 @@ public class BookingService {
             }
         }
 
-        throw new AppException(ErrorCode.SLOT_TAKEN, "No groomer is available for the selected time slot");
+        throw new AppException(ErrorCode.SLOT_TAKEN, "Không có nhân viên chăm sóc trống lịch vào khung giờ đã chọn");
     }
 
     /**
@@ -429,7 +431,7 @@ public class BookingService {
     public BookingDetailResponse getCustomerBooking(String code, AuthPrincipal principal) {
         requirePrincipal(principal);
         Booking booking = bookingRepository.findByCodeAndCustomerId(normalizeCode(code), principal.userId())
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
         return buildBookingDetailResponse(booking);
     }
 
@@ -438,25 +440,39 @@ public class BookingService {
      */
     @Transactional
     public BookingDetailResponse cancelCustomerBooking(String code, AuthPrincipal principal) {
+        return cancelCustomerBooking(code, principal, null);
+    }
+
+    /**
+     * Cancels a customer's PENDING_DEPOSIT or CONFIRMED booking, applying the 24-hour deposit refund policy
+     * and optionally recording customer refund bank details when a deposit becomes REFUND_PENDING.
+     */
+    @Transactional
+    public BookingDetailResponse cancelCustomerBooking(
+            String code,
+            AuthPrincipal principal,
+            RefundBankInfoRequest refundBankInfo
+    ) {
         requirePrincipal(principal);
         Booking booking = bookingRepository.findByCodeAndCustomerIdForUpdate(normalizeCode(code), principal.userId())
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
 
         if (!CUSTOMER_MUTABLE_STATUSES.contains(booking.getStatus())) {
             throw new AppException(
                     ErrorCode.CONFLICT,
-                    "Booking cannot be cancelled in status: " + booking.getStatus()
+                    "Không thể hủy lịch hẹn ở trạng thái: " + booking.getStatus()
             );
         }
 
         List<Payment> payments = paymentRepository.findByBookingIdOrderByCreatedAtDesc(booking.getId());
         Instant now = Instant.now(clock);
+        long refundedAmount = 0L;
 
         if (booking.getStatus() == BookingStatus.PENDING_DEPOSIT) {
             markPendingDepositsFailed(payments);
         } else if (booking.getStatus() == BookingStatus.CONFIRMED
                 && booking.getStartTime().isAfter(now.plus(FREE_CANCEL_REFUND_HOURS, ChronoUnit.HOURS))) {
-            markSuccessfulDepositsRefundPending(payments);
+            refundedAmount = markSuccessfulDepositsRefundPending(payments, refundBankInfo, now);
         }
 
         booking.setStatus(BookingStatus.CANCELLED);
@@ -466,6 +482,11 @@ public class BookingService {
                 "Lịch hẹn đã được hủy",
                 "Lịch hẹn " + saved.getCode() + " đã được hủy theo yêu cầu của bạn."
         );
+        if (refundedAmount > 0L) {
+            eventPublisher.publishEvent(
+                    PaymentRefundSupport.buildBookingRefundAlert(saved, refundedAmount, refundBankInfo != null)
+            );
+        }
         publishStaffScheduleEvent(saved, "CANCELLED");
         return buildBookingDetailResponse(saved, payments);
     }
@@ -481,12 +502,12 @@ public class BookingService {
     ) {
         requirePrincipal(principal);
         Booking booking = bookingRepository.findByCodeAndCustomerIdForUpdate(normalizeCode(code), principal.userId())
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
 
         if (!CUSTOMER_MUTABLE_STATUSES.contains(booking.getStatus())) {
             throw new AppException(
                     ErrorCode.CONFLICT,
-                    "Booking cannot be rescheduled in status: " + booking.getStatus()
+                    "Không thể đổi lịch hẹn ở trạng thái: " + booking.getStatus()
             );
         }
 
@@ -494,7 +515,7 @@ public class BookingService {
         if (request.startTime().isBefore(now.plus(MIN_LEAD_MINUTES, ChronoUnit.MINUTES))) {
             throw new AppException(
                     ErrorCode.VALIDATION_ERROR,
-                    "Booking start time must be at least 15 minutes from now"
+                    "Thời gian bắt đầu lịch hẹn phải cách hiện tại ít nhất 15 phút"
             );
         }
 
@@ -527,7 +548,7 @@ public class BookingService {
             return buildBookingDetailResponse(saved);
         } catch (DataAccessException | PersistenceException ex) {
             if (isSlotExclusionViolation(ex)) {
-                throw new AppException(ErrorCode.SLOT_TAKEN, "Selected time slot is no longer available");
+                throw new AppException(ErrorCode.SLOT_TAKEN, "Khung giờ đã chọn không còn trống");
             }
             throw ex;
         }
@@ -588,7 +609,7 @@ public class BookingService {
     @Transactional(readOnly = true)
     public BookingDetailResponse getAdminBooking(String code) {
         Booking booking = bookingRepository.findByCode(normalizeCode(code))
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
         return buildBookingDetailResponse(booking);
     }
 
@@ -598,22 +619,22 @@ public class BookingService {
     @Transactional
     public BookingDetailResponse assignGroomer(String code, AssignGroomerRequest request) {
         Booking booking = bookingRepository.findByCodeForUpdate(normalizeCode(code))
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
 
         if (!ASSIGNABLE_STATUSES.contains(booking.getStatus())) {
             throw new AppException(
                     ErrorCode.CONFLICT,
-                    "Cannot assign groomer for booking in status: " + booking.getStatus()
+                    "Không thể phân công nhân viên cho lịch hẹn ở trạng thái: " + booking.getStatus()
             );
         }
 
         User groomer = userRepository.findById(request.groomerId())
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Groomer not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy nhân viên chăm sóc"));
         if (groomer.getRole() != UserRole.GROOMER) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Target user is not a groomer");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Người dùng được chọn không phải là nhân viên chăm sóc");
         }
         if (groomer.getStatus() != UserStatus.ACTIVE) {
-            throw new AppException(ErrorCode.SLOT_TAKEN, "Target groomer is not active");
+            throw new AppException(ErrorCode.SLOT_TAKEN, "Nhân viên chăm sóc được chọn hiện không hoạt động");
         }
 
         acquireGroomerBookingLock(groomer.getId());
@@ -629,7 +650,7 @@ public class BookingService {
             return buildBookingDetailResponse(saved);
         } catch (DataAccessException | PersistenceException ex) {
             if (isSlotExclusionViolation(ex)) {
-                throw new AppException(ErrorCode.SLOT_TAKEN, "Target groomer already has an overlapping booking");
+                throw new AppException(ErrorCode.SLOT_TAKEN, "Nhân viên chăm sóc được chọn đã có lịch hẹn trùng khung giờ");
             }
             throw ex;
         }
@@ -653,14 +674,14 @@ public class BookingService {
             AuthPrincipal principal
     ) {
         Booking booking = bookingRepository.findByCodeForUpdate(normalizeCode(code))
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
 
         BookingStatus target = request.status();
         if (booking.getStatus() != BookingStatus.CONFIRMED
                 || (target != BookingStatus.CHECKED_IN && target != BookingStatus.NO_SHOW)) {
             throw new AppException(
                     ErrorCode.CONFLICT,
-                    "Invalid booking status transition from " + booking.getStatus() + " to " + target
+                    "Không thể chuyển trạng thái lịch hẹn từ " + booking.getStatus() + " sang " + target
             );
         }
 
@@ -770,13 +791,13 @@ public class BookingService {
     public BookingDetailResponse startStaffBooking(String code, AuthPrincipal principal) {
         requirePrincipal(principal);
         Booking booking = bookingRepository.findByCodeForUpdate(normalizeCode(code))
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
 
         enforceStaffBookingAccess(booking, principal);
         if (booking.getStatus() != BookingStatus.CHECKED_IN) {
             throw new AppException(
                     ErrorCode.CONFLICT,
-                    "Booking can only be started from CHECKED_IN, current status: " + booking.getStatus()
+                    "Chỉ có thể bắt đầu thực hiện lịch hẹn từ trạng thái CHECKED_IN, trạng thái hiện tại: " + booking.getStatus()
             );
         }
 
@@ -798,13 +819,13 @@ public class BookingService {
     public BookingDetailResponse completeStaffBooking(String code, AuthPrincipal principal) {
         requirePrincipal(principal);
         Booking booking = bookingRepository.findByCodeForUpdate(normalizeCode(code))
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
 
         enforceStaffBookingAccess(booking, principal);
         if (booking.getStatus() != BookingStatus.IN_PROGRESS) {
             throw new AppException(
                     ErrorCode.CONFLICT,
-                    "Booking can only be completed from IN_PROGRESS, current status: " + booking.getStatus()
+                    "Chỉ có thể hoàn thành lịch hẹn từ trạng thái IN_PROGRESS, trạng thái hiện tại: " + booking.getStatus()
             );
         }
 
@@ -812,7 +833,7 @@ public class BookingService {
         if (paidAmount < booking.getTotalAmount()) {
             throw new AppException(
                     ErrorCode.CONFLICT,
-                    "Booking cannot be completed until 100% of total amount is paid"
+                    "Chỉ có thể hoàn thành lịch hẹn khi đã thanh toán đủ 100% tổng chi phí"
             );
         }
 
@@ -838,7 +859,7 @@ public class BookingService {
     ) {
         requirePrincipal(principal);
         Booking booking = bookingRepository.findByCodeForUpdate(normalizeCode(code))
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
 
         enforceStaffBookingAccess(booking, principal);
         validateProgressStepAllowed(booking.getStatus(), request.step());
@@ -846,11 +867,11 @@ public class BookingService {
         String note = InputValidationSupport.normalizeOptionalText(request.note());
         String mediaUrl = InputValidationSupport.normalizeOptionalText(request.mediaUrl());
         if (!UpdateBookingProgressRequest.isValidMediaUrl(mediaUrl)) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Media URL must start with http://, https://, or /");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Đường dẫn hình ảnh/video phải bắt đầu bằng http://, https:// hoặc /");
         }
 
         User actor = userRepository.findById(principal.userId())
-                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Authentication required"));
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục"));
 
         BookingProgress progress = new BookingProgress();
         progress.setBooking(booking);
@@ -872,7 +893,7 @@ public class BookingService {
     public List<BookingProgressResponse> getCustomerBookingProgress(String code, AuthPrincipal principal) {
         requirePrincipal(principal);
         Booking booking = bookingRepository.findByCodeAndCustomerId(normalizeCode(code), principal.userId())
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
         return loadProgressResponses(booking.getId());
     }
 
@@ -882,7 +903,7 @@ public class BookingService {
     @Transactional(readOnly = true)
     public List<BookingProgressResponse> getAdminBookingProgress(String code) {
         Booking booking = bookingRepository.findByCode(normalizeCode(code))
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
         return loadProgressResponses(booking.getId());
     }
 
@@ -893,7 +914,7 @@ public class BookingService {
     public List<BookingProgressResponse> getStaffBookingProgress(String code, AuthPrincipal principal) {
         requirePrincipal(principal);
         Booking booking = bookingRepository.findByCode(normalizeCode(code))
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Booking not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
         enforceStaffBookingAccess(booking, principal);
         return loadProgressResponses(booking.getId());
     }
@@ -1004,15 +1025,15 @@ public class BookingService {
             Instant endTime
     ) {
         User groomer = userRepository.findById(groomerId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Groomer not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy nhân viên chăm sóc"));
         if (groomer.getRole() != UserRole.GROOMER) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Selected staff user is not a groomer");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Nhân viên được chọn không phải là nhân viên chăm sóc");
         }
         if (groomer.getStatus() != UserStatus.ACTIVE) {
-            throw new AppException(ErrorCode.SLOT_TAKEN, "Selected groomer is not active");
+            throw new AppException(ErrorCode.SLOT_TAKEN, "Nhân viên chăm sóc được chọn hiện không hoạt động");
         }
         if (!bookingAvailabilityService.isGroomerOnShiftForWindow(service, startTime, endTime, groomerId)) {
-            throw new AppException(ErrorCode.SLOT_TAKEN, "Selected groomer is not on shift for the requested window");
+            throw new AppException(ErrorCode.SLOT_TAKEN, "Nhân viên chăm sóc được chọn không có ca làm việc trong khung giờ yêu cầu");
         }
         return groomer;
     }
@@ -1020,7 +1041,7 @@ public class BookingService {
     private void enforceStaffBookingAccess(Booking booking, AuthPrincipal principal) {
         if (principal.role() == UserRole.GROOMER
                 && !booking.getGroomer().getId().equals(principal.userId())) {
-            throw new AppException(ErrorCode.FORBIDDEN, "Access denied");
+            throw new AppException(ErrorCode.FORBIDDEN, "Bạn không có quyền truy cập");
         }
     }
 
@@ -1038,18 +1059,27 @@ public class BookingService {
         }
     }
 
-    private void markSuccessfulDepositsRefundPending(List<Payment> payments) {
+    private long markSuccessfulDepositsRefundPending(
+            List<Payment> payments,
+            RefundBankInfoRequest refundBankInfo,
+            Instant submittedAt
+    ) {
         List<Payment> modified = new ArrayList<>();
+        long totalRefundAmount = 0L;
         for (Payment payment : payments) {
-            if (payment.getPaymentType() == PaymentType.BOOKING_DEPOSIT
+            if ((payment.getPaymentType() == PaymentType.BOOKING_DEPOSIT
+                    || payment.getPaymentType() == PaymentType.BOOKING_BALANCE)
                     && payment.getStatus() == PaymentStatus.SUCCESS) {
                 payment.setStatus(PaymentStatus.REFUND_PENDING);
+                PaymentRefundSupport.applyRefundBankInfo(payment, refundBankInfo, submittedAt);
                 modified.add(payment);
+                totalRefundAmount += payment.getAmount();
             }
         }
         if (!modified.isEmpty()) {
             paymentRepository.saveAllAndFlush(modified);
         }
+        return totalRefundAmount;
     }
 
     private Page<BookingSummaryResponse> toSummaryPage(Page<Booking> bookingPage) {
@@ -1151,14 +1181,14 @@ public class BookingService {
 
     private static void requirePrincipal(AuthPrincipal principal) {
         if (principal == null || principal.userId() == null) {
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Authentication required");
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục");
         }
     }
 
     private static String normalizeCode(String code) {
         String normalized = InputValidationSupport.normalizeOptionalText(code);
         if (normalized == null) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Booking not found");
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn");
         }
         return normalized;
     }
@@ -1249,7 +1279,7 @@ public class BookingService {
             if (status != BookingStatus.CHECKED_IN && status != BookingStatus.IN_PROGRESS) {
                 throw new AppException(
                         ErrorCode.CONFLICT,
-                        "CHECKED_IN progress step requires booking status CHECKED_IN or IN_PROGRESS, current status: " + status
+                        "Bước tiến trình CHECKED_IN yêu cầu lịch hẹn ở trạng thái CHECKED_IN hoặc IN_PROGRESS, trạng thái hiện tại: " + status
                 );
             }
             return;
@@ -1257,7 +1287,7 @@ public class BookingService {
         if (status != BookingStatus.IN_PROGRESS) {
             throw new AppException(
                     ErrorCode.CONFLICT,
-                    "Progress step " + step + " requires booking status IN_PROGRESS, current status: " + status
+                    "Bước tiến trình " + step + " yêu cầu lịch hẹn ở trạng thái IN_PROGRESS, trạng thái hiện tại: " + status
             );
         }
     }

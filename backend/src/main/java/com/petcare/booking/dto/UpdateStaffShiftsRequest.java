@@ -8,7 +8,7 @@ import java.util.List;
  * Admin request payload replacing the full weekly shift schedule of a groomer.
  */
 public record UpdateStaffShiftsRequest(
-        @NotNull(message = "Shifts list is required")
+        @NotNull(message = "Danh sách ca làm việc không được để trống")
         @Valid
         List<StaffShiftItemRequest> shifts
 ) {

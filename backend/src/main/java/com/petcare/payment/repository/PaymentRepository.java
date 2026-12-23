@@ -55,4 +55,6 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     long sumSuccessfulAmountByBookingId(@Param("bookingId") Long bookingId);
 
     Optional<Payment> findByOrderIdAndStatus(Long orderId, PaymentStatus status);
+
+    long countByStatus(PaymentStatus status);
 }

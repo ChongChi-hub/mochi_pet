@@ -80,7 +80,8 @@ class UploadControllerIntegrationTest extends AbstractIntegrationTest {
         List<Map<String, Object>> validRequests = List.of(
                 Map.of("folder", "pets", "contentType", "image/jpeg", "fileSizeBytes", 1L),
                 Map.of("folder", "vaccinations", "contentType", "image/png", "fileSizeBytes", 512_000L),
-                Map.of("folder", "avatars", "contentType", " IMAGE/WEBP ", "fileSizeBytes", 5_242_880L),
+                Map.of("folder", "profiles", "contentType", " IMAGE/WEBP ", "fileSizeBytes", 5_242_880L),
+                Map.of("folder", "avatars", "contentType", "image/png", "fileSizeBytes", 2048L),
                 Map.of("folder", "products", "contentType", "image/jpeg", "fileSizeBytes", 1024L),
                 Map.of("folder", "progress", "contentType", "image/jpeg", "fileSizeBytes", 2048L)
         );
@@ -111,7 +112,7 @@ class UploadControllerIntegrationTest extends AbstractIntegrationTest {
             String signature = data.get("signature").asText();
 
             assertThat(timestamp).isBetween(beforeEpochSeconds - 1, afterEpochSeconds + 1);
-            String expectedSignature = sha1Hex("folder=" + folder + "&timestamp=" + timestamp + TEST_API_SECRET);
+            String expectedSignature = sha1Hex("asset_folder=" + folder + "&timestamp=" + timestamp + TEST_API_SECRET);
             assertThat(signature).isEqualTo(expectedSignature);
         }
     }

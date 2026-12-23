@@ -58,7 +58,7 @@ export const uploadApi = {
     formData.append('api_key', signed.apiKey)
     formData.append('timestamp', String(signed.timestamp))
     formData.append('signature', signed.signature)
-    formData.append('folder', signed.folder)
+    formData.append('asset_folder', signed.folder)
 
     const response = await fetch(signed.uploadUrl, {
       method: 'POST',
@@ -76,8 +76,8 @@ export const uploadApi = {
       const reason = body?.error?.message
       throw new Error(
         reason
-          ? `Tải ảnh lên Cloudinary thất bại (${reason}). Bạn có thể dùng ô nhập URL HTTPS trực tiếp bên dưới.`
-          : 'Tải ảnh lên Cloudinary thất bại. Nếu đang dùng cấu hình demo-cloud, vui lòng nhập URL HTTPS trực tiếp.',
+          ? `Tải ảnh lên Cloudinary thất bại (${reason}).`
+          : 'Tải ảnh lên Cloudinary thất bại. Vui lòng kiểm tra cấu hình Cloudinary hoặc thử ảnh khác.',
       )
     }
 

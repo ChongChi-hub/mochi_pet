@@ -4,9 +4,11 @@ import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { browserNavigation, userApi } from '../lib/api'
+import { branchApi } from '../lib/branchApi'
 import { cartApi } from '../lib/cartApi'
 import { orderApi } from '../lib/orderApi'
 import { paymentApi } from '../lib/paymentApi'
+import { voucherApi } from '../lib/voucherApi'
 import { useAuthStore } from '../stores/authStore'
 import type { AddressItem } from '../types/auth'
 import type { CartResponse, OrderDetailResponse } from '../types/commerce'
@@ -261,5 +263,110 @@ describe('CheckoutPage & PayosReturnPage', () => {
     expect(screen.getByRole('note').textContent).toMatch(/PayOS/i)
     const detailLink = screen.getByRole('link', { name: /Xem chi tiết đơn hàng/i })
     expect(detailLink.getAttribute('href')).toBe('/orders/MP20261219ABC123')
+  })
+
+  it('quotes distance-based shipping, applies available voucher, and submits voucher + map coordinates on checkout', async () => {
+    setCustomerAuth()
+    vi.spyOn(cartApi, 'getCart').mockResolvedValueOnce(SAMPLE_CART_UNDER_500K)
+    vi.spyOn(userApi, 'listAddresses').mockResolvedValueOnce(SAMPLE_ADDRESSES)
+    vi.spyOn(branchApi, 'listPublicBranches').mockResolvedValueOnce([
+      {
+        id: 1,
+        name: 'Mochi Pet HQ',
+        isHeadquarters: true,
+        address: '123 Nguyễn Huệ, Quận 1, TP.HCM',
+        phone: '02838221100',
+        latitude: 10.7769,
+        longitude: 106.7009,
+        isActive: true,
+        createdAt: '2026-12-20T00:00:00Z',
+        updatedAt: '2026-12-20T00:00:00Z',
+      },
+    ])
+    vi.spyOn(orderApi, 'quoteShipping').mockResolvedValue({
+      branchId: 1,
+      branchName: 'Mochi Pet HQ',
+      branchAddress: '123 Nguyễn Huệ, Quận 1, TP.HCM',
+      branchLat: 10.7769,
+      branchLng: 106.7009,
+      distanceKm: 5.4,
+      shippingFee: 30000,
+      freeShippingApplied: false,
+    })
+    vi.spyOn(voucherApi, 'listAvailableVouchers').mockResolvedValueOnce([
+      {
+        id: 9,
+        code: 'MOCHI10',
+        name: 'Giảm 10% đơn hàng',
+        description: null,
+        discountType: 'PERCENT',
+        discountValue: 10,
+        maxDiscountAmount: 50000,
+        minOrderAmount: 100000,
+        usageLimit: 50,
+        usedCount: 5,
+        remainingCount: 45,
+        startsAt: '2026-12-01T00:00:00Z',
+        endsAt: '2026-12-31T23:59:59Z',
+        isActive: true,
+        createdAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+    ])
+    const previewSpy = vi.spyOn(voucherApi, 'previewVoucher').mockResolvedValueOnce({
+      code: 'MOCHI10',
+      name: 'Giảm 10% đơn hàng',
+      discountType: 'PERCENT',
+      discountAmount: 28000,
+      remainingCount: 45,
+    })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => [
+        {
+          place_id: 7001,
+          display_name: '88 Lê Lợi, Quận 1, TP.HCM',
+          lat: '10.780100',
+          lon: '106.705200',
+        },
+      ],
+    } as Response)
+    const checkoutSpy = vi.spyOn(orderApi, 'checkout').mockResolvedValueOnce({
+      ...SAMPLE_ORDER_DETAIL,
+      discount: 28000,
+      voucherCode: 'MOCHI10',
+      total: 282000,
+    })
+
+    renderCheckout()
+
+    expect(await screen.findByText(/Khoảng cách: 5\.4 km/)).toBeTruthy()
+    expect(screen.getAllByText(/Mochi Pet HQ/).length).toBeGreaterThan(0)
+
+    // Click available voucher chip
+    fireEvent.click(await screen.findByRole('button', { name: /MOCHI10/i }))
+    await waitFor(() => {
+      expect(previewSpy).toHaveBeenCalledWith({ code: 'MOCHI10', subtotal: 280000 })
+    })
+    expect(await screen.findByText('282.000 ₫')).toBeTruthy()
+
+    // Search address on map and select result
+    fireEvent.change(screen.getByLabelText('Tìm địa chỉ trên bản đồ'), {
+      target: { value: '88 Lê Lợi' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Tìm trên bản đồ/i }))
+    fireEvent.click(await screen.findByText('88 Lê Lợi, Quận 1, TP.HCM'))
+
+    fireEvent.click(screen.getByRole('button', { name: /Đặt hàng/i }))
+    await waitFor(() => {
+      expect(checkoutSpy).toHaveBeenCalledWith({
+        addressId: 51,
+        paymentMethod: 'COD',
+        note: undefined,
+        shippingLatitude: 10.7801,
+        shippingLongitude: 106.7052,
+        voucherCode: 'MOCHI10',
+      })
+    })
   })
 })

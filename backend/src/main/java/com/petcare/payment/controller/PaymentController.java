@@ -8,6 +8,7 @@ import com.petcare.payment.dto.PayosCreateResponse;
 import com.petcare.payment.dto.PayosReturnResponse;
 import com.petcare.payment.dto.PayosWebhookRequest;
 import com.petcare.payment.dto.PayosWebhookResponse;
+import com.petcare.payment.dto.RefundBankInfoRequest;
 import com.petcare.payment.service.PaymentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -17,6 +18,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -68,6 +70,18 @@ public class PaymentController {
     ) {
         return ResponseEntity.ok(ApiResponse.ok(
                 paymentService.getPayment(principal.userId(), principal.role(), txnRef)
+        ));
+    }
+
+    @PutMapping("/{id}/refund-bank-info")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<ApiResponse<PaymentResponse>> updateRefundBankInfo(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable Long id,
+            @Valid @RequestBody RefundBankInfoRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                paymentService.updateRefundBankInfo(principal.userId(), id, request)
         ));
     }
 }

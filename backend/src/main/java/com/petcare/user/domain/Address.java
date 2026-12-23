@@ -46,6 +46,12 @@ public class Address {
     @Column(name = "is_default", nullable = false)
     private boolean isDefault;
 
+    @Column
+    private Double latitude;
+
+    @Column
+    private Double longitude;
+
     public Long getId() {
         return id;
     }
@@ -112,5 +118,21 @@ public class Address {
 
     public void setDefault(boolean isDefault) {
         this.isDefault = isDefault;
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
     }
 }

@@ -62,6 +62,24 @@ public class Payment {
     @Column(name = "paid_at")
     private Instant paidAt;
 
+    @Column(name = "refund_bank_code", length = 32)
+    private String refundBankCode;
+
+    @Column(name = "refund_bank_name", length = 120)
+    private String refundBankName;
+
+    @Column(name = "refund_account_number", length = 40)
+    private String refundAccountNumber;
+
+    @Column(name = "refund_account_name", length = 120)
+    private String refundAccountName;
+
+    @Column(name = "refund_submitted_at")
+    private Instant refundSubmittedAt;
+
+    @Column(name = "refunded_at")
+    private Instant refundedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -146,6 +164,68 @@ public class Payment {
 
     public void setPaidAt(Instant paidAt) {
         this.paidAt = paidAt;
+    }
+
+    public String getRefundBankCode() {
+        return refundBankCode;
+    }
+
+    public void setRefundBankCode(String refundBankCode) {
+        this.refundBankCode = refundBankCode;
+    }
+
+    public String getRefundBankName() {
+        return refundBankName;
+    }
+
+    public void setRefundBankName(String refundBankName) {
+        this.refundBankName = refundBankName;
+    }
+
+    public String getRefundAccountNumber() {
+        return refundAccountNumber;
+    }
+
+    public void setRefundAccountNumber(String refundAccountNumber) {
+        this.refundAccountNumber = refundAccountNumber;
+    }
+
+    public String getRefundAccountName() {
+        return refundAccountName;
+    }
+
+    public void setRefundAccountName(String refundAccountName) {
+        this.refundAccountName = refundAccountName;
+    }
+
+    public Instant getRefundSubmittedAt() {
+        return refundSubmittedAt;
+    }
+
+    public void setRefundSubmittedAt(Instant refundSubmittedAt) {
+        this.refundSubmittedAt = refundSubmittedAt;
+    }
+
+    public Instant getRefundedAt() {
+        return refundedAt;
+    }
+
+    public void setRefundedAt(Instant refundedAt) {
+        this.refundedAt = refundedAt;
+    }
+
+    public void applyRefundBankInfo(
+            String bankCode,
+            String bankName,
+            String accountNumber,
+            String accountName,
+            Instant submittedAt
+    ) {
+        this.refundBankCode = bankCode;
+        this.refundBankName = bankName;
+        this.refundAccountNumber = accountNumber;
+        this.refundAccountName = accountName;
+        this.refundSubmittedAt = submittedAt;
     }
 
     public Instant getCreatedAt() {

@@ -44,7 +44,7 @@ public class CloudinarySignService {
 
         String fullFolder = resolveFullFolder(request.folder());
         long timestamp = clock.instant().getEpochSecond();
-        String payload = "folder=" + fullFolder + "&timestamp=" + timestamp + apiSecret;
+        String payload = "asset_folder=" + fullFolder + "&timestamp=" + timestamp + apiSecret;
         String signature = sha1Hex(payload);
 
         return new UploadSignResponse(
@@ -70,7 +70,7 @@ public class CloudinarySignService {
         if (value == null || value.isBlank()) {
             throw new AppException(
                     ErrorCode.INTERNAL_ERROR,
-                    "Cloudinary configuration is incomplete: missing " + propertyName
+                    "Cấu hình Cloudinary chưa đầy đủ: thiếu " + propertyName
             );
         }
         return value.trim();
@@ -81,7 +81,7 @@ public class CloudinarySignService {
             MessageDigest digest = MessageDigest.getInstance("SHA-1");
             return HEX_FORMAT.formatHex(digest.digest(payload.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException ex) {
-            throw new AppException(ErrorCode.INTERNAL_ERROR, "SHA-1 algorithm is unavailable");
+            throw new AppException(ErrorCode.INTERNAL_ERROR, "Thuật toán mã hóa SHA-1 không khả dụng");
         }
     }
 }

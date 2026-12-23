@@ -3,6 +3,7 @@ package com.petcare.user.service;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.common.security.AuthPrincipal;
+import com.petcare.common.validation.InputValidationSupport;
 import com.petcare.user.domain.Address;
 import com.petcare.user.domain.User;
 import com.petcare.user.dto.AddressRequest;
@@ -104,24 +105,24 @@ public class UserService {
     private User findAuthenticatedUser(AuthPrincipal principal) {
         requirePrincipal(principal);
         return userRepository.findById(principal.userId())
-                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Authentication required"));
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập"));
     }
 
     private User findAuthenticatedUserForUpdate(AuthPrincipal principal) {
         requirePrincipal(principal);
         return userRepository.findByIdForUpdate(principal.userId())
-                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Authentication required"));
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập"));
     }
 
     private void requirePrincipal(AuthPrincipal principal) {
         if (principal == null || principal.userId() == null) {
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Authentication required");
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập");
         }
     }
 
     private Address findOwnedAddress(Long userId, Long addressId) {
         return addressRepository.findByIdAndUserId(addressId, userId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Address not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy địa chỉ"));
     }
 
     private void applyAddressFields(Address address, AddressRequest request, boolean makeDefault) {
@@ -132,6 +133,8 @@ public class UserService {
         address.setWard(request.ward().trim());
         address.setStreet(request.street().trim());
         address.setDefault(makeDefault);
+        address.setLatitude(InputValidationSupport.validateOptionalLatitude(request.latitude()));
+        address.setLongitude(InputValidationSupport.validateOptionalLongitude(request.longitude()));
     }
 
     private String validateHttpUrl(String rawUrl) {
@@ -140,14 +143,14 @@ public class UserService {
         try {
             uri = URI.create(trimmed);
         } catch (IllegalArgumentException ex) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Avatar URL must be a valid HTTP or HTTPS URL");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Đường dẫn ảnh đại diện phải là đường dẫn HTTP hoặc HTTPS hợp lệ");
         }
 
         String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.ROOT) : "";
         if ((!"http".equals(scheme) && !"https".equals(scheme))
                 || uri.getHost() == null
                 || uri.getHost().isBlank()) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Avatar URL must be a valid HTTP or HTTPS URL");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Đường dẫn ảnh đại diện phải là đường dẫn HTTP hoặc HTTPS hợp lệ");
         }
         return trimmed;
     }

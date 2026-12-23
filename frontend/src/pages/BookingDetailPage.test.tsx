@@ -320,4 +320,143 @@ describe('BookingDetailPage', () => {
       expect(getBookingSpy).toHaveBeenCalledTimes(2)
     })
   })
+
+  it('opens refund bank form when cancelling eligible >24h CONFIRMED booking and submits bank info', async () => {
+    const futureStart = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString()
+    const futureEnd = new Date(Date.now() + 49 * 60 * 60 * 1000).toISOString()
+    const eligibleBooking: BookingDetail = {
+      ...SAMPLE_BOOKING_CONFIRMED,
+      startTime: futureStart,
+      endTime: futureEnd,
+    }
+
+    vi.spyOn(bookingApi, 'getCustomerBooking').mockResolvedValueOnce(eligibleBooking)
+    const cancelSpy = vi.spyOn(bookingApi, 'cancelCustomerBooking').mockResolvedValueOnce({
+      ...eligibleBooking,
+      status: 'CANCELLED',
+      canCancel: false,
+      canReschedule: false,
+      payments: [
+        {
+          ...eligibleBooking.payments[0],
+          status: 'REFUND_PENDING',
+          refundBankInfo: {
+            bankCode: '970436',
+            bankName: 'Vietcombank',
+            accountNumber: '0123456789',
+            accountName: 'NGUYEN VAN AN',
+            submittedAt: '2026-12-23T05:00:00Z',
+          },
+        },
+      ],
+    })
+
+    renderBookingDetail()
+
+    const cancelBtn = await screen.findByRole('button', { name: /Hủy lịch/i })
+    fireEvent.click(cancelBtn)
+
+    expect(cancelSpy).not.toHaveBeenCalled()
+    fireEvent.change(await screen.findByLabelText(/Ngân hàng nhận hoàn tiền/i), {
+      target: { value: '970436' },
+    })
+    fireEvent.change(screen.getByLabelText(/Số tài khoản/i), {
+      target: { value: '0123456789' },
+    })
+    fireEvent.change(screen.getByLabelText(/Tên chủ tài khoản/i), {
+      target: { value: 'NGUYEN VAN AN' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận hủy & gửi STK/i }))
+
+    await waitFor(() => {
+      expect(cancelSpy).toHaveBeenCalledWith('BK-20261220-001', {
+        bankCode: '970436',
+        bankName: 'Vietcombank',
+        accountNumber: '0123456789',
+        accountName: 'NGUYEN VAN AN',
+      })
+    })
+    expect(await screen.findByText('0123456789')).toBeTruthy()
+  })
+
+  it('allows submitting or updating REFUND_PENDING bank info on BookingDetailPage', async () => {
+    const refundPendingBooking: BookingDetail = {
+      ...SAMPLE_BOOKING_CONFIRMED,
+      status: 'CANCELLED',
+      canCancel: false,
+      canReschedule: false,
+      payments: [
+        {
+          ...SAMPLE_BOOKING_CONFIRMED.payments[0],
+          status: 'REFUND_PENDING',
+          refundBankInfo: null,
+        },
+      ],
+    }
+
+    const getBookingSpy = vi
+      .spyOn(bookingApi, 'getCustomerBooking')
+      .mockResolvedValueOnce(refundPendingBooking)
+      .mockResolvedValueOnce({
+        ...refundPendingBooking,
+        payments: [
+          {
+            ...refundPendingBooking.payments[0],
+            refundBankInfo: {
+              bankCode: '970416',
+              bankName: 'ACB',
+              accountNumber: '55556666',
+              accountName: 'NGUYEN VAN AN',
+              submittedAt: '2026-12-23T05:10:00Z',
+            },
+          },
+        ],
+      })
+
+    const submitSpy = vi.spyOn(paymentApi, 'submitRefundBankInfo').mockResolvedValueOnce({
+      id: 901,
+      orderId: null,
+      orderCode: null,
+      bookingId: 501,
+      bookingCode: 'BK-20261220-001',
+      paymentType: 'BOOKING_DEPOSIT',
+      provider: 'PAYOS',
+      txnRef: 'BK-20261220-001-1',
+      amount: 90000,
+      status: 'REFUND_PENDING',
+      paidAt: '2026-12-20T13:48:00Z',
+      createdAt: '2026-12-20T13:45:00Z',
+      refundBankInfo: {
+        bankCode: '970416',
+        bankName: 'ACB',
+        accountNumber: '55556666',
+        accountName: 'NGUYEN VAN AN',
+        submittedAt: '2026-12-23T05:10:00Z',
+      },
+    })
+
+    renderBookingDetail()
+
+    fireEvent.change(await screen.findByLabelText(/Ngân hàng nhận hoàn tiền/i), {
+      target: { value: '970416' },
+    })
+    fireEvent.change(screen.getByLabelText(/Số tài khoản/i), {
+      target: { value: '55556666' },
+    })
+    fireEvent.change(screen.getByLabelText(/Tên chủ tài khoản/i), {
+      target: { value: 'NGUYEN VAN AN' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Lưu tài khoản hoàn tiền/i }))
+
+    await waitFor(() => {
+      expect(submitSpy).toHaveBeenCalledWith(901, {
+        bankCode: '970416',
+        bankName: 'ACB',
+        accountNumber: '55556666',
+        accountName: 'NGUYEN VAN AN',
+      })
+      expect(getBookingSpy).toHaveBeenCalledTimes(2)
+    })
+    expect(await screen.findByText('55556666')).toBeTruthy()
+  })
 })

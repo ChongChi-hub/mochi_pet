@@ -22,6 +22,9 @@ import com.petcare.catalog.repository.InventoryMovementRepository;
 import com.petcare.catalog.repository.ProductRepository;
 import com.petcare.catalog.repository.ProductVariantRepository;
 import com.petcare.common.security.JwtService;
+import com.petcare.notification.domain.Notification;
+import com.petcare.notification.domain.NotificationType;
+import com.petcare.notification.repository.NotificationRepository;
 import com.petcare.order.domain.Order;
 import com.petcare.order.domain.OrderPaymentStatus;
 import com.petcare.order.domain.OrderStatus;
@@ -59,6 +62,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -72,6 +76,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
     private static final String CART_ITEMS_ENDPOINT = "/api/v1/cart/items";
     private static final String ORDERS_ENDPOINT = "/api/v1/orders";
     private static final String ADMIN_ORDERS_ENDPOINT = "/api/v1/admin/orders";
+    private static final String SHIPPER_ORDERS_ENDPOINT = "/api/v1/shipper/orders";
 
     @Autowired
     private MockMvc mockMvc;
@@ -113,6 +118,9 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
     private OrderService orderService;
 
     @Autowired
+    private NotificationRepository notificationRepository;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     private final List<Long> createdUserIds = new ArrayList<>();
@@ -123,6 +131,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
         if (!createdUserIds.isEmpty()) {
             String placeholders = placeholders(createdUserIds.size());
             Object[] args = createdUserIds.toArray();
+            jdbcTemplate.update("DELETE FROM notifications WHERE user_id IN (" + placeholders + ")", args);
             jdbcTemplate.update(
                     "DELETE FROM payments WHERE order_id IN (SELECT id FROM orders WHERE user_id IN (" + placeholders + "))",
                     args
@@ -516,6 +525,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
     void adminOrdersWorkflow_enforcesRbacFiltersTransitionsAndCodPaymentRecordOnCompletion() throws Exception {
         TestUser customer = createTestUser("order.admin.cust", UserRole.CUSTOMER);
         TestUser sales = createTestUser("order.admin.sales", UserRole.SALES);
+        TestUser shipper = createTestUser("order.admin.shipper", UserRole.SHIPPER);
         TestUser admin = createTestUser("order.admin.admin", UserRole.ADMIN);
 
         // RBAC checks
@@ -523,6 +533,9 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get(ADMIN_ORDERS_ENDPOINT)
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(ADMIN_ORDERS_ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper)))
                 .andExpect(status().isForbidden());
 
         Product product = createTestProduct("Mochi Winter Sweater", ProductStatus.ACTIVE, null);
@@ -557,7 +570,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("CONFLICT"));
 
-        // Valid workflow: CONFIRMED -> PROCESSING -> SHIPPING -> COMPLETED
+        // Valid warehouse workflow: CONFIRMED -> PROCESSING -> READY_FOR_SHIPPING
         mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + codCode + "/status")
                         .header(HttpHeaders.AUTHORIZATION, bearer(sales))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -565,25 +578,68 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("PROCESSING"));
 
+        // Invalid skip: PROCESSING -> SHIPPING -> 409 CONFLICT
+        mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + codCode + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "SHIPPING"))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("CONFLICT"));
+
+        mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + codCode + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "READY_FOR_SHIPPING"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("READY_FOR_SHIPPING"))
+                .andExpect(jsonPath("$.data.canCancel").value(false));
+
+        // Customer cannot self-cancel once READY_FOR_SHIPPING
+        mockMvc.perform(post(ORDERS_ENDPOINT + "/" + codCode + "/cancel")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("CONFLICT"));
+
+        // SALES cannot mark SHIPPING or COMPLETED via admin endpoint -> 403 FORBIDDEN
         mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + codCode + "/status")
                         .header(HttpHeaders.AUTHORIZATION, bearer(sales))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("status", "SHIPPING"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        // SHIPPER accepts order -> SHIPPING, then completes -> COMPLETED with COD settlement
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + codCode + "/accept")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SHIPPING"))
-                .andExpect(jsonPath("$.data.canCancel").value(false));
+                .andExpect(jsonPath("$.data.canCancel").value(false))
+                .andExpect(jsonPath("$.data.shipperId").value(shipper.user().getId()))
+                .andExpect(jsonPath("$.data.shipperName").value(shipper.user().getFullName()))
+                .andExpect(jsonPath("$.data.shipperAssignedAt").isNotEmpty());
 
+        // SALES still cannot mark COMPLETED -> 403 FORBIDDEN
         mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + codCode + "/status")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("status", "COMPLETED"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + codCode + "/complete")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.data.paymentStatus").value("PAID"))
                 .andExpect(jsonPath("$.data.latestPaymentTxnRef").value("COD-" + codCode))
-                .andExpect(jsonPath("$.data.latestPaymentStatus").value("SUCCESS"));
+                .andExpect(jsonPath("$.data.latestPaymentStatus").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.deliveredAt").isNotEmpty());
 
         Order completedOrder = orderRepository.findByCode(codCode).orElseThrow();
+        assertThat(completedOrder.getShipper().getId()).isEqualTo(shipper.user().getId());
+        assertThat(completedOrder.getShipperAssignedAt()).isNotNull();
+        assertThat(completedOrder.getDeliveredAt()).isNotNull();
+
         List<Payment> payments = paymentRepository.findByOrderIdOrderByCreatedAtDesc(completedOrder.getId());
         assertThat(payments).hasSize(1);
         Payment codPayment = payments.get(0);
@@ -604,6 +660,412 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.paymentStatus").value("FAILED"));
 
         assertThat(productVariantRepository.findById(variant.getId()).orElseThrow().getStockQty()).isEqualTo(4);
+    }
+
+    @Test
+    void shipperOrdersWorkflow_enforcesRbacNotificationsOwnershipAndConcurrentAccept() throws Exception {
+        TestUser customer = createTestUser("shipper.cust", UserRole.CUSTOMER);
+        TestUser sales = createTestUser("shipper.sales", UserRole.SALES);
+        TestUser groomer = createTestUser("shipper.groomer", UserRole.GROOMER);
+        TestUser shipper1 = createTestUser("shipper.one", UserRole.SHIPPER);
+        TestUser shipper2 = createTestUser("shipper.two", UserRole.SHIPPER);
+        TestUser lockedShipper = createTestUser("shipper.locked", UserRole.SHIPPER, UserStatus.LOCKED);
+        TestUser admin = createTestUser("shipper.admin", UserRole.ADMIN);
+
+        // RBAC checks on /api/v1/shipper/orders/**
+        mockMvc.perform(get(SHIPPER_ORDERS_ENDPOINT))
+                .andExpect(status().isUnauthorized());
+        for (TestUser forbiddenUser : List.of(customer, groomer, sales)) {
+            mockMvc.perform(get(SHIPPER_ORDERS_ENDPOINT)
+                            .header(HttpHeaders.AUTHORIZATION, bearer(forbiddenUser)))
+                    .andExpect(status().isForbidden());
+        }
+
+        // Invalid scope -> 400 VALIDATION_ERROR
+        mockMvc.perform(get(SHIPPER_ORDERS_ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper1))
+                        .param("scope", "INVALID"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        Product product = createTestProduct("Mochi Harness", ProductStatus.ACTIVE, null);
+        ProductVariant variant = createVariant(product, "Size M", 220_000L, 10);
+
+        addCartItem(customer, variant.getId(), 1);
+        String firstCode = checkoutAndReturnCode(customer, "COD");
+        addCartItem(customer, variant.getId(), 1);
+        String secondCode = checkoutAndReturnCode(customer, "COD");
+
+        // Advance both orders to READY_FOR_SHIPPING
+        for (String code : List.of(firstCode, secondCode)) {
+            mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + code + "/status")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("status", "PROCESSING"))))
+                    .andExpect(status().isOk());
+            mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + code + "/status")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("status", "READY_FOR_SHIPPING"))))
+                    .andExpect(status().isOk());
+        }
+
+        // Active shippers receive notifications; locked shipper does not
+        List<Notification> shipper1Notifications = notificationRepository
+                .findByUserIdOrderByCreatedAtDescIdDesc(shipper1.user().getId(), PageRequest.of(0, 10))
+                .getContent();
+        assertThat(shipper1Notifications).hasSize(2);
+        assertThat(shipper1Notifications).allSatisfy(n -> {
+            assertThat(n.getType()).isEqualTo(NotificationType.ORDER);
+            assertThat(n.getTitle()).isEqualTo("Có đơn hàng mới chờ giao");
+            assertThat(n.getLink()).startsWith("/shipper/orders?code=");
+        });
+        assertThat(notificationRepository
+                .findByUserIdOrderByCreatedAtDescIdDesc(shipper2.user().getId(), PageRequest.of(0, 10))
+                .getContent()).hasSize(2);
+        assertThat(notificationRepository
+                .findByUserIdOrderByCreatedAtDescIdDesc(lockedShipper.user().getId(), PageRequest.of(0, 10))
+                .getContent()).isEmpty();
+
+        // AVAILABLE scope lists oldest first and supports search q by shippingAddress/code
+        mockMvc.perform(get(SHIPPER_ORDERS_ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper1))
+                        .param("scope", "AVAILABLE")
+                        .param("q", firstCode))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].code").value(firstCode));
+
+        mockMvc.perform(get(SHIPPER_ORDERS_ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper1))
+                        .param("scope", "AVAILABLE")
+                        .param("q", "123 Le Loi"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].code").value(firstCode))
+                .andExpect(jsonPath("$.data[1].code").value(secondCode));
+
+        // Both shippers can inspect an unassigned READY_FOR_SHIPPING order
+        mockMvc.perform(get(SHIPPER_ORDERS_ENDPOINT + "/" + firstCode)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper2)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.code").value(firstCode));
+
+        // Concurrent accept on firstCode: 4 threads -> 1 succeeds (200), 3 get 409 CONFLICT
+        List<TestUser> racers = List.of(shipper1, shipper2, shipper1, shipper2);
+        CountDownLatch readyLatch = new CountDownLatch(racers.size());
+        CountDownLatch startLatch = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(racers.size());
+        List<Integer> acceptStatuses = new ArrayList<>();
+        try {
+            List<Future<Integer>> futures = new ArrayList<>();
+            for (TestUser racer : racers) {
+                futures.add(executor.submit(() -> {
+                    readyLatch.countDown();
+                    assertThat(startLatch.await(10, TimeUnit.SECONDS)).isTrue();
+                    return mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + firstCode + "/accept")
+                                    .header(HttpHeaders.AUTHORIZATION, bearer(racer)))
+                            .andReturn()
+                            .getResponse()
+                            .getStatus();
+                }));
+            }
+            assertThat(readyLatch.await(10, TimeUnit.SECONDS)).isTrue();
+            startLatch.countDown();
+            for (Future<Integer> future : futures) {
+                acceptStatuses.add(future.get(15, TimeUnit.SECONDS));
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+        assertThat(acceptStatuses.stream().filter(s -> s == 200).count()).isEqualTo(1);
+        assertThat(acceptStatuses.stream().filter(s -> s == 409).count()).isEqualTo(3);
+
+        // Determine winner & non-winner for remaining ownership checks
+        Order claimedFirst = orderRepository.findByCode(firstCode).orElseThrow();
+        TestUser winner = claimedFirst.getShipper().getId().equals(shipper1.user().getId()) ? shipper1 : shipper2;
+        TestUser otherShipper = winner == shipper1 ? shipper2 : shipper1;
+
+        // Duplicate accept by winner also -> 409 CONFLICT
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + firstCode + "/accept")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(winner)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("CONFLICT"));
+
+        // Other shipper cannot view or complete claimed order -> 403 FORBIDDEN; ADMIN can view
+        mockMvc.perform(get(SHIPPER_ORDERS_ENDPOINT + "/" + firstCode)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(otherShipper)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+        mockMvc.perform(get(SHIPPER_ORDERS_ENDPOINT + "/" + firstCode)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.shipperId").value(winner.user().getId()))
+                .andExpect(jsonPath("$.data.shipperName").value(winner.user().getFullName()));
+        mockMvc.perform(get("/api/v1/orders/" + firstCode)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.shipperName").value(winner.user().getFullName()))
+                .andExpect(jsonPath("$.data.shipperPhone").value(winner.user().getPhone()));
+        mockMvc.perform(get("/api/v1/notifications")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].title").value("Đơn hàng đang giao"))
+                .andExpect(jsonPath("$.data[0].content").value(org.hamcrest.Matchers.containsString(winner.user().getFullName())));
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + firstCode + "/complete")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(otherShipper)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        // MINE scope returns only winner's orders
+        mockMvc.perform(get(SHIPPER_ORDERS_ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(winner))
+                        .param("scope", "MINE")
+                        .param("status", "SHIPPING"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].code").value(firstCode))
+                .andExpect(jsonPath("$.data[0].shipperId").value(winner.user().getId()));
+        mockMvc.perform(get(SHIPPER_ORDERS_ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(otherShipper))
+                        .param("scope", "MINE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+
+        // Winner completes order -> 200; duplicate complete -> 409
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + firstCode + "/complete")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(winner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.paymentStatus").value("PAID"));
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + firstCode + "/complete")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(winner)))
+                .andExpect(status().isConflict());
+
+        // ADMIN can manually transition secondCode READY_FOR_SHIPPING -> SHIPPING -> COMPLETED
+        mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + secondCode + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "SHIPPING"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SHIPPING"))
+                .andExpect(jsonPath("$.data.shipperAssignedAt").isNotEmpty());
+        mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + secondCode + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "COMPLETED"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.paymentStatus").value("PAID"))
+                .andExpect(jsonPath("$.data.deliveredAt").isNotEmpty());
+    }
+
+    @Test
+    void deliveryFailedWorkflow_supportsShipperFailRedeliverAdminSalesCancelRefundAndRbac() throws Exception {
+        TestUser customer = createTestUser("dfail.cust", UserRole.CUSTOMER);
+        TestUser sales = createTestUser("dfail.sales", UserRole.SALES);
+        TestUser admin = createTestUser("dfail.admin", UserRole.ADMIN);
+        TestUser lockedSales = createTestUser("dfail.lockedsales", UserRole.SALES, UserStatus.LOCKED);
+        TestUser shipper1 = createTestUser("dfail.shipper1", UserRole.SHIPPER);
+        TestUser shipper2 = createTestUser("dfail.shipper2", UserRole.SHIPPER);
+        shipper1.user().setPhone("0908887776");
+        userRepository.saveAndFlush(shipper1.user());
+
+        Product product = createTestProduct("Mochi Smart Feeder", ProductStatus.ACTIVE, null);
+        ProductVariant variant = createVariant(product, "2L", 600_000L, 5);
+
+        // Create a paid PayOS order and advance to SHIPPING via shipper1
+        addCartItem(customer, variant.getId(), 2);
+        String orderCode = checkoutAndReturnCode(customer, "PAYOS");
+        Order order = orderRepository.findByCode(orderCode).orElseThrow();
+        order.setStatus(OrderStatus.CONFIRMED);
+        order.setPaymentStatus(OrderPaymentStatus.PAID);
+        orderRepository.saveAndFlush(order);
+
+        Payment paidPayment = new Payment();
+        paidPayment.setOrder(order);
+        paidPayment.setPaymentType(PaymentType.ORDER_FULL);
+        paidPayment.setProvider(PaymentProvider.PAYOS);
+        paidPayment.setTxnRef("PAYOS-DFAIL-" + System.nanoTime());
+        paidPayment.setAmount(order.getTotal());
+        paidPayment.setStatus(PaymentStatus.SUCCESS);
+        paidPayment.setPaidAt(Instant.now());
+        paidPayment = paymentRepository.saveAndFlush(paidPayment);
+
+        for (String nextStatus : List.of("PROCESSING", "READY_FOR_SHIPPING")) {
+            mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + orderCode + "/status")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("status", nextStatus))))
+                    .andExpect(status().isOk());
+        }
+
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + orderCode + "/accept")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SHIPPING"));
+
+        // Blank reason -> 400 VALIDATION_ERROR
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + orderCode + "/fail")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper1))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("reason", "   "))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        // Non-owning shipper cannot fail -> 403 FORBIDDEN
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + orderCode + "/fail")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper2))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("reason", "Khách không nghe máy"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        // Owning shipper reports delivery failure -> 200 OK
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + orderCode + "/fail")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper1))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("reason", "  Khách hẹn giao lại ngày mai  "))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("DELIVERY_FAILED"))
+                .andExpect(jsonPath("$.data.deliveryAttemptCount").value(1))
+                .andExpect(jsonPath("$.data.deliveryFailureReason").value("Khách hẹn giao lại ngày mai"))
+                .andExpect(jsonPath("$.data.deliveryFailedAt").isNotEmpty());
+
+        // Customer, active ADMIN, and active SALES receive delivery-failed notifications; locked SALES does not
+        List<Notification> customerNotificationsAfterFail = notificationRepository
+                .findByUserIdOrderByCreatedAtDescIdDesc(customer.user().getId(), PageRequest.of(0, 10))
+                .getContent();
+        assertThat(customerNotificationsAfterFail.get(0).getTitle()).isEqualTo("Giao hàng chưa thành công");
+        assertThat(customerNotificationsAfterFail.get(0).getContent()).contains("Khách hẹn giao lại ngày mai");
+        assertThat(customerNotificationsAfterFail.get(0).getLink()).isEqualTo("/orders/" + orderCode);
+
+        for (TestUser staff : List.of(admin, sales)) {
+            List<Notification> staffNotifications = notificationRepository
+                    .findByUserIdOrderByCreatedAtDescIdDesc(staff.user().getId(), PageRequest.of(0, 10))
+                    .getContent();
+            assertThat(staffNotifications).isNotEmpty();
+            assertThat(staffNotifications.get(0).getType()).isEqualTo(NotificationType.ORDER);
+            assertThat(staffNotifications.get(0).getTitle()).isEqualTo("Đơn hàng giao không thành công");
+            assertThat(staffNotifications.get(0).getContent()).contains(orderCode, "Khách hẹn giao lại ngày mai");
+            assertThat(staffNotifications.get(0).getLink()).isEqualTo("/admin/orders?code=" + orderCode);
+        }
+        assertThat(notificationRepository
+                .findByUserIdOrderByCreatedAtDescIdDesc(lockedSales.user().getId(), PageRequest.of(0, 10))
+                .getContent()).isEmpty();
+
+        // SALES cannot transition DELIVERY_FAILED -> SHIPPING -> 403 FORBIDDEN
+        mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + orderCode + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "SHIPPING"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        // Non-owning shipper cannot redeliver -> 403 FORBIDDEN
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + orderCode + "/redeliver")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper2)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        // Owning shipper triggers redeliver -> SHIPPING again (200), customer notified with name & phone
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + orderCode + "/redeliver")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SHIPPING"))
+                .andExpect(jsonPath("$.data.deliveryAttemptCount").value(1))
+                .andExpect(jsonPath("$.data.shipperAssignedAt").isNotEmpty());
+
+        List<Notification> customerNotificationsAfterRedeliver = notificationRepository
+                .findByUserIdOrderByCreatedAtDescIdDesc(customer.user().getId(), PageRequest.of(0, 10))
+                .getContent();
+        assertThat(customerNotificationsAfterRedeliver.get(0).getTitle()).isEqualTo("Đơn hàng đang được giao lại");
+        assertThat(customerNotificationsAfterRedeliver.get(0).getContent())
+                .contains(shipper1.user().getFullName(), "0908887776", orderCode);
+
+        // Redeliver again while already SHIPPING -> 409 CONFLICT
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + orderCode + "/redeliver")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper1)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("CONFLICT"));
+
+        // Shipper1 reports 2nd delivery failure -> deliveryAttemptCount = 2
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + orderCode + "/fail")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper1))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("reason", "Không liên lạc được lần 2"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("DELIVERY_FAILED"))
+                .andExpect(jsonPath("$.data.deliveryAttemptCount").value(2))
+                .andExpect(jsonPath("$.data.deliveryFailureReason").value("Không liên lạc được lần 2"));
+
+        // SALES cancels DELIVERY_FAILED -> CANCELLED -> restores stock, marks payment REFUND_PENDING, alerts Customer + Admin
+        mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + orderCode + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "CANCELLED"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.data.paymentStatus").value("PAID"))
+                .andExpect(jsonPath("$.data.latestPaymentStatus").value("REFUND_PENDING"))
+                .andExpect(jsonPath("$.data.deliveryAttemptCount").value(2));
+
+        assertThat(productVariantRepository.findById(variant.getId()).orElseThrow().getStockQty()).isEqualTo(5);
+        assertThat(paymentRepository.findById(paidPayment.getId()).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.REFUND_PENDING);
+
+        List<InventoryMovement> cancelMovements = inventoryMovementRepository
+                .findByVariantIdOrderByCreatedAtDescIdDesc(variant.getId()).stream()
+                .filter(m -> m.getReason() == InventoryMovementReason.CANCEL)
+                .toList();
+        assertThat(cancelMovements).hasSize(1);
+        assertThat(cancelMovements.get(0).getDelta()).isEqualTo(2);
+
+        List<Notification> customerAfterCancel = notificationRepository
+                .findByUserIdOrderByCreatedAtDescIdDesc(customer.user().getId(), PageRequest.of(0, 10))
+                .getContent();
+        assertThat(customerAfterCancel.get(0).getTitle()).isEqualTo("Đơn hàng đã bị hủy");
+        assertThat(customerAfterCancel.get(0).getContent()).contains("chờ hoàn tiền");
+
+        List<Notification> adminAfterCancel = notificationRepository
+                .findByUserIdOrderByCreatedAtDescIdDesc(admin.user().getId(), PageRequest.of(0, 10))
+                .getContent();
+        assertThat(adminAfterCancel.get(0).getTitle()).isEqualTo("Yêu cầu hoàn tiền đơn hàng");
+        assertThat(adminAfterCancel.get(0).getContent()).contains(orderCode);
+        assertThat(adminAfterCancel.get(0).getLink()).isEqualTo("/admin/orders?code=" + orderCode);
+
+        // Also verify ADMIN can manually transition DELIVERY_FAILED -> SHIPPING keeping existing shipper
+        addCartItem(customer, variant.getId(), 1);
+        String adminRedeliverCode = checkoutAndReturnCode(customer, "COD");
+        for (String nextStatus : List.of("PROCESSING", "READY_FOR_SHIPPING")) {
+            mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + adminRedeliverCode + "/status")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("status", nextStatus))))
+                    .andExpect(status().isOk());
+        }
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + adminRedeliverCode + "/accept")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper1)))
+                .andExpect(status().isOk());
+        Instant initialAssignedAt = orderRepository.findByCode(adminRedeliverCode).orElseThrow().getShipperAssignedAt();
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + adminRedeliverCode + "/fail")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper1))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("reason", "Đổi địa chỉ"))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + adminRedeliverCode + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "SHIPPING"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SHIPPING"))
+                .andExpect(jsonPath("$.data.shipperId").value(shipper1.user().getId()))
+                .andExpect(jsonPath("$.data.shipperAssignedAt").isNotEmpty());
+
+        Order reloadedAdminRedeliver = orderRepository.findByCode(adminRedeliverCode).orElseThrow();
+        assertThat(reloadedAdminRedeliver.getShipper().getId()).isEqualTo(shipper1.user().getId());
+        assertThat(reloadedAdminRedeliver.getShipperAssignedAt()).isAfterOrEqualTo(initialAssignedAt);
     }
 
     @Test
@@ -709,13 +1171,17 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
     }
 
     private TestUser createTestUser(String prefix, UserRole role) {
+        return createTestUser(prefix, role, UserStatus.ACTIVE);
+    }
+
+    private TestUser createTestUser(String prefix, UserRole role, UserStatus status) {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         User user = new User();
         user.setEmail(prefix + "." + suffix + "@petcare.local");
         user.setPasswordHash(passwordEncoder.encode("Password@123"));
         user.setFullName("Test " + prefix);
         user.setRole(role);
-        user.setStatus(UserStatus.ACTIVE);
+        user.setStatus(status);
         User saved = userRepository.saveAndFlush(user);
         createdUserIds.add(saved.getId());
         String accessToken = jwtService.generateAccessToken(saved);

@@ -11,23 +11,23 @@ import java.util.Locale;
  * Request payload for generating a Cloudinary signed direct-upload signature.
  */
 public record UploadSignRequest(
-        @NotBlank(message = "Folder is required")
+        @NotBlank(message = "Vui lòng chọn thư mục tải ảnh")
         @Pattern(
-                regexp = "^(pets|vaccinations|avatars|products|progress)$",
-                message = "Folder must be one of: pets, vaccinations, avatars, products, progress"
+                regexp = "^(pets|vaccinations|profiles|avatars|products|progress)$",
+                message = "Thư mục tải ảnh không hợp lệ (chỉ hỗ trợ: pets, vaccinations, profiles, avatars, products, progress)"
         )
         String folder,
 
-        @NotBlank(message = "Content type is required")
+        @NotBlank(message = "Vui lòng cung cấp định dạng ảnh")
         @Pattern(
                 regexp = "^(image/jpeg|image/png|image/webp)$",
-                message = "Content type must be image/jpeg, image/png, or image/webp"
+                message = "Định dạng ảnh phải là JPEG, PNG hoặc WebP"
         )
         String contentType,
 
-        @NotNull(message = "File size is required")
-        @Min(value = 1, message = "File size must be at least 1 byte")
-        @Max(value = 5_242_880L, message = "File size must not exceed 5242880 bytes")
+        @NotNull(message = "Vui lòng cung cấp dung lượng ảnh")
+        @Min(value = 1, message = "Dung lượng ảnh phải lớn hơn 0 byte")
+        @Max(value = 5_242_880L, message = "Dung lượng ảnh tối đa là 5MB")
         Long fileSizeBytes
 ) {
     public UploadSignRequest {

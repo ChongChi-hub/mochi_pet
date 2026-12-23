@@ -389,4 +389,55 @@ describe('AdminBookingsPage', () => {
       expect(detailSpy).toHaveBeenCalledTimes(2)
     })
   })
+
+  it('displays VietQR refund box when booking REFUND_PENDING payment has bank info and warns when missing', async () => {
+    setRole('ADMIN')
+    vi.spyOn(bookingApi, 'listAdminBookings').mockResolvedValue({
+      items: SAMPLE_ADMIN_BOOKINGS,
+      meta: { page: 0, size: 20, total: 2 },
+    })
+    vi.spyOn(bookingApi, 'listGroomers').mockResolvedValue(SAMPLE_GROOMERS)
+    vi.spyOn(bookingApi, 'getAdminBooking')
+      .mockResolvedValueOnce({
+        ...DETAIL_REFUND_PENDING,
+        code: 'BK-20261220-001',
+        payments: [
+          {
+            ...DETAIL_REFUND_PENDING.payments[0],
+            refundBankInfo: {
+              bankCode: '970422',
+              bankName: 'MB Bank',
+              accountNumber: '8888999900',
+              accountName: 'TRAN BINH',
+              submittedAt: '2026-12-23T05:00:00Z',
+            },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ...DETAIL_REFUND_PENDING,
+        payments: [
+          {
+            ...DETAIL_REFUND_PENDING.payments[0],
+            refundBankInfo: null,
+          },
+        ],
+      })
+
+    renderAdminBookingsPage()
+    const detailBtns = await screen.findAllByRole('button', { name: /Chi tiết/i })
+
+    // Case 1: with refundBankInfo
+    fireEvent.click(detailBtns[0])
+    const qrImg = (await screen.findByAltText(/Mã VietQR hoàn tiền/i)) as HTMLImageElement
+    expect(qrImg.src).toContain('https://img.vietqr.io/image/970422-8888999900-compact2.png')
+    expect(qrImg.src).toContain('amount=90000')
+    expect(screen.getByText(/HOAN TIEN BK-20261220-001/)).toBeTruthy()
+
+    // Case 2: missing refundBankInfo
+    fireEvent.click(detailBtns[1])
+    const warning = await screen.findByRole('alert')
+    expect(warning.textContent).toMatch(/chưa cung cấp thông tin tài khoản ngân hàng/i)
+    expect(screen.queryByAltText(/Mã VietQR hoàn tiền/i)).toBeNull()
+  })
 })

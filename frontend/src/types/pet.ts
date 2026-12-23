@@ -158,7 +158,7 @@ export interface PetReminderResponse {
   scheduledReminders?: ScheduledReminderSummary[]
 }
 
-export type UploadFolder = 'pets' | 'vaccinations' | 'avatars' | 'products' | 'progress'
+export type UploadFolder = 'pets' | 'vaccinations' | 'profiles' | 'avatars' | 'products' | 'progress'
 
 export type UploadContentType = 'image/jpeg' | 'image/png' | 'image/webp'
 

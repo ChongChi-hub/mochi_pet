@@ -1,13 +1,15 @@
 package com.petcare.order.dto;
 
+import com.petcare.branch.domain.StoreBranch;
 import com.petcare.order.domain.Order;
 import com.petcare.order.domain.OrderPaymentStatus;
 import com.petcare.order.domain.OrderStatus;
 import com.petcare.order.domain.PaymentMethod;
+import com.petcare.user.domain.User;
 import java.time.Instant;
 
 /**
- * Paginated summary view for customer and admin order listings.
+ * Paginated summary view for customer, admin, and shipper order listings.
  */
 public record OrderSummaryResponse(
         Long id,
@@ -19,9 +21,158 @@ public record OrderSummaryResponse(
         int itemCount,
         String receiverName,
         String receiverPhone,
-        Instant createdAt
+        Instant createdAt,
+        Long shipperId,
+        String shipperName,
+        String shipperPhone,
+        String deliveryFailureReason,
+        Instant deliveryFailedAt,
+        Integer deliveryAttemptCount,
+        Long branchId,
+        String branchName,
+        Double shippingDistanceKm,
+        Double shippingLat,
+        Double shippingLng,
+        Double shipperLat,
+        Double shipperLng,
+        Instant shipperLocationUpdatedAt,
+        String voucherCode
 ) {
+    public OrderSummaryResponse(
+            Long id,
+            String code,
+            OrderStatus status,
+            PaymentMethod paymentMethod,
+            OrderPaymentStatus paymentStatus,
+            long total,
+            int itemCount,
+            String receiverName,
+            String receiverPhone,
+            Instant createdAt
+    ) {
+        this(
+                id,
+                code,
+                status,
+                paymentMethod,
+                paymentStatus,
+                total,
+                itemCount,
+                receiverName,
+                receiverPhone,
+                createdAt,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
+    public OrderSummaryResponse(
+            Long id,
+            String code,
+            OrderStatus status,
+            PaymentMethod paymentMethod,
+            OrderPaymentStatus paymentStatus,
+            long total,
+            int itemCount,
+            String receiverName,
+            String receiverPhone,
+            Instant createdAt,
+            Long shipperId,
+            String shipperName,
+            String shipperPhone
+    ) {
+        this(
+                id,
+                code,
+                status,
+                paymentMethod,
+                paymentStatus,
+                total,
+                itemCount,
+                receiverName,
+                receiverPhone,
+                createdAt,
+                shipperId,
+                shipperName,
+                shipperPhone,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
+    public OrderSummaryResponse(
+            Long id,
+            String code,
+            OrderStatus status,
+            PaymentMethod paymentMethod,
+            OrderPaymentStatus paymentStatus,
+            long total,
+            int itemCount,
+            String receiverName,
+            String receiverPhone,
+            Instant createdAt,
+            Long shipperId,
+            String shipperName,
+            String shipperPhone,
+            String deliveryFailureReason,
+            Instant deliveryFailedAt,
+            Integer deliveryAttemptCount
+    ) {
+        this(
+                id,
+                code,
+                status,
+                paymentMethod,
+                paymentStatus,
+                total,
+                itemCount,
+                receiverName,
+                receiverPhone,
+                createdAt,
+                shipperId,
+                shipperName,
+                shipperPhone,
+                deliveryFailureReason,
+                deliveryFailedAt,
+                deliveryAttemptCount,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
     public static OrderSummaryResponse from(Order order, int itemCount) {
+        User shipper = order.getShipper();
+        StoreBranch branch = order.getBranch();
         return new OrderSummaryResponse(
                 order.getId(),
                 order.getCode(),
@@ -32,7 +183,22 @@ public record OrderSummaryResponse(
                 itemCount,
                 order.getReceiverName(),
                 order.getReceiverPhone(),
-                order.getCreatedAt()
+                order.getCreatedAt(),
+                shipper != null ? shipper.getId() : null,
+                shipper != null ? shipper.getFullName() : null,
+                shipper != null ? shipper.getPhone() : null,
+                order.getDeliveryFailureReason(),
+                order.getDeliveryFailedAt(),
+                order.getDeliveryAttemptCount(),
+                branch != null ? branch.getId() : null,
+                branch != null ? branch.getName() : null,
+                order.getShippingDistanceKm(),
+                order.getShippingLat(),
+                order.getShippingLng(),
+                order.getShipperLat(),
+                order.getShipperLng(),
+                order.getShipperLocationUpdatedAt(),
+                order.getVoucherCode()
         );
     }
 }

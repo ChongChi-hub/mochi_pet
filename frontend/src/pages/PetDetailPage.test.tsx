@@ -238,7 +238,7 @@ describe('PetDetailPage', () => {
     fireEvent.change(fileInput, { target: { files: [file] } })
 
     await waitFor(() => {
-      expect(uploadSpy).toHaveBeenCalledWith(file, 'avatars')
+      expect(uploadSpy).toHaveBeenCalledWith(file, 'pets')
       expect(avatarSpy).toHaveBeenCalledWith(
         11,
         'https://res.cloudinary.com/mochi/image/upload/v1/mochi.png',

@@ -7,8 +7,8 @@ import jakarta.validation.constraints.Size;
  * Admin/Sales payload for creating or updating a product brand.
  */
 public record AdminBrandRequest(
-        @NotBlank(message = "Brand name is required")
-        @Size(max = 120, message = "Brand name must not exceed 120 characters")
+        @NotBlank(message = "Tên thương hiệu không được để trống")
+        @Size(max = 120, message = "Tên thương hiệu không được vượt quá 120 ký tự")
         String name,
 
         String logoUrl

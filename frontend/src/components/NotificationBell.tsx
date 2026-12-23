@@ -68,6 +68,7 @@ export function NotificationBell() {
     mutationFn: (id: number) => notificationApi.markAsRead(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+      void queryClient.invalidateQueries({ queryKey: ['navigation', 'badges'] })
     },
   })
 
@@ -75,6 +76,7 @@ export function NotificationBell() {
     mutationFn: () => notificationApi.markAllAsRead(),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+      void queryClient.invalidateQueries({ queryKey: ['navigation', 'badges'] })
     },
   })
 

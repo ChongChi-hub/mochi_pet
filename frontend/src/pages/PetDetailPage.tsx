@@ -148,7 +148,6 @@ export function PetDetailPage() {
   })
 
   // Avatar state
-  const [avatarUrlInput, setAvatarUrlInput] = useState('')
   const [avatarUploading, setAvatarUploading] = useState(false)
   const [avatarMsg, setAvatarMsg] = useState<string | null>(null)
   const [avatarErr, setAvatarErr] = useState<string | null>(null)
@@ -177,26 +176,13 @@ export function PetDetailPage() {
     setAvatarMsg(null)
     setAvatarUploading(true)
     try {
-      const secureUrl = await uploadApi.uploadImage(file, 'avatars')
-      setAvatarUrlInput(secureUrl)
+      const secureUrl = await uploadApi.uploadImage(file, 'pets')
       await updateAvatarMutation.mutateAsync(secureUrl)
     } catch (err) {
       setAvatarErr(getApiErrorMessage(err, 'Không thể tải ảnh đại diện lên.'))
     } finally {
       setAvatarUploading(false)
     }
-  }
-
-  const handleAvatarUrlSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    setAvatarErr(null)
-    setAvatarMsg(null)
-    const trimmed = avatarUrlInput.trim()
-    if (!trimmed) {
-      setAvatarErr('Vui lòng nhập URL ảnh hợp lệ.')
-      return
-    }
-    updateAvatarMutation.mutate(trimmed)
   }
 
   // Vaccination CRUD state
@@ -469,10 +455,10 @@ export function PetDetailPage() {
               <span>Cập nhật ảnh đại diện</span>
             </div>
             <p className="mt-1 text-xs text-[#4A636C]">
-              Hỗ trợ tải trực tiếp lên Cloudinary (JPEG/PNG/WebP tối đa 5MB) hoặc nhập URL HTTPS.
+              Hỗ trợ tải ảnh trực tiếp từ thiết bị (JPEG/PNG/WebP tối đa 5MB).
             </p>
 
-            <div className="mt-3">
+            <div className="mt-4">
               <label
                 htmlFor="pet-avatar-file"
                 className="btn-press inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
@@ -489,29 +475,6 @@ export function PetDetailPage() {
                 className="sr-only"
               />
             </div>
-
-            <form onSubmit={handleAvatarUrlSubmit} className="mt-4 space-y-2">
-              <label htmlFor="pet-avatar-url" className="block text-xs font-bold text-[#12303A]">
-                Hoặc nhập URL ảnh đại diện (HTTPS)
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="pet-avatar-url"
-                  type="url"
-                  value={avatarUrlInput}
-                  onChange={(e) => setAvatarUrlInput(e.target.value)}
-                  placeholder="https://example.com/mochi.jpg"
-                  className="min-w-0 flex-1 rounded-xl border border-[#12303A]/15 bg-white px-3 py-2 text-xs text-[#12303A] outline-none focus:border-[var(--color-primary)]"
-                />
-                <button
-                  type="submit"
-                  disabled={updateAvatarMutation.isPending || avatarUploading}
-                  className="btn-press rounded-xl border border-[#12303A]/15 bg-white px-3.5 py-2 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)] disabled:opacity-60"
-                >
-                  Lưu URL
-                </button>
-              </div>
-            </form>
 
             {avatarMsg && (
               <p role="status" className="mt-2.5 text-xs font-semibold text-[var(--color-primary)]">
@@ -794,27 +757,17 @@ export function PetDetailPage() {
               </div>
 
               <div>
-                <label htmlFor="vax-image-url" className="block text-xs font-bold text-[#12303A]">
-                  Ảnh chứng nhận / sổ tiêm (URL HTTPS)
-                </label>
-                <input
-                  id="vax-image-url"
-                  type="url"
-                  value={vaxForm.imageUrl}
-                  onChange={(e) =>
-                    setVaxForm((prev) => ({ ...prev, imageUrl: e.target.value }))
-                  }
-                  placeholder="https://example.com/so-tiem.jpg"
-                  className="mt-1.5 w-full rounded-xl border border-[#12303A]/15 bg-white px-3.5 py-2 text-sm text-[#12303A] outline-none focus:border-[var(--color-primary)]"
-                />
-                <div className="mt-1.5">
+                <span className="block text-xs font-bold text-[#12303A]">
+                  Ảnh chứng nhận / sổ tiêm (tùy chọn)
+                </span>
+                <div className="mt-1.5 flex flex-wrap items-center gap-3">
                   <label
                     htmlFor="vax-image-file"
-                    className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[var(--color-primary)] hover:underline"
+                    className="btn-press inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#12303A]/15 bg-white px-3.5 text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-surface)]"
                   >
                     <Upload className="h-3.5 w-3.5" />
                     <span>
-                      {vaxImageUploading ? 'Đang tải ảnh sổ tiêm...' : 'Hoặc tải ảnh từ thiết bị'}
+                      {vaxImageUploading ? 'Đang tải ảnh sổ tiêm...' : 'Tải ảnh từ thiết bị'}
                     </span>
                   </label>
                   <input
@@ -825,6 +778,25 @@ export function PetDetailPage() {
                     onChange={handleVaxImageFileChange}
                     className="sr-only"
                   />
+                  {vaxForm.imageUrl && (
+                    <div className="inline-flex items-center gap-2 rounded-xl border border-[#12303A]/10 bg-white px-2.5 py-1.5 text-xs">
+                      <a
+                        href={vaxForm.imageUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold text-[var(--color-primary)] hover:underline"
+                      >
+                        Đã tải ảnh lên
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setVaxForm((prev) => ({ ...prev, imageUrl: '' }))}
+                        className="font-semibold text-[#B93A1B] hover:underline"
+                      >
+                        Xóa ảnh
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { authApi, getApiErrorMessage } from '../lib/api'
+import { resolvePostLoginRoute } from '../lib/routeAccess'
 import { useAuthStore } from '../stores/authStore'
 
 interface LocationState {
@@ -40,7 +41,7 @@ export function LoginPage() {
       justLoggedInRef.current = true
       setAuth(auth)
       queryClient.setQueryData(['users', 'me'], auth.user)
-      const target = fromPath || (auth.user.role === 'ADMIN' ? '/admin/users' : '/profile')
+      const target = resolvePostLoginRoute(auth.user.role, fromPath)
       navigate(target, { replace: true })
     } catch (err) {
       justLoggedInRef.current = false

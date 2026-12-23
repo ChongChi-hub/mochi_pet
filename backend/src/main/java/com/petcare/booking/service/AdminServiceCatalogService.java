@@ -125,7 +125,7 @@ public class AdminServiceCatalogService {
     @Transactional
     public ServicePriceRuleResponse updatePriceRule(Long id, AdminPriceRuleRequest request) {
         ServicePriceRule rule = servicePriceRuleRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Price rule not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy quy tắc giá dịch vụ"));
         ServiceItem service = findServiceOrThrow(request.serviceId());
         validateWeightRange(request);
 
@@ -172,10 +172,10 @@ public class AdminServiceCatalogService {
         Set<Integer> seenDays = new HashSet<>();
         for (StaffShiftItemRequest item : request.shifts()) {
             if (!seenDays.add(item.dayOfWeek())) {
-                throw new AppException(ErrorCode.VALIDATION_ERROR, "Duplicate dayOfWeek in shifts");
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Ngày làm việc trong tuần bị trùng lặp");
             }
             if (!item.endTime().isAfter(item.startTime())) {
-                throw new AppException(ErrorCode.VALIDATION_ERROR, "Shift endTime must be after startTime");
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Giờ kết thúc ca làm việc phải sau giờ bắt đầu");
             }
         }
 
@@ -201,14 +201,14 @@ public class AdminServiceCatalogService {
 
     private ServiceItem findServiceOrThrow(Long id) {
         return serviceItemRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Service not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy dịch vụ"));
     }
 
     private User requireGroomerUser(Long staffId) {
         User user = userRepository.findById(staffId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Staff user not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy nhân viên"));
         if (user.getRole() != UserRole.GROOMER) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Staff user must have GROOMER role");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Nhân viên được chọn phải có vai trò nhân viên chăm sóc (GROOMER)");
         }
         return user;
     }
@@ -224,7 +224,7 @@ public class AdminServiceCatalogService {
         if (request.maxWeightKg().compareTo(request.minWeightKg()) < 0) {
             throw new AppException(
                     ErrorCode.VALIDATION_ERROR,
-                    "maxWeightKg must be greater than or equal to minWeightKg"
+                    "Cân nặng tối đa phải lớn hơn hoặc bằng cân nặng tối thiểu"
             );
         }
     }

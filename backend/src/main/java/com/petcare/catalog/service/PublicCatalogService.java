@@ -157,10 +157,10 @@ public class PublicCatalogService {
     public ProductDetailResponse getProductBySlug(String slug) {
         String normalizedSlug = InputValidationSupport.normalizeOptionalText(slug);
         if (normalizedSlug == null) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Product not found");
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy sản phẩm");
         }
         Product product = productRepository.findActiveDetailBySlug(normalizedSlug, ProductStatus.ACTIVE)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Product not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy sản phẩm"));
 
         List<ProductVariant> variants = productVariantRepository.findByProductIdOrderByIdAsc(product.getId());
         List<ProductImage> images = productImageRepository.findByProductIdOrderBySortOrderAscIdAsc(product.getId());
@@ -208,13 +208,13 @@ public class PublicCatalogService {
 
     private void validatePriceRange(Long minPrice, Long maxPrice) {
         if (minPrice != null && minPrice < 0) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "minPrice must be greater than or equal to 0");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Giá tối thiểu phải lớn hơn hoặc bằng 0");
         }
         if (maxPrice != null && maxPrice < 0) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "maxPrice must be greater than or equal to 0");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Giá tối đa phải lớn hơn hoặc bằng 0");
         }
         if (minPrice != null && maxPrice != null && minPrice > maxPrice) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "minPrice must not exceed maxPrice");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Giá tối thiểu không được lớn hơn giá tối đa");
         }
     }
 
@@ -224,7 +224,7 @@ public class PublicCatalogService {
             return "newest";
         }
         if (!ALLOWED_SORTS.contains(normalized)) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Unsupported sort option: " + normalized);
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Tùy chọn sắp xếp không được hỗ trợ: " + normalized);
         }
         return normalized;
     }

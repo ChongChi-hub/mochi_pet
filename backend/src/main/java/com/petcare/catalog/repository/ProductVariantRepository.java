@@ -46,4 +46,13 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
     Optional<ProductVariant> findBySku(String sku);
 
     boolean existsBySku(String sku);
+
+    @Query("""
+            SELECT COUNT(v.id)
+            FROM ProductVariant v
+            WHERE v.product.deletedAt IS NULL
+              AND v.product.status = com.petcare.catalog.domain.ProductStatus.ACTIVE
+              AND v.stockQty <= :threshold
+            """)
+    long countActiveLowStockVariants(@Param("threshold") int threshold);
 }

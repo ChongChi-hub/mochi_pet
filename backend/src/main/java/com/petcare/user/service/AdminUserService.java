@@ -50,7 +50,7 @@ public class AdminUserService {
     public UserProfileResponse createUser(AdminCreateUserRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw new AppException(ErrorCode.EMAIL_EXISTS, "Email is already registered");
+            throw new AppException(ErrorCode.EMAIL_EXISTS, "Email đã được đăng ký");
         }
 
         User user = new User();
@@ -64,7 +64,7 @@ public class AdminUserService {
         try {
             user = userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException ex) {
-            throw new AppException(ErrorCode.EMAIL_EXISTS, "Email is already registered");
+            throw new AppException(ErrorCode.EMAIL_EXISTS, "Email đã được đăng ký");
         }
 
         return UserProfileResponse.from(user);
@@ -77,7 +77,7 @@ public class AdminUserService {
             UpdateUserRoleRequest request
     ) {
         if (principal != null && principal.userId().equals(targetUserId) && request.role() != UserRole.ADMIN) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Admins cannot remove their own ADMIN role");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Quản trị viên không thể tự gỡ bỏ quyền ADMIN của chính mình");
         }
 
         User user = findUserById(targetUserId);
@@ -92,7 +92,7 @@ public class AdminUserService {
             UpdateUserStatusRequest request
     ) {
         if (principal != null && principal.userId().equals(targetUserId) && request.status() == UserStatus.LOCKED) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Admins cannot lock their own account");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Quản trị viên không thể tự khóa tài khoản của chính mình");
         }
 
         User user = findUserById(targetUserId);
@@ -108,7 +108,7 @@ public class AdminUserService {
 
     private User findUserById(Long userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "User not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy người dùng"));
     }
 
     private String normalizeOptionalPhone(String phone) {

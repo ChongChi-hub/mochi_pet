@@ -200,12 +200,12 @@ public class PetVaccinationService {
 
     private PetVaccination findOwnedVaccination(Long vaccinationId, Long petId) {
         return petVaccinationRepository.findByIdAndPetId(vaccinationId, petId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Vaccination record not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch sử tiêm phòng"));
     }
 
     private void applyFields(PetVaccination vaccination, VaccinationRequest request) {
         LocalDate nextDueAt = resolveNextDueAt(request.type(), request.vaccinatedAt(), request.nextDueAt());
-        String imageUrl = InputValidationSupport.validateOptionalHttpUrl(request.imageUrl(), "Image URL");
+        String imageUrl = InputValidationSupport.validateOptionalHttpUrl(request.imageUrl(), "URL hình ảnh");
 
         vaccination.setVaccineName(request.vaccineName().trim());
         vaccination.setType(request.type());
@@ -224,7 +224,7 @@ public class PetVaccinationService {
             };
         }
         if (nextDueAt.isBefore(vaccinatedAt)) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Next due date cannot be before vaccinated date");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Ngày hẹn tiêm tiếp theo không được trước ngày đã tiêm");
         }
         return nextDueAt;
     }

@@ -7,8 +7,8 @@ import jakarta.validation.constraints.NotBlank;
  * Forgot-password initiation payload.
  */
 public record ForgotPasswordRequest(
-        @NotBlank(message = "Email is required")
-        @Email(message = "Email must be valid")
+        @NotBlank(message = "Vui lòng nhập email")
+        @Email(message = "Email không đúng định dạng")
         String email
 ) {
     public ForgotPasswordRequest {

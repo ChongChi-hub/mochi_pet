@@ -14,8 +14,23 @@ public record AddressResponse(
         String district,
         String ward,
         String street,
-        @JsonProperty("isDefault") boolean isDefault
+        @JsonProperty("isDefault") boolean isDefault,
+        Double latitude,
+        Double longitude
 ) {
+    public AddressResponse(
+            Long id,
+            String receiverName,
+            String phone,
+            String province,
+            String district,
+            String ward,
+            String street,
+            boolean isDefault
+    ) {
+        this(id, receiverName, phone, province, district, ward, street, isDefault, null, null);
+    }
+
     public static AddressResponse from(Address address) {
         return new AddressResponse(
                 address.getId(),
@@ -25,7 +40,9 @@ public record AddressResponse(
                 address.getDistrict(),
                 address.getWard(),
                 address.getStreet(),
-                address.isDefault()
+                address.isDefault(),
+                address.getLatitude(),
+                address.getLongitude()
         );
     }
 }

@@ -9,15 +9,15 @@ import java.time.LocalTime;
  * Single weekly recurring working shift definition for a groomer.
  */
 public record StaffShiftItemRequest(
-        @NotNull(message = "Day of week is required")
-        @Min(value = 1, message = "Day of week must be between 1 and 7")
-        @Max(value = 7, message = "Day of week must be between 1 and 7")
+        @NotNull(message = "Thứ trong tuần không được để trống")
+        @Min(value = 1, message = "Thứ trong tuần phải từ 1 đến 7")
+        @Max(value = 7, message = "Thứ trong tuần phải từ 1 đến 7")
         Integer dayOfWeek,
 
-        @NotNull(message = "Start time is required")
+        @NotNull(message = "Giờ bắt đầu ca không được để trống")
         LocalTime startTime,
 
-        @NotNull(message = "End time is required")
+        @NotNull(message = "Giờ kết thúc ca không được để trống")
         LocalTime endTime
 ) {
 }

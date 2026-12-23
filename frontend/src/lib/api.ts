@@ -171,6 +171,12 @@ export function getApiErrorMessage(err: unknown, fallback = 'Đã xảy ra lỗi
       return apiErr.message || fallback
     }
     if (err.message) {
+      if (
+        err.message === 'Network Error' ||
+        err.message.startsWith('Request failed with status code')
+      ) {
+        return fallback
+      }
       return err.message
     }
   } else if (err instanceof Error && err.message) {

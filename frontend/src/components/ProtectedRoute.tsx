@@ -13,8 +13,12 @@ export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) 
   const location = useLocation()
   const accessToken = useAuthStore((state) => state.accessToken)
   const user = useAuthStore((state) => state.user)
+  const suppressRedirectFrom = useAuthStore((state) => state.suppressRedirectFrom)
 
   if (!accessToken || !user) {
+    if (suppressRedirectFrom) {
+      return <Navigate to="/login" replace />
+    }
     return <Navigate to="/login" state={{ from: location }} replace />
   }
 

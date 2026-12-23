@@ -1,6 +1,8 @@
 package com.petcare.order.domain;
 
+import com.petcare.branch.domain.StoreBranch;
 import com.petcare.user.domain.User;
+import com.petcare.voucher.domain.Voucher;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -70,6 +72,54 @@ public class Order {
     @Column(columnDefinition = "TEXT")
     private String note;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "shipper_id")
+    private User shipper;
+
+    @Column(name = "shipper_assigned_at")
+    private Instant shipperAssignedAt;
+
+    @Column(name = "delivered_at")
+    private Instant deliveredAt;
+
+    @Column(name = "delivery_failure_reason", length = 500)
+    private String deliveryFailureReason;
+
+    @Column(name = "delivery_failed_at")
+    private Instant deliveryFailedAt;
+
+    @Column(name = "delivery_attempt_count", nullable = false)
+    private Integer deliveryAttemptCount = 0;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private StoreBranch branch;
+
+    @Column(name = "shipping_distance_km")
+    private Double shippingDistanceKm;
+
+    @Column(name = "shipping_lat")
+    private Double shippingLat;
+
+    @Column(name = "shipping_lng")
+    private Double shippingLng;
+
+    @Column(name = "shipper_lat")
+    private Double shipperLat;
+
+    @Column(name = "shipper_lng")
+    private Double shipperLng;
+
+    @Column(name = "shipper_location_updated_at")
+    private Instant shipperLocationUpdatedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "voucher_id")
+    private Voucher voucher;
+
+    @Column(name = "voucher_code", length = 40)
+    private String voucherCode;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -81,6 +131,9 @@ public class Order {
         Instant now = Instant.now();
         if (discount == null) {
             discount = 0L;
+        }
+        if (deliveryAttemptCount == null) {
+            deliveryAttemptCount = 0;
         }
         if (createdAt == null) {
             createdAt = now;
@@ -201,6 +254,126 @@ public class Order {
 
     public void setNote(String note) {
         this.note = note;
+    }
+
+    public User getShipper() {
+        return shipper;
+    }
+
+    public void setShipper(User shipper) {
+        this.shipper = shipper;
+    }
+
+    public Instant getShipperAssignedAt() {
+        return shipperAssignedAt;
+    }
+
+    public void setShipperAssignedAt(Instant shipperAssignedAt) {
+        this.shipperAssignedAt = shipperAssignedAt;
+    }
+
+    public Instant getDeliveredAt() {
+        return deliveredAt;
+    }
+
+    public void setDeliveredAt(Instant deliveredAt) {
+        this.deliveredAt = deliveredAt;
+    }
+
+    public String getDeliveryFailureReason() {
+        return deliveryFailureReason;
+    }
+
+    public void setDeliveryFailureReason(String deliveryFailureReason) {
+        this.deliveryFailureReason = deliveryFailureReason;
+    }
+
+    public Instant getDeliveryFailedAt() {
+        return deliveryFailedAt;
+    }
+
+    public void setDeliveryFailedAt(Instant deliveryFailedAt) {
+        this.deliveryFailedAt = deliveryFailedAt;
+    }
+
+    public Integer getDeliveryAttemptCount() {
+        return deliveryAttemptCount;
+    }
+
+    public void setDeliveryAttemptCount(Integer deliveryAttemptCount) {
+        this.deliveryAttemptCount = deliveryAttemptCount;
+    }
+
+    public StoreBranch getBranch() {
+        return branch;
+    }
+
+    public void setBranch(StoreBranch branch) {
+        this.branch = branch;
+    }
+
+    public Double getShippingDistanceKm() {
+        return shippingDistanceKm;
+    }
+
+    public void setShippingDistanceKm(Double shippingDistanceKm) {
+        this.shippingDistanceKm = shippingDistanceKm;
+    }
+
+    public Double getShippingLat() {
+        return shippingLat;
+    }
+
+    public void setShippingLat(Double shippingLat) {
+        this.shippingLat = shippingLat;
+    }
+
+    public Double getShippingLng() {
+        return shippingLng;
+    }
+
+    public void setShippingLng(Double shippingLng) {
+        this.shippingLng = shippingLng;
+    }
+
+    public Double getShipperLat() {
+        return shipperLat;
+    }
+
+    public void setShipperLat(Double shipperLat) {
+        this.shipperLat = shipperLat;
+    }
+
+    public Double getShipperLng() {
+        return shipperLng;
+    }
+
+    public void setShipperLng(Double shipperLng) {
+        this.shipperLng = shipperLng;
+    }
+
+    public Instant getShipperLocationUpdatedAt() {
+        return shipperLocationUpdatedAt;
+    }
+
+    public void setShipperLocationUpdatedAt(Instant shipperLocationUpdatedAt) {
+        this.shipperLocationUpdatedAt = shipperLocationUpdatedAt;
+    }
+
+    public Voucher getVoucher() {
+        return voucher;
+    }
+
+    public void setVoucher(Voucher voucher) {
+        this.voucher = voucher;
+    }
+
+    public String getVoucherCode() {
+        return voucherCode;
+    }
+
+    public void setVoucherCode(String voucherCode) {
+        this.voucherCode = voucherCode;
     }
 
     public Instant getCreatedAt() {

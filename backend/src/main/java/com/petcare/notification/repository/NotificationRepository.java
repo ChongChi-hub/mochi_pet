@@ -1,6 +1,8 @@
 package com.petcare.notification.repository;
 
 import com.petcare.notification.domain.Notification;
+import com.petcare.notification.domain.NotificationType;
+import java.util.Collection;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,6 +23,10 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     Optional<Notification> findByIdAndUserId(Long id, Long userId);
 
     long countByUserIdAndIsReadFalse(Long userId);
+
+    long countByUserIdAndIsReadFalseAndType(Long userId, NotificationType type);
+
+    long countByUserIdAndIsReadFalseAndTypeIn(Long userId, Collection<NotificationType> types);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Notification n SET n.isRead = true WHERE n.user.id = :userId AND n.isRead = false")

@@ -177,7 +177,7 @@ public class BookingAvailabilityService {
             Long requestedGroomerId
     ) {
         if (startTime == null || endTime == null || !endTime.isAfter(startTime)) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Invalid booking time window");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Khoảng thời gian đặt lịch không hợp lệ");
         }
 
         LocalDate localDate = startTime.atZone(VN_ZONE).toLocalDate();
@@ -234,7 +234,7 @@ public class BookingAvailabilityService {
         List<ServicePriceRule> rules = servicePriceRuleRepository
                 .findByServiceIdOrderBySpeciesAscMinWeightKgAsc(service.getId());
         if (rules.isEmpty()) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Service has no pricing rules configured");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Dịch vụ chưa được cấu hình bảng giá");
         }
         return rules.stream()
                 .mapToInt(ServicePriceRule::getDurationMinutes)
@@ -244,7 +244,7 @@ public class BookingAvailabilityService {
 
     private List<StaffShift> findActiveGroomerShiftsForDate(LocalDate date, Long groomerId) {
         if (groomerId != null && !userRepository.existsById(groomerId)) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Groomer not found");
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy nhân viên chăm sóc");
         }
 
         short dayOfWeek = (short) date.getDayOfWeek().getValue();

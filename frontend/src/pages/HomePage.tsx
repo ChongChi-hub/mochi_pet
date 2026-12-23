@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
-  UserCheck,
 } from 'lucide-react'
 import { getApiErrorMessage, userApi } from '../lib/api'
 import { catalogApi } from '../lib/catalogApi'
@@ -100,74 +99,6 @@ export function HomePage() {
             </a>
           </div>
         </div>
-      )}
-
-      {/* Live Authenticated Status Banner from /api/v1/users/me */}
-      {isAuthenticated && liveUser && (
-        <section className="border-b border-[var(--color-primary)]/20 bg-[var(--color-surface)]/75 px-4 py-4 sm:px-6 lg:px-8">
-          <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="flex items-start gap-3 sm:items-center">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary)] text-white">
-                <UserCheck className="h-5 w-5" />
-              </span>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-bold text-[#12303A]">
-                    Xin chào, {liveUser.fullName}
-                  </p>
-                  <span className="rounded-full bg-[var(--color-badge)] px-2.5 py-0.5 text-xs font-bold text-[#12303A]">
-                    {liveUser.role}
-                  </span>
-                  <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/25">
-                    {liveUser.status}
-                  </span>
-                  {meQuery.isFetching && (
-                    <span className="text-xs text-[#4A636C]">Đang đồng bộ...</span>
-                  )}
-                </div>
-                <p className="mt-0.5 text-xs text-[#4A636C]">
-                  Tài khoản đang hoạt động ({liveUser.email}) · Dữ liệu xác thực trực tiếp từ{' '}
-                  <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[11px]">
-                    /api/v1/users/me
-                  </code>
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              {liveUser.role === 'CUSTOMER' && (
-                <Link
-                  to="/pets"
-                  className="btn-press inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-accent)] px-4 text-xs font-semibold text-white"
-                >
-                  Thú cưng của tôi
-                </Link>
-              )}
-              <Link
-                to="/profile"
-                className="btn-press inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
-              >
-                Quản lý hồ sơ
-              </Link>
-              {(liveUser.role === 'ADMIN' || liveUser.role === 'SALES') && (
-                <Link
-                  to="/admin/catalog"
-                  className="btn-press inline-flex h-10 items-center justify-center rounded-xl border border-[#12303A]/15 bg-white px-4 text-xs font-semibold text-[#12303A] hover:bg-white/80"
-                >
-                  Quản lý sản phẩm
-                </Link>
-              )}
-              {liveUser.role === 'ADMIN' && (
-                <Link
-                  to="/admin/users"
-                  className="btn-press inline-flex h-10 items-center justify-center rounded-xl border border-[#12303A]/15 bg-white px-4 text-xs font-semibold text-[#12303A] hover:bg-white/80"
-                >
-                  Cổng Admin
-                </Link>
-              )}
-            </div>
-          </div>
-        </section>
       )}
 
       {/* CHRISTMAS HERO SECTION */}
@@ -464,57 +395,73 @@ export function HomePage() {
                 <span className="text-base font-bold text-[#12303A]">Mochi Pet</span>
               </div>
               <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/80">
-                Phiên bản Giáng Sinh 2026 — Hệ thống tài khoản, bảo mật JWT và quản trị phân quyền RBAC kết nối trực tiếp PostgreSQL.
+                Cửa hàng dinh dưỡng chọn lọc theo hồ sơ dị ứng, phụ kiện và dịch vụ Spa – Grooming tận tâm dành riêng cho thú cưng mỗi ngày.
               </p>
             </div>
 
-            <div className="space-y-2 text-sm text-white/80 md:col-span-3">
-              <p className="font-bold text-white">Liên kết nhanh</p>
+            <div className="space-y-2.5 text-sm text-white/80 md:col-span-3">
+              <p className="font-bold text-white">Khám phá nhanh</p>
               <p>
                 <Link to="/products" className="hover:text-[#FFC857]">
                   Cửa hàng sản phẩm
                 </Link>
               </p>
               <p>
-                <Link to="/login" className="hover:text-[#FFC857]">
-                  Đăng nhập
+                <Link to="/services" className="hover:text-[#FFC857]">
+                  Dịch vụ Spa &amp; Grooming
                 </Link>
               </p>
-              <p>
-                <Link to="/register" className="hover:text-[#FFC857]">
-                  Đăng ký tài khoản
-                </Link>
-              </p>
-              <p>
-                <Link to="/profile" className="hover:text-[#FFC857]">
-                  Hồ sơ &amp; Địa chỉ
-                </Link>
-              </p>
+              {isAuthenticated ? (
+                <>
+                  {liveUser?.role === 'CUSTOMER' && (
+                    <p>
+                      <Link to="/pets" className="hover:text-[#FFC857]">
+                        Thú cưng của tôi
+                      </Link>
+                    </p>
+                  )}
+                  <p>
+                    <Link to="/profile" className="hover:text-[#FFC857]">
+                      Hồ sơ cá nhân
+                    </Link>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p>
+                    <Link to="/login" className="hover:text-[#FFC857]">
+                      Đăng nhập
+                    </Link>
+                  </p>
+                  <p>
+                    <Link to="/register" className="hover:text-[#FFC857]">
+                      Đăng ký tài khoản
+                    </Link>
+                  </p>
+                </>
+              )}
             </div>
 
-            <div className="space-y-2 text-sm text-white/80 md:col-span-4">
-              <p className="font-bold text-white">Bảng màu Giáng Sinh</p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                {[
-                  ['#0E7C7B', 'Lagoon Teal'],
-                  ['#FF7A59', 'Peach Coral'],
-                  ['#FFC857', 'Sunny Honey'],
-                  ['#DDF1EE', 'Mint Mist'],
-                ].map(([hex, name]) => (
-                  <span
-                    key={hex}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs"
-                  >
-                    <span className="h-3 w-3 rounded-full" style={{ backgroundColor: hex }} />
-                    {name}
-                  </span>
-                ))}
-              </div>
+            <div className="space-y-2.5 text-sm text-white/80 md:col-span-4">
+              <p className="font-bold text-white">Liên hệ &amp; Giờ mở cửa</p>
+              <p>Giờ hoạt động: 09:00 – 20:00 (Thứ 2 – Chủ nhật)</p>
+              <p>
+                Email hỗ trợ:{' '}
+                <a
+                  href="mailto:mochipet.support@gmail.com"
+                  className="font-medium text-[#FFC857] hover:underline"
+                >
+                  mochipet.support@gmail.com
+                </a>
+              </p>
+              <p className="text-xs text-white/65">
+                Hỗ trợ thanh toán VietQR PayOS · Đặt lịch Spa giữ chỗ trực tuyến
+              </p>
             </div>
           </div>
 
           <div className="mt-10 border-t border-white/15 pt-6 text-xs text-white/65">
-            Ảnh minh họa từ Wikimedia Commons (CC0 / CC BY / CC BY-SA: japanese_craft_construction, daveynin, Sendai Blog, AdinaVoicu, Tomasz Baranowski). Mochi Pet.
+            © 2026 Mochi Pet. Chăm sóc thú cưng an toàn &amp; tận tâm.
           </div>
         </div>
       </footer>

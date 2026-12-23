@@ -8,9 +8,9 @@ import jakarta.validation.constraints.Size;
  * Payload to resend a registration OTP to a pending email address.
  */
 public record ResendRegistrationOtpRequest(
-        @NotBlank(message = "Email is required")
-        @Email(message = "Email must be valid")
-        @Size(max = 255, message = "Email must not exceed 255 characters")
+        @NotBlank(message = "Vui lòng nhập email")
+        @Email(message = "Email không đúng định dạng")
+        @Size(max = 255, message = "Email không được vượt quá 255 ký tự")
         String email
 ) {
     public ResendRegistrationOtpRequest {

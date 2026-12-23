@@ -10,6 +10,7 @@ import com.petcare.booking.service.BookingService;
 import com.petcare.common.api.ApiMeta;
 import com.petcare.common.api.ApiResponse;
 import com.petcare.common.security.AuthPrincipal;
+import com.petcare.payment.dto.RefundBankInfoRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -78,9 +79,10 @@ public class BookingController {
     @PostMapping("/{code}/cancel")
     public ResponseEntity<ApiResponse<BookingDetailResponse>> cancelBooking(
             @PathVariable String code,
-            @AuthenticationPrincipal AuthPrincipal principal
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @Valid @RequestBody(required = false) RefundBankInfoRequest request
     ) {
-        return ResponseEntity.ok(ApiResponse.ok(bookingService.cancelCustomerBooking(code, principal)));
+        return ResponseEntity.ok(ApiResponse.ok(bookingService.cancelCustomerBooking(code, principal, request)));
     }
 
     @PostMapping("/{code}/reschedule")

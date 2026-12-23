@@ -31,6 +31,7 @@ const WebSocketContext = createContext<WebSocketContextValue>(DEFAULT_WEBSOCKET_
 const RECONNECT_INVALIDATION_KEYS: ReadonlyArray<readonly string[]> = [
   ['notifications'],
   ['notifications', 'unread-count'],
+  ['navigation', 'badges'],
   ['booking'],
   ['bookings'],
   ['admin-bookings'],
@@ -39,6 +40,12 @@ const RECONNECT_INVALIDATION_KEYS: ReadonlyArray<readonly string[]> = [
   ['staff-bookings'],
   ['staff', 'bookings'],
   ['staff-booking'],
+  ['orders'],
+  ['admin', 'orders'],
+  ['shipper', 'orders'],
+  ['customer', 'support'],
+  ['admin', 'support'],
+  ['admin', 'inventory'],
 ]
 
 /**
@@ -184,8 +191,22 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       }
       void queryClient.invalidateQueries({ queryKey: ['notifications'] })
       void queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] })
+      void queryClient.invalidateQueries({ queryKey: ['navigation', 'badges'] })
+      void queryClient.invalidateQueries({ queryKey: ['orders'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] })
+      void queryClient.invalidateQueries({ queryKey: ['shipper', 'orders'] })
     })
   }, [isAuthenticated, queryClient, subscribe])
+
+  useEffect(() => {
+    if (!isAuthenticated || user?.role !== 'ADMIN') {
+      return
+    }
+    return subscribe('/topic/staff/support', () => {
+      void queryClient.invalidateQueries({ queryKey: ['navigation', 'badges'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'support'] })
+    })
+  }, [isAuthenticated, queryClient, subscribe, user?.role])
 
   const value = useMemo<WebSocketContextValue>(
     () => ({

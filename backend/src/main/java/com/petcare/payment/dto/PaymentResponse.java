@@ -23,7 +23,9 @@ public record PaymentResponse(
         long amount,
         PaymentStatus status,
         Instant paidAt,
-        Instant createdAt
+        Instant createdAt,
+        RefundBankInfoResponse refundBankInfo,
+        Instant refundedAt
 ) {
     public static PaymentResponse from(Payment payment) {
         Order order = payment.getOrder();
@@ -40,7 +42,9 @@ public record PaymentResponse(
                 payment.getAmount(),
                 payment.getStatus(),
                 payment.getPaidAt(),
-                payment.getCreatedAt()
+                payment.getCreatedAt(),
+                RefundBankInfoResponse.from(payment),
+                payment.getRefundedAt()
         );
     }
 }

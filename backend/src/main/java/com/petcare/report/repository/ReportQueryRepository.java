@@ -179,7 +179,7 @@ public class ReportQueryRepository {
                 JOIN products p ON p.id = pv.product_id
                 WHERE o.created_at >= :start
                   AND o.created_at < :end
-                  AND o.status IN ('CONFIRMED', 'PROCESSING', 'SHIPPING', 'COMPLETED')
+                  AND o.status IN ('CONFIRMED', 'PROCESSING', 'READY_FOR_SHIPPING', 'SHIPPING', 'COMPLETED')
                 GROUP BY pv.product_id, oi.variant_id, p.name, pv.name, pv.sku
                 ORDER BY units_sold DESC, gross_revenue DESC, oi.variant_id ASC
                 LIMIT :limit

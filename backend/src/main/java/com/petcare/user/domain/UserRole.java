@@ -7,5 +7,6 @@ public enum UserRole {
     ADMIN,
     SALES,
     GROOMER,
+    SHIPPER,
     CUSTOMER
 }

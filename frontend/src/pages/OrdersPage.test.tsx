@@ -32,6 +32,9 @@ const SAMPLE_ORDERS: OrderSummaryResponse[] = [
     itemCount: 2,
     receiverName: 'Nguyễn Văn An',
     receiverPhone: '0901234567',
+    shipperId: 12,
+    shipperName: 'Nguyễn Văn Giao',
+    shipperPhone: '0988777666',
     createdAt: '2026-12-19T11:00:00Z',
   },
 ]
@@ -108,6 +111,8 @@ describe('OrdersPage & OrderDetailPage', () => {
 
     expect(await screen.findByText('MP20261219COD01')).toBeTruthy()
     expect(screen.getByText('MP20261219PAY02')).toBeTruthy()
+    expect(screen.getByText(/Shipper giao hàng:/)).toBeTruthy()
+    expect(screen.getByText(/0988777666/)).toBeTruthy()
 
     const links = screen.getAllByRole('link', { name: /Xem chi tiết/i })
     expect(links[0].getAttribute('href')).toBe('/orders/MP20261219COD01')
@@ -163,11 +168,17 @@ describe('OrdersPage & OrderDetailPage', () => {
       paymentMethod: 'COD',
       paymentStatus: 'PENDING',
       canCancel: false,
+      shipperId: 12,
+      shipperName: 'Nguyễn Văn Giao',
+      shipperPhone: '0988777666',
+      shipperAssignedAt: '2026-12-19T12:00:00Z',
     })
 
     renderOrdersRoute('/orders/MP20261219PAY02')
     await screen.findByText('Hạt Royal Canin Puppy')
 
+    expect(screen.getByText(/Nguyễn Văn Giao/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: '0988777666' }).getAttribute('href')).toBe('tel:0988777666')
     expect(screen.queryByRole('button', { name: /Hủy đơn hàng/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /Thanh toán lại qua PayOS/i })).toBeNull()
   })
@@ -195,5 +206,54 @@ describe('OrdersPage & OrderDetailPage', () => {
     })
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(await screen.findByText('Đã xác nhận')).toBeTruthy()
+  })
+
+  it('renders DELIVERY_FAILED tab and failure reason on OrdersPage and OrderDetailPage', async () => {
+    const failedSummary: OrderSummaryResponse = {
+      ...SAMPLE_ORDERS[0],
+      status: 'DELIVERY_FAILED',
+      deliveryFailureReason: 'Thuê bao không liên lạc được',
+      deliveryFailedAt: '2026-12-23T08:30:00Z',
+      deliveryAttemptCount: 1,
+    }
+    const listSpy = vi.spyOn(orderApi, 'listOrders').mockResolvedValue({
+      items: [failedSummary],
+      meta: { page: 0, size: 10, total: 1 },
+    })
+    vi.spyOn(orderApi, 'getOrder').mockResolvedValueOnce({
+      ...SAMPLE_PAYOS_ORDER_DETAIL,
+      code: 'MP20261219COD01',
+      status: 'DELIVERY_FAILED',
+      paymentMethod: 'COD',
+      paymentStatus: 'PENDING',
+      canCancel: false,
+      deliveryFailureReason: 'Thuê bao không liên lạc được',
+      deliveryFailedAt: '2026-12-23T08:30:00Z',
+      deliveryAttemptCount: 1,
+    })
+
+    const { unmount } = renderOrdersRoute('/orders')
+    expect(
+      await screen.findByText(/Lý do giao chưa thành công: Thuê bao không liên lạc được/),
+    ).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Giao không thành công' }))
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenLastCalledWith({
+        status: 'DELIVERY_FAILED',
+        page: 0,
+        size: 10,
+      })
+    })
+
+    unmount()
+    renderOrdersRoute('/orders/MP20261219COD01')
+    expect(await screen.findByText(/Thuê bao không liên lạc được/)).toBeTruthy()
+    expect(screen.getByText(/Số lần giao thất bại: 1/i)).toBeTruthy()
+    expect(
+      screen.getByText(
+        /Shop\/Shipper sẽ liên hệ giao lại hoặc hỗ trợ hủy đơn \(và hoàn tiền nếu đã thanh toán PayOS\)\./i,
+      ),
+    ).toBeTruthy()
   })
 })

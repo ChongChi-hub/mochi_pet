@@ -9,16 +9,16 @@ import jakarta.validation.constraints.Size;
  * Admin/Sales payload for updating variant metadata and price without bypassing inventory movements.
  */
 public record AdminUpdateVariantRequest(
-        @NotBlank(message = "SKU is required")
-        @Size(max = 80, message = "SKU must not exceed 80 characters")
+        @NotBlank(message = "Mã SKU không được để trống")
+        @Size(max = 80, message = "Mã SKU không được vượt quá 80 ký tự")
         String sku,
 
-        @NotBlank(message = "Variant name is required")
-        @Size(max = 120, message = "Variant name must not exceed 120 characters")
+        @NotBlank(message = "Tên phân loại không được để trống")
+        @Size(max = 120, message = "Tên phân loại không được vượt quá 120 ký tự")
         String name,
 
-        @NotNull(message = "Price is required")
-        @Min(value = 0, message = "Price must be greater than or equal to 0")
+        @NotNull(message = "Giá bán không được để trống")
+        @Min(value = 0, message = "Giá bán phải lớn hơn hoặc bằng 0")
         Long price
 ) {
 }

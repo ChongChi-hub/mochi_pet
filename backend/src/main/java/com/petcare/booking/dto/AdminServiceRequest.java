@@ -9,17 +9,17 @@ import jakarta.validation.constraints.Size;
  * Admin request payload for creating or updating a spa, grooming, or hotel service.
  */
 public record AdminServiceRequest(
-        @NotBlank(message = "Service name is required")
-        @Size(max = 150, message = "Service name must not exceed 150 characters")
+        @NotBlank(message = "Tên dịch vụ không được để trống")
+        @Size(max = 150, message = "Tên dịch vụ không được vượt quá 150 ký tự")
         String name,
 
-        @NotNull(message = "Service type is required")
+        @NotNull(message = "Loại dịch vụ không được để trống")
         ServiceType type,
 
-        @Size(max = 2000, message = "Description must not exceed 2000 characters")
+        @Size(max = 2000, message = "Mô tả dịch vụ không được vượt quá 2000 ký tự")
         String description,
 
-        @NotNull(message = "Active flag is required")
+        @NotNull(message = "Trạng thái hoạt động không được để trống")
         Boolean active
 ) {
 }

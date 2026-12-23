@@ -8,10 +8,12 @@ import {
   CheckCircle2,
   CreditCard,
   Info,
+  Landmark,
   PawPrint,
   RefreshCw,
   XCircle,
 } from 'lucide-react'
+import { RefundBankForm } from '../components/RefundBankForm'
 import { browserNavigation } from '../lib/api'
 import { bookingApi } from '../lib/bookingApi'
 import { paymentApi } from '../lib/paymentApi'
@@ -31,7 +33,11 @@ import {
   type BookingProgress,
 } from '../types/booking'
 import { formatVnd } from '../types/catalog'
-import { formatDateTimeVi, LATEST_PAYMENT_STATUS_LABELS } from '../types/commerce'
+import {
+  formatDateTimeVi,
+  LATEST_PAYMENT_STATUS_LABELS,
+  type RefundBankInfoRequest,
+} from '../types/commerce'
 import type { NotificationItem } from '../types/notification'
 
 export function BookingDetailPage() {
@@ -42,6 +48,8 @@ export function BookingDetailPage() {
   const [actionMsg, setActionMsg] = useState<string | null>(null)
   const [actionErr, setActionErr] = useState<string | null>(null)
   const [showReschedule, setShowReschedule] = useState(false)
+  const [showCancelRefundForm, setShowCancelRefundForm] = useState(false)
+  const [editingPaymentId, setEditingPaymentId] = useState<number | null>(null)
   const [newDate, setNewDate] = useState(() => getTodayDateStr())
   const [selectedSlotStart, setSelectedSlotStart] = useState('')
   const [chosenGroomerId, setChosenGroomerId] = useState<number | ''>('')
@@ -119,17 +127,60 @@ export function BookingDetailPage() {
   })
 
   const cancelMutation = useMutation({
-    mutationFn: () => bookingApi.cancelCustomerBooking(code),
+    mutationFn: (refundBankInfo?: RefundBankInfoRequest) =>
+      refundBankInfo
+        ? bookingApi.cancelCustomerBooking(code, refundBankInfo)
+        : bookingApi.cancelCustomerBooking(code),
     onSuccess: (updated) => {
       queryClient.setQueryData(['booking', code], updated)
       queryClient.invalidateQueries({ queryKey: ['bookings'] })
       setActionErr(null)
       setShowReschedule(false)
-      setActionMsg('Lịch hẹn Spa đã được hủy.')
+      setShowCancelRefundForm(false)
+      const hasRefundPending = updated.payments.some((p) => p.status === 'REFUND_PENDING')
+      setActionMsg(
+        hasRefundPending
+          ? 'Lịch hẹn Spa đã được hủy và thông tin tài khoản nhận hoàn tiền cọc đã được ghi nhận.'
+          : 'Lịch hẹn Spa đã được hủy.',
+      )
     },
     onError: (err) => {
       setActionMsg(null)
       setActionErr(getBookingErrorMessage(err, 'Không thể hủy lịch hẹn.'))
+    },
+  })
+
+  const submitRefundBankMutation = useMutation({
+    mutationFn: ({
+      paymentId,
+      payload,
+    }: {
+      paymentId: number
+      payload: RefundBankInfoRequest
+    }) => paymentApi.submitRefundBankInfo(paymentId, payload),
+    onSuccess: (updatedPayment) => {
+      queryClient.setQueryData<BookingDetail>(['booking', code], (prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          payments: prev.payments.map((p) =>
+            p.id === updatedPayment.id
+              ? { ...p, refundBankInfo: updatedPayment.refundBankInfo ?? p.refundBankInfo }
+              : p,
+          ),
+        }
+      })
+      queryClient.invalidateQueries({ queryKey: ['booking', code] })
+      queryClient.invalidateQueries({ queryKey: ['bookings'] })
+      setEditingPaymentId(null)
+      setActionErr(null)
+      setActionMsg('Đã lưu thông tin tài khoản nhận hoàn tiền cọc.')
+    },
+    onError: (err) => {
+      setActionMsg(null)
+      setActionErr(
+        getBookingErrorMessage(err, 'Không thể cập nhật thông tin tài khoản nhận hoàn tiền.'),
+      )
     },
   })
 
@@ -192,6 +243,23 @@ export function BookingDetailPage() {
   }
 
   const canPayDeposit = booking.status === 'PENDING_DEPOSIT'
+  const isEligiblePaidRefund =
+    booking.status === 'CONFIRMED' &&
+    booking.paidAmount > 0 &&
+    Date.parse(booking.startTime) - Date.now() > 24 * 60 * 60 * 1000
+  const refundRelatedPayments = booking.payments.filter(
+    (p) =>
+      p.status === 'REFUND_PENDING' || (p.status === 'REFUNDED' && Boolean(p.refundBankInfo)),
+  )
+
+  const handleCancelClick = () => {
+    setActionErr(null)
+    if (isEligiblePaidRefund) {
+      setShowCancelRefundForm((prev) => !prev)
+      return
+    }
+    cancelMutation.mutate(undefined)
+  }
 
   const handleRescheduleSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -269,7 +337,7 @@ export function BookingDetailPage() {
             <button
               type="button"
               disabled={cancelMutation.isPending}
-              onClick={() => cancelMutation.mutate()}
+              onClick={handleCancelClick}
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#FF7A59]/40 bg-[#FFF0EB] px-4 text-xs font-semibold text-[#9A3412] hover:bg-[#FFE3DA] disabled:opacity-60"
             >
               <XCircle className="h-4 w-4" />
@@ -278,6 +346,18 @@ export function BookingDetailPage() {
           )}
         </div>
       </div>
+
+      {booking.canCancel && isEligiblePaidRefund && showCancelRefundForm && (
+        <RefundBankForm
+          title="Nhập tài khoản ngân hàng để hủy lịch & nhận hoàn tiền cọc"
+          description="Lịch hẹn của bạn đủ điều kiện hoàn lại 100% tiền cọc (hủy trước giờ hẹn trên 24 giờ). Vui lòng nhập STK để Quản trị viên quét VietQR hoàn tiền."
+          submitLabel="Xác nhận hủy & gửi STK"
+          cancelLabel="Đóng"
+          isSubmitting={cancelMutation.isPending}
+          onCancel={() => setShowCancelRefundForm(false)}
+          onSubmit={(payload) => cancelMutation.mutate(payload)}
+        />
+      )}
 
       {actionMsg && (
         <div
@@ -420,11 +500,120 @@ export function BookingDetailPage() {
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-primary)]" />
           <span>
             <strong>Chính sách hủy lịch &amp; hoàn cọc 24 giờ:</strong> Hủy lịch trước giờ hẹn ít
-            nhất <strong>24 giờ</strong> sẽ được hoàn lại tiền cọc 30% (chờ Quản trị viên xác nhận
-            hoàn tiền thủ công). Hủy trong vòng 24 giờ trước giờ hẹn sẽ không được hoàn tiền cọc.
+            nhất <strong>24 giờ</strong> sẽ được hoàn lại tiền cọc 30% (bạn nhập STK nhận hoàn
+            tiền và Admin sẽ quét VietQR để chuyển khoản hoàn tiền). Hủy trong vòng 24 giờ trước giờ
+            hẹn sẽ không được hoàn tiền cọc.
           </span>
         </div>
       )}
+
+      {/* Refund Bank Info Cards */}
+      {refundRelatedPayments.map((payment) => {
+        const isEditing = editingPaymentId === payment.id
+        if (payment.status === 'REFUNDED' && payment.refundBankInfo) {
+          return (
+            <section
+              key={`refund-info-${payment.id}`}
+              className="rounded-3xl border border-[#047857]/25 bg-[#ECFDF5] p-6 shadow-xs space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-base font-bold text-[#047857]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>Đã hoàn tiền cọc về tài khoản</span>
+                </div>
+                {payment.refundedAt && (
+                  <span className="text-xs font-semibold text-[#047857]">
+                    Hoàn tiền lúc: {formatDateTimeVi(payment.refundedAt)}
+                  </span>
+                )}
+              </div>
+              <div className="grid gap-3 rounded-2xl bg-white p-4 text-sm sm:grid-cols-3">
+                <div>
+                  <p className="text-xs text-[#4A636C]">Ngân hàng</p>
+                  <p className="font-bold text-[#12303A]">
+                    {payment.refundBankInfo.bankName} ({payment.refundBankInfo.bankCode})
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#4A636C]">Số tài khoản</p>
+                  <p className="font-mono font-bold text-[#12303A]">
+                    {payment.refundBankInfo.accountNumber}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#4A636C]">Tên chủ tài khoản</p>
+                  <p className="font-bold text-[#12303A]">{payment.refundBankInfo.accountName}</p>
+                </div>
+              </div>
+            </section>
+          )
+        }
+
+        return (
+          <section
+            key={`refund-info-${payment.id}`}
+            className="rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-xs space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-base font-bold text-[#12303A]">
+                <Landmark className="h-4 w-4 text-[var(--color-primary)]" />
+                <h2>Thông tin tài khoản nhận hoàn tiền cọc ({formatVnd(payment.amount)})</h2>
+              </div>
+              {payment.refundBankInfo && !isEditing && (
+                <button
+                  type="button"
+                  onClick={() => setEditingPaymentId(payment.id)}
+                  className="rounded-xl border border-[#12303A]/15 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+                >
+                  Cập nhật tài khoản hoàn tiền
+                </button>
+              )}
+            </div>
+
+            {payment.refundBankInfo && !isEditing ? (
+              <div className="grid gap-3 rounded-2xl bg-[var(--color-surface-alt)] p-4 text-sm sm:grid-cols-3">
+                <div>
+                  <p className="text-xs text-[#4A636C]">Ngân hàng</p>
+                  <p className="font-bold text-[#12303A]">
+                    {payment.refundBankInfo.bankName} ({payment.refundBankInfo.bankCode})
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#4A636C]">Số tài khoản</p>
+                  <p className="font-mono font-bold text-[#12303A]">
+                    {payment.refundBankInfo.accountNumber}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#4A636C]">Tên chủ tài khoản</p>
+                  <p className="font-bold text-[#12303A]">{payment.refundBankInfo.accountName}</p>
+                </div>
+                {payment.refundBankInfo.submittedAt && (
+                  <p className="text-xs text-[#4A636C] sm:col-span-3">
+                    Đã gửi lúc: {formatDateTimeVi(payment.refundBankInfo.submittedAt)}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <RefundBankForm
+                initialValue={payment.refundBankInfo}
+                title={
+                  payment.refundBankInfo
+                    ? 'Cập nhật tài khoản nhận hoàn tiền'
+                    : 'Cung cấp tài khoản nhận hoàn tiền'
+                }
+                submitLabel="Lưu tài khoản hoàn tiền"
+                cancelLabel={payment.refundBankInfo ? 'Hủy' : undefined}
+                onCancel={payment.refundBankInfo ? () => setEditingPaymentId(null) : undefined}
+                isSubmitting={submitRefundBankMutation.isPending}
+                onSubmit={(payload) =>
+                  submitRefundBankMutation.mutate({ paymentId: payment.id, payload })
+                }
+              />
+            )}
+          </section>
+        )
+      })}
 
       {/* Service & Payment Breakdown */}
       <div className="grid gap-6 md:grid-cols-2">

@@ -79,7 +79,7 @@ public class JwtService {
      */
     public AuthPrincipal parseAndValidate(String token) {
         if (token == null || token.isBlank()) {
-            throw new AppException(ErrorCode.TOKEN_INVALID, "Invalid or expired access token");
+            throw new AppException(ErrorCode.TOKEN_INVALID, "Access token không hợp lệ hoặc đã hết hạn");
         }
 
         try {
@@ -96,14 +96,14 @@ public class JwtService {
             if (subject == null || subject.isBlank()
                     || email == null || email.isBlank()
                     || roleClaim == null || roleClaim.isBlank()) {
-                throw new AppException(ErrorCode.TOKEN_INVALID, "Invalid or expired access token");
+                throw new AppException(ErrorCode.TOKEN_INVALID, "Access token không hợp lệ hoặc đã hết hạn");
             }
 
             Long userId = Long.parseLong(subject);
             UserRole role = UserRole.valueOf(roleClaim);
             return new AuthPrincipal(userId, email, role);
         } catch (JwtException | IllegalArgumentException ex) {
-            throw new AppException(ErrorCode.TOKEN_INVALID, "Invalid or expired access token");
+            throw new AppException(ErrorCode.TOKEN_INVALID, "Access token không hợp lệ hoặc đã hết hạn");
         }
     }
 }

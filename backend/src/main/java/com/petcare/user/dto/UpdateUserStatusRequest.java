@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotNull;
  * Admin payload for activating or locking a user account.
  */
 public record UpdateUserStatusRequest(
-        @NotNull(message = "Status is required")
+        @NotNull(message = "Vui lòng chọn trạng thái")
         UserStatus status
 ) {
 }

@@ -7,11 +7,11 @@ import jakarta.validation.constraints.NotNull;
  * Admin/Sales payload for importing positive stock quantity into a SKU variant.
  */
 public record InventoryImportRequest(
-        @NotNull(message = "Variant ID is required")
+        @NotNull(message = "Mã phân loại sản phẩm không được để trống")
         Long variantId,
 
-        @NotNull(message = "Quantity is required")
-        @Min(value = 1, message = "Quantity must be greater than 0")
+        @NotNull(message = "Số lượng nhập kho không được để trống")
+        @Min(value = 1, message = "Số lượng nhập kho phải lớn hơn 0")
         Integer quantity,
 
         String note

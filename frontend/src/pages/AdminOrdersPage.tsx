@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
@@ -10,6 +11,8 @@ import {
   Search,
   X,
 } from 'lucide-react'
+import { AdminVietQrRefundBox } from '../components/AdminVietQrRefundBox'
+import { DeliveryFailureAlert } from '../components/DeliveryFailureAlert'
 import { orderApi } from '../lib/orderApi'
 import { paymentApi } from '../lib/paymentApi'
 import { useAuthStore } from '../stores/authStore'
@@ -33,6 +36,7 @@ interface NextAction {
   status: OrderStatus
   label: string
   tone: 'primary' | 'danger'
+  adminOnly?: boolean
 }
 
 const ADMIN_NEXT_ACTIONS: Partial<Record<OrderStatus, NextAction[]>> = {
@@ -41,10 +45,24 @@ const ADMIN_NEXT_ACTIONS: Partial<Record<OrderStatus, NextAction[]>> = {
     { status: 'CANCELLED', label: 'Hủy đơn', tone: 'danger' },
   ],
   PROCESSING: [
-    { status: 'SHIPPING', label: 'Giao hàng', tone: 'primary' },
+    {
+      status: 'READY_FOR_SHIPPING',
+      label: 'Chuẩn bị xong (Chờ Shipper)',
+      tone: 'primary',
+    },
     { status: 'CANCELLED', label: 'Hủy đơn', tone: 'danger' },
   ],
-  SHIPPING: [{ status: 'COMPLETED', label: 'Hoàn thành', tone: 'primary' }],
+  READY_FOR_SHIPPING: [
+    { status: 'SHIPPING', label: 'Giao hàng', tone: 'primary', adminOnly: true },
+    { status: 'CANCELLED', label: 'Hủy đơn', tone: 'danger' },
+  ],
+  SHIPPING: [
+    { status: 'COMPLETED', label: 'Hoàn thành', tone: 'primary', adminOnly: true },
+  ],
+  DELIVERY_FAILED: [
+    { status: 'SHIPPING', label: 'Giao lại', tone: 'primary', adminOnly: true },
+    { status: 'CANCELLED', label: 'Hủy & Hoàn kho', tone: 'danger' },
+  ],
 }
 
 export function AdminOrdersPage() {
@@ -52,11 +70,20 @@ export function AdminOrdersPage() {
   const currentUser = useAuthStore((state) => state.user)
   const isAdmin = currentUser?.role === 'ADMIN'
 
+  const [searchParams] = useSearchParams()
+  const codeFromQuery = searchParams.get('code')
+
   const [searchText, setSearchText] = useState('')
   const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>('')
   const [paymentFilter, setPaymentFilter] = useState<PaymentMethod | ''>('')
   const [page, setPage] = useState(0)
-  const [selectedCode, setSelectedCode] = useState<string | null>(null)
+  const [selectedCode, setSelectedCode] = useState<string | null>(codeFromQuery)
+
+  useEffect(() => {
+    if (codeFromQuery) {
+      setSelectedCode(codeFromQuery)
+    }
+  }, [codeFromQuery])
   const [actionMsg, setActionMsg] = useState<string | null>(null)
   const [actionErr, setActionErr] = useState<string | null>(null)
 
@@ -88,6 +115,7 @@ export function AdminOrdersPage() {
     onSuccess: (updated) => {
       queryClient.setQueryData(['admin', 'order', updated.code], updated)
       queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] })
+      queryClient.invalidateQueries({ queryKey: ['navigation', 'badges'] })
       setActionErr(null)
       setActionMsg(
         `Đơn hàng ${updated.code} đã chuyển sang trạng thái "${ORDER_STATUS_LABELS[updated.status]}".`,
@@ -102,10 +130,12 @@ export function AdminOrdersPage() {
   const refundMutation = useMutation({
     mutationFn: (paymentId: number) => paymentApi.confirmManualRefund(paymentId),
     onSuccess: (payment) => {
-      if (selectedCode) {
-        queryClient.invalidateQueries({ queryKey: ['admin', 'order', selectedCode] })
+      const targetCode = payment.orderCode ?? selectedCode
+      if (targetCode) {
+        queryClient.invalidateQueries({ queryKey: ['admin', 'order', targetCode] })
       }
       queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] })
+      queryClient.invalidateQueries({ queryKey: ['navigation', 'badges'] })
       setActionErr(null)
       setActionMsg(`Đã xác nhận hoàn tiền thủ công cho giao dịch ${payment.txnRef}.`)
     },
@@ -119,7 +149,9 @@ export function AdminOrdersPage() {
   const meta = ordersQuery.data?.meta
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.size)) : 1
   const detail = detailQuery.data ?? null
-  const nextActions = detail ? (ADMIN_NEXT_ACTIONS[detail.status] ?? []) : []
+  const nextActions = detail
+    ? (ADMIN_NEXT_ACTIONS[detail.status] ?? []).filter((act) => !act.adminOnly || isAdmin)
+    : []
   const canConfirmRefund =
     isAdmin &&
     detail !== null &&
@@ -342,6 +374,30 @@ export function AdminOrdersPage() {
                     {detail.receiverName} · {detail.receiverPhone}
                   </p>
                   <p className="text-[#4A636C]">{detail.shippingAddress}</p>
+                  {detail.branchName && (
+                    <p className="text-[#4A636C]">
+                      Chi nhánh: <strong className="text-[#12303A]">{detail.branchName}</strong>
+                      {detail.shippingDistanceKm != null
+                        ? ` (${detail.shippingDistanceKm.toFixed(1)} km)`
+                        : ''}
+                    </p>
+                  )}
+                  {detail.shipperName && (
+                    <p className="text-[#12303A]">
+                      Shipper phụ trách: <strong>{detail.shipperName}</strong>
+                      {detail.shipperPhone ? ` · ${detail.shipperPhone}` : ''}
+                    </p>
+                  )}
+                  {detail.shipperAssignedAt && (
+                    <p className="text-[#4A636C]">
+                      Tiếp nhận giao lúc: {formatDateTimeVi(detail.shipperAssignedAt)}
+                    </p>
+                  )}
+                  {detail.deliveredAt && (
+                    <p className="font-semibold text-[#047857]">
+                      Đã giao lúc: {formatDateTimeVi(detail.deliveredAt)}
+                    </p>
+                  )}
                   {detail.note && <p className="text-[#4A636C]">Ghi chú: {detail.note}</p>}
                 </div>
 
@@ -378,7 +434,9 @@ export function AdminOrdersPage() {
                     </div>
                     {detail.discount > 0 && (
                       <div className="flex justify-between text-[#4A636C]">
-                        <span>Giảm giá</span>
+                        <span>
+                          Giảm giá{detail.voucherCode ? ` (${detail.voucherCode})` : ''}
+                        </span>
                         <span className="font-semibold text-[#0E7C7B]">
                           -{formatVnd(detail.discount)}
                         </span>
@@ -412,6 +470,32 @@ export function AdminOrdersPage() {
                   ))}
                 </div>
               </div>
+
+              {(detail.latestPaymentStatus === 'REFUND_PENDING' ||
+                detail.latestPaymentStatus === 'REFUNDED') && (
+                <AdminVietQrRefundBox
+                  paymentStatus={detail.latestPaymentStatus}
+                  refundBankInfo={detail.latestRefundBankInfo}
+                  refundedAt={detail.latestPaymentRefundedAt}
+                  amount={detail.total}
+                  referenceCode={detail.code}
+                />
+              )}
+
+              {detail.status === 'READY_FOR_SHIPPING' && (
+                <div className="rounded-2xl border border-[#F59E0B]/30 bg-[#FEF3C7]/60 px-4 py-3 text-xs font-medium text-[#92400E]">
+                  Đơn hàng đã đóng gói xong, đang chờ nhân viên giao hàng (SHIPPER) tiếp nhận.
+                </div>
+              )}
+
+              {(detail.deliveryFailureReason || detail.status === 'DELIVERY_FAILED') && (
+                <DeliveryFailureAlert
+                  reason={detail.deliveryFailureReason}
+                  failedAt={detail.deliveryFailedAt}
+                  attemptCount={detail.deliveryAttemptCount}
+                  guidance="Có thể giao lại (Shipper/Admin) hoặc bấm Hủy & Hoàn kho (đơn PayOS đã thanh toán sẽ chuyển sang chờ hoàn tiền)."
+                />
+              )}
 
               <div className="flex flex-wrap items-center gap-2.5">
                 {nextActions.map((act) => (

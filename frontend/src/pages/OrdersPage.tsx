@@ -22,7 +22,9 @@ const STATUS_TABS: Array<{ value: OrderStatus | ''; label: string }> = [
   { value: 'PENDING_PAYMENT', label: ORDER_STATUS_LABELS.PENDING_PAYMENT },
   { value: 'CONFIRMED', label: ORDER_STATUS_LABELS.CONFIRMED },
   { value: 'PROCESSING', label: ORDER_STATUS_LABELS.PROCESSING },
+  { value: 'READY_FOR_SHIPPING', label: ORDER_STATUS_LABELS.READY_FOR_SHIPPING },
   { value: 'SHIPPING', label: ORDER_STATUS_LABELS.SHIPPING },
+  { value: 'DELIVERY_FAILED', label: ORDER_STATUS_LABELS.DELIVERY_FAILED },
   { value: 'COMPLETED', label: ORDER_STATUS_LABELS.COMPLETED },
   { value: 'CANCELLED', label: ORDER_STATUS_LABELS.CANCELLED },
 ]
@@ -143,6 +145,17 @@ export function OrdersPage() {
                     Người nhận: <span className="font-semibold text-[#12303A]">{order.receiverName}</span>{' '}
                     ({order.receiverPhone})
                   </p>
+                  {order.shipperName && (
+                    <p className="text-xs text-[#0E7C7B]">
+                      Shipper giao hàng: <span className="font-semibold">{order.shipperName}</span>
+                      {order.shipperPhone ? ` · ${order.shipperPhone}` : ''}
+                    </p>
+                  )}
+                  {order.status === 'DELIVERY_FAILED' && order.deliveryFailureReason && (
+                    <p className="text-xs font-medium text-[#9A3412]">
+                      Lý do giao chưa thành công: {order.deliveryFailureReason}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
