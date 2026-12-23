@@ -8,10 +8,12 @@ import {
   Plus,
   ShoppingBag,
   ShoppingCart,
+  Tag,
   Trash2,
   Truck,
 } from 'lucide-react'
 import { cartApi } from '../lib/cartApi'
+import { voucherApi } from '../lib/voucherApi'
 import { formatVnd } from '../types/catalog'
 import {
   calculateShippingFee,
@@ -28,6 +30,14 @@ export function CartPage() {
     queryKey: ['cart'],
     queryFn: cartApi.getCart,
   })
+
+  const availableVouchersQuery = useQuery({
+    queryKey: ['vouchers', 'available'],
+    queryFn: voucherApi.listAvailableVouchers,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  })
+  const availableVouchers = availableVouchersQuery.data ?? []
 
   const syncCart = (updated: CartResponse) => {
     queryClient.setQueryData(['cart'], updated)
@@ -321,6 +331,51 @@ export function CartPage() {
                 <span className="text-[var(--color-primary)]">{formatVnd(estimatedTotal)}</span>
               </div>
             </div>
+
+            {availableVouchers.length > 0 && (
+              <div className="rounded-2xl border border-[#0E7C7B]/20 bg-[#FAFCFC] p-3.5 space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#12303A]">
+                  <Tag className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                  <span>Coupon hiện có ({availableVouchers.length})</span>
+                </div>
+                <div className="space-y-1.5">
+                  {availableVouchers.map((v) => {
+                    const discountText =
+                      v.discountType === 'PERCENT'
+                        ? `Giảm ${v.discountValue}%${
+                            v.maxDiscountAmount ? ` (tối đa ${formatVnd(v.maxDiscountAmount)})` : ''
+                          }`
+                        : `Giảm ${formatVnd(v.discountValue)}`
+                    return (
+                      <div
+                        key={v.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#12303A]/10 bg-white px-2.5 py-2 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-mono font-bold text-[var(--color-primary)]">
+                            {v.code}
+                          </span>{' '}
+                          <span className="text-[#4A636C]">· {discountText}</span>
+                          {v.minOrderAmount != null && v.minOrderAmount > 0 && (
+                            <p className="text-[10px] text-[#4A636C]">
+                              Đơn từ {formatVnd(v.minOrderAmount)} · Còn {v.remainingCount} lượt
+                            </p>
+                          )}
+                        </div>
+                        {!hasInvalidItem && (
+                          <Link
+                            to={`/checkout?voucher=${encodeURIComponent(v.code)}`}
+                            className="shrink-0 rounded-lg bg-[var(--color-surface)] px-2.5 py-1 text-[10px] font-bold text-[var(--color-primary)] hover:bg-[#CBEAE5]"
+                          >
+                            Dùng mã
+                          </Link>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
 
             {hasInvalidItem ? (
               <div className="space-y-2.5">

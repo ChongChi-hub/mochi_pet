@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Navbar } from '../components/Navbar'
 import { cartApi } from '../lib/cartApi'
+import { voucherApi } from '../lib/voucherApi'
 import { useAuthStore } from '../stores/authStore'
 import { SeasonalProvider } from '../themes/SeasonalContext'
 import type { CartResponse } from '../types/commerce'
@@ -195,5 +196,48 @@ describe('CartPage & Navbar Cart Integration', () => {
     })
     const myOrdersLink = screen.getByRole('link', { name: /^Đơn hàng$/i })
     expect(myOrdersLink.getAttribute('href')).toBe('/orders')
+  })
+
+  it('displays active available coupons directly inside cart summary with shortcut link to checkout', async () => {
+    setRole('CUSTOMER')
+    vi.spyOn(cartApi, 'getCart').mockResolvedValueOnce(SAMPLE_CART)
+    vi.spyOn(voucherApi, 'listAvailableVouchers').mockResolvedValueOnce([
+      {
+        id: 1,
+        code: 'MOCHI10',
+        name: 'Giảm 10%',
+        description: null,
+        discountType: 'PERCENT',
+        discountValue: 10,
+        maxDiscountAmount: 50000,
+        minOrderAmount: 100000,
+        usageLimit: 50,
+        usedCount: 2,
+        remainingCount: 48,
+        startsAt: '2026-12-01T00:00:00Z',
+        endsAt: '2026-12-31T23:59:59Z',
+        isActive: true,
+        createdAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+    ])
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/cart']}>
+          <Routes>
+            <Route path="/cart" element={<CartPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText(/Coupon hiện có \(1\)/i)).toBeTruthy()
+    expect(screen.getByText('MOCHI10')).toBeTruthy()
+    const useLink = screen.getByRole('link', { name: /Dùng mã/i })
+    expect(useLink.getAttribute('href')).toBe('/checkout?voucher=MOCHI10')
   })
 })

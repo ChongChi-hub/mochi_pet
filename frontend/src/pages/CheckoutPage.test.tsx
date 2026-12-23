@@ -369,4 +369,26 @@ describe('CheckoutPage & PayosReturnPage', () => {
       })
     })
   })
+
+  it('auto-applies ?voucher= query param on CheckoutPage load', async () => {
+    setCustomerAuth()
+    vi.spyOn(cartApi, 'getCart').mockResolvedValueOnce(SAMPLE_CART_UNDER_500K)
+    vi.spyOn(userApi, 'listAddresses').mockResolvedValueOnce(SAMPLE_ADDRESSES)
+    vi.spyOn(voucherApi, 'listAvailableVouchers').mockResolvedValueOnce([])
+    const previewSpy = vi.spyOn(voucherApi, 'previewVoucher').mockResolvedValueOnce({
+      code: 'MOCHI10',
+      name: 'Giảm 10%',
+      discountType: 'PERCENT',
+      discountAmount: 28000,
+      remainingCount: 10,
+    })
+
+    renderCheckout('/checkout?voucher=MOCHI10')
+
+    await waitFor(() => {
+      expect(previewSpy).toHaveBeenCalledWith({ code: 'MOCHI10', subtotal: 280000 })
+    })
+    expect(await screen.findByText(/Hiện chưa có phiếu giảm giá công khai nào đang mở\./i)).toBeTruthy()
+    expect(await screen.findByText('282.000 ₫')).toBeTruthy()
+  })
 })

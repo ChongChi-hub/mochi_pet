@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
@@ -33,6 +33,9 @@ import type { VoucherPreviewResponse, VoucherResponse } from '../types/voucher'
 
 export function CheckoutPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const initialVoucherParam = searchParams.get('voucher')?.trim().toUpperCase() ?? ''
+  const autoAppliedVoucherRef = useRef(false)
   const queryClient = useQueryClient()
   const user = useAuthStore((state) => state.user)
 
@@ -72,6 +75,8 @@ export function CheckoutPage() {
   const availableVouchersQuery = useQuery({
     queryKey: ['vouchers', 'available'],
     queryFn: voucherApi.listAvailableVouchers,
+    staleTime: 0,
+    refetchOnMount: 'always',
   })
 
   useEffect(() => {
@@ -174,6 +179,19 @@ export function CheckoutPage() {
       setVoucherError(getCommerceErrorMessage(err, 'Không thể áp dụng phiếu giảm giá.'))
     },
   })
+
+  useEffect(() => {
+    if (
+      !autoAppliedVoucherRef.current &&
+      initialVoucherParam &&
+      cart.items.length > 0 &&
+      cart.subtotal > 0
+    ) {
+      autoAppliedVoucherRef.current = true
+      setVoucherInput(initialVoucherParam)
+      previewVoucherMutation.mutate({ code: initialVoucherParam, subtotal: cart.subtotal })
+    }
+  }, [cart.items.length, cart.subtotal, initialVoucherParam])
 
   if (cartQuery.isLoading || addressesQuery.isLoading) {
     return (
@@ -601,10 +619,80 @@ export function CheckoutPage() {
 
           {/* Vouchers */}
           <section className="rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-xs space-y-4">
-            <div className="flex items-center gap-2 border-b border-[#12303A]/10 pb-3">
-              <Tag className="h-5 w-5 text-[var(--color-primary)]" />
-              <h2 className="text-lg font-bold text-[#12303A]">Phiếu giảm giá</h2>
+            <div className="flex items-center justify-between gap-2 border-b border-[#12303A]/10 pb-3">
+              <div className="flex items-center gap-2">
+                <Tag className="h-5 w-5 text-[var(--color-primary)]" />
+                <h2 className="text-lg font-bold text-[#12303A]">Phiếu giảm giá</h2>
+              </div>
+              {availableVouchers.length > 0 && (
+                <span className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-xs font-bold text-[var(--color-primary)]">
+                  {availableVouchers.length} mã khả dụng
+                </span>
+              )}
             </div>
+
+            {availableVouchersQuery.isLoading ? (
+              <p className="text-xs text-[#4A636C]">Đang tải phiếu giảm giá khả dụng...</p>
+            ) : availableVouchers.length > 0 ? (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[#4A636C]">
+                  Coupon đang mở (nhấn để áp dụng ngay):
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {availableVouchers.map((v) => {
+                    const isSelected = appliedVoucher?.code === v.code
+                    const minAmount = v.minOrderAmount ?? 0
+                    const missingAmount = Math.max(0, minAmount - cart.subtotal)
+                    const discountSummary =
+                      v.discountType === 'PERCENT'
+                        ? `Giảm ${v.discountValue}%${
+                            v.maxDiscountAmount ? ` (tối đa ${formatVnd(v.maxDiscountAmount)})` : ''
+                          }`
+                        : `Giảm ${formatVnd(v.discountValue)}`
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => handleApplyVoucherCode(v.code)}
+                        className={`rounded-2xl border p-3 text-left transition-colors ${
+                          isSelected
+                            ? 'border-[var(--color-primary)] bg-[var(--color-surface)]'
+                            : 'border-[#12303A]/12 bg-[#FAFCFC] hover:border-[var(--color-primary)]/45'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-bold text-[var(--color-primary)]">
+                            {v.code}
+                          </span>
+                          <span className="rounded-full bg-[#FFF7E0] px-2 py-0.5 text-[10px] font-bold text-[#9A6B00]">
+                            Còn {v.remainingCount}/{v.usageLimit} lượt
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs font-bold text-[#12303A]">{v.name}</p>
+                        <p className="mt-0.5 text-[11px] font-semibold text-[#0E7C7B]">
+                          {discountSummary}
+                        </p>
+                        {minAmount > 0 && (
+                          <p
+                            className={`mt-0.5 text-[10px] ${
+                              missingAmount > 0 ? 'font-semibold text-[#9A6B00]' : 'text-[#4A636C]'
+                            }`}
+                          >
+                            {missingAmount > 0
+                              ? `Đơn từ ${formatVnd(minAmount)} (còn thiếu ${formatVnd(missingAmount)})`
+                              : `Đơn tối thiểu ${formatVnd(minAmount)}`}
+                          </p>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-[#4A636C]">
+                Hiện chưa có phiếu giảm giá công khai nào đang mở.
+              </p>
+            )}
 
             <div className="flex flex-wrap gap-2">
               <input
@@ -655,55 +743,6 @@ export function CheckoutPage() {
                 >
                   <X className="h-4 w-4" />
                 </button>
-              </div>
-            )}
-
-            {availableVouchers.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-[#4A636C]">
-                  Phiếu giảm giá khả dụng (nhấn để áp dụng):
-                </p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {availableVouchers.map((v) => {
-                    const isSelected = appliedVoucher?.code === v.code
-                    const discountSummary =
-                      v.discountType === 'PERCENT'
-                        ? `Giảm ${v.discountValue}%${
-                            v.maxDiscountAmount ? ` (tối đa ${formatVnd(v.maxDiscountAmount)})` : ''
-                          }`
-                        : `Giảm ${formatVnd(v.discountValue)}`
-                    return (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => handleApplyVoucherCode(v.code)}
-                        className={`rounded-2xl border p-3 text-left transition-colors ${
-                          isSelected
-                            ? 'border-[var(--color-primary)] bg-[var(--color-surface)]'
-                            : 'border-[#12303A]/12 bg-[#FAFCFC] hover:border-[var(--color-primary)]/45'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-[var(--color-primary)]">
-                            {v.code}
-                          </span>
-                          <span className="rounded-full bg-[#FFF7E0] px-2 py-0.5 text-[10px] font-bold text-[#9A6B00]">
-                            Còn {v.remainingCount}/{v.usageLimit} lượt
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs font-bold text-[#12303A]">{v.name}</p>
-                        <p className="mt-0.5 text-[11px] font-semibold text-[#0E7C7B]">
-                          {discountSummary}
-                        </p>
-                        {v.minOrderAmount != null && v.minOrderAmount > 0 && (
-                          <p className="mt-0.5 text-[10px] text-[#4A636C]">
-                            Đơn tối thiểu {formatVnd(v.minOrderAmount)}
-                          </p>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
               </div>
             )}
           </section>
