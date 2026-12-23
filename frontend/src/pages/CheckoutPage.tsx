@@ -665,7 +665,7 @@ export function CheckoutPage() {
                             {v.code}
                           </span>
                           <span className="rounded-full bg-[#FFF7E0] px-2 py-0.5 text-[10px] font-bold text-[#9A6B00]">
-                            Còn {v.remainingCount}/{v.usageLimit} lượt
+                            Số lượng: {v.remainingCount}
                           </span>
                         </div>
                         <p className="mt-1 text-xs font-bold text-[#12303A]">{v.name}</p>

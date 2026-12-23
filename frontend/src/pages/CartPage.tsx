@@ -356,11 +356,11 @@ export function CartPage() {
                             {v.code}
                           </span>{' '}
                           <span className="text-[#4A636C]">· {discountText}</span>
-                          {v.minOrderAmount != null && v.minOrderAmount > 0 && (
-                            <p className="text-[10px] text-[#4A636C]">
-                              Đơn từ {formatVnd(v.minOrderAmount)} · Còn {v.remainingCount} lượt
-                            </p>
-                          )}
+                          <p className="text-[10px] text-[#4A636C]">
+                            {v.minOrderAmount != null && v.minOrderAmount > 0
+                              ? `Đơn từ ${formatVnd(v.minOrderAmount)} · Số lượng: ${v.remainingCount}`
+                              : `Số lượng: ${v.remainingCount}`}
+                          </p>
                         </div>
                         {!hasInvalidItem && (
                           <Link
