@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { reverseGeocodeVietnam, searchVietnamAddress } from './geocoding'
+import {
+  expandVietnamQueryAbbreviations,
+  reverseGeocodeVietnam,
+  searchVietnamAddress,
+} from './geocoding'
 
 describe('geocoding', () => {
   afterEach(() => {
@@ -135,5 +139,51 @@ describe('geocoding', () => {
 
     const label = await reverseGeocodeVietnam(10.837972, 106.659545)
     expect(label).toBe('656 Quang Trung, Thông Tây Hội, TP.HCM')
+  })
+
+  it('uses nationwide Vietnam bbox without TP.HCM coordinate bias and expands abbreviations across provinces', async () => {
+    expect(expandVietnamQueryAbbreviations('ql1a p.2 tân an long an')).toBe(
+      'Quốc lộ 1a Phường 2 tân an long an',
+    )
+    expect(expandVietnamQueryAbbreviations('120 cầu giấy tphcm')).toBe('120 cầu giấy Hồ Chí Minh')
+
+    const seenUrls: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      seenUrls.push(url)
+      if (url.includes('geocode.arcgis.com')) {
+        return {
+          ok: true,
+          json: async () => ({
+            candidates: [
+              {
+                address: '50 Đường Nguyễn Văn Linh, Hải Châu, Đà Nẵng',
+                score: 98.5,
+                location: { x: 108.21376, y: 16.06026 },
+                attributes: {
+                  Match_addr: '50 Đường Nguyễn Văn Linh, Hải Châu, Đà Nẵng',
+                  Addr_type: 'PointAddress',
+                  StAddr: '50 Đường Nguyễn Văn Linh',
+                  City: 'Đà Nẵng',
+                  Region: 'Đà Nẵng',
+                },
+              },
+            ],
+          }),
+        } as Response
+      }
+      if (url.includes('photon.komoot.io')) {
+        return { ok: true, json: async () => ({ features: [] }) } as Response
+      }
+      return { ok: true, json: async () => [] } as Response
+    })
+
+    const results = await searchVietnamAddress('50 Nguyễn Văn Linh Hải Châu Đà Nẵng')
+
+    expect(results[0].displayName).toContain('Đà Nẵng')
+    expect(results[0].city).toBe('Đà Nẵng')
+    const photonUrl = seenUrls.find((u) => u.includes('photon.komoot.io')) ?? ''
+    expect(photonUrl).toContain('bbox=102.14,8.17,109.47,23.39')
+    expect(photonUrl).not.toContain('lat=10.7769')
   })
 })

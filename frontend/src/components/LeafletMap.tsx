@@ -6,6 +6,8 @@ import {
   PRECISION_LABELS,
   reverseGeocodeVietnam,
   searchVietnamAddress,
+  VIETNAM_BOUNDS_CENTER,
+  VIETNAM_OVERVIEW_ZOOM,
   type GeocodedAddressCandidate,
   type GeocodePrecision,
 } from '../lib/geocoding'
@@ -26,14 +28,19 @@ export interface LeafletMapProps {
   markers?: LeafletMapMarker[]
   polylines?: Array<[number, number][]>
   interactivePick?: boolean
-  onPickLocation?: (lat: number, lng: number, resolvedAddress?: string) => void
+  onPickLocation?: (
+    lat: number,
+    lng: number,
+    resolvedAddress?: string,
+    details?: GeocodedAddressCandidate,
+  ) => void
   showAddressSearch?: boolean
   heightClassName?: string
   testId?: string
 }
 
-const DEFAULT_CENTER: [number, number] = [10.7769, 106.7009]
-const DEFAULT_ZOOM = 13
+const DEFAULT_CENTER: [number, number] = VIETNAM_BOUNDS_CENTER
+const DEFAULT_ZOOM = VIETNAM_OVERVIEW_ZOOM
 
 const PRECISION_BADGE_CLASSES: Record<GeocodePrecision, string> = {
   HOUSE: 'bg-[#ECFDF5] text-[#047857]',
@@ -135,11 +142,16 @@ export function LeafletMap({
   const centerLat = center[0]
   const centerLng = center[1]
 
-  function emitPickedCoordinates(lat: number, lng: number, presetLabel?: string) {
+  function emitPickedCoordinates(
+    lat: number,
+    lng: number,
+    presetLabel?: string,
+    details?: GeocodedAddressCandidate,
+  ) {
     const roundedLat = Number(lat.toFixed(6))
     const roundedLng = Number(lng.toFixed(6))
     userFocusedCoordsRef.current = [roundedLat, roundedLng]
-    onPickLocationRef.current?.(roundedLat, roundedLng, presetLabel)
+    onPickLocationRef.current?.(roundedLat, roundedLng, presetLabel, details)
 
     if (presetLabel) {
       setPickedAddressLabel(presetLabel)
@@ -313,8 +325,6 @@ export function LeafletMap({
     }
     try {
       const candidates = await searchVietnamAddress(trimmed, {
-        biasLat: centerLat,
-        biasLng: centerLng,
         signal: controller.signal,
       })
       if (controller.signal.aborted) {
@@ -383,7 +393,7 @@ export function LeafletMap({
     }
     setSearchResults([])
     setSearchError(null)
-    emitPickedCoordinates(result.lat, result.lng, result.displayName)
+    emitPickedCoordinates(result.lat, result.lng, result.displayName, result)
   }
 
   return (
@@ -403,7 +413,7 @@ export function LeafletMap({
                     void handleSearch()
                   }
                 }}
-                placeholder="Nhập số nhà, tên đường, phường/quận (VD: 656 Quang Trung, Thông Tây Hội)"
+                placeholder="Nhập số nhà, tên đường, phường/xã, quận/tỉnh toàn quốc (VD: 120 Cầu Giấy, Hà Nội hoặc 656 Quang Trung, TP.HCM)"
                 aria-label="Tìm địa chỉ trên bản đồ"
                 className="w-full rounded-xl border border-[#12303A]/15 bg-white py-2 pr-3 pl-9 text-sm text-[var(--color-ink)] outline-none focus:border-[var(--color-primary)]"
               />

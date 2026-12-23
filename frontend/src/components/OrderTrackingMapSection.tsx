@@ -107,14 +107,15 @@ export function OrderTrackingMapSection({
     ])
   }
 
-  const center: [number, number] =
+  const center: [number, number] | undefined =
     shipperLat != null && shipperLng != null
       ? [shipperLat, shipperLng]
       : order.shippingLat != null && order.shippingLng != null
         ? [order.shippingLat, order.shippingLng]
         : branch
           ? [branch.latitude, branch.longitude]
-          : [10.7769, 106.7009]
+          : undefined
+  const zoom = center ? 14 : undefined
 
   return (
     <section className="space-y-3 rounded-3xl border border-[#12303A]/10 bg-white p-5 shadow-xs">
@@ -143,6 +144,7 @@ export function OrderTrackingMapSection({
       <LeafletMap
         testId={testId}
         center={center}
+        zoom={zoom}
         markers={markers}
         polylines={polylines}
         interactivePick={interactiveShipperPick}

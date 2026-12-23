@@ -258,11 +258,12 @@ export function CheckoutPage() {
         ]
       : []
 
-  const mapCenter: [number, number] = activeCoords
+  const mapCenter: [number, number] | undefined = activeCoords
     ? [activeCoords.lat, activeCoords.lng]
     : activeBranches.length > 0
       ? [activeBranches[0].latitude, activeBranches[0].longitude]
-      : [10.7769, 106.7009]
+      : undefined
+  const mapZoom = activeCoords || activeBranches.length > 0 ? 13 : undefined
 
   const handleUseCurrentGps = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -547,6 +548,7 @@ export function CheckoutPage() {
                 showAddressSearch
                 heightClassName="h-60"
                 center={mapCenter}
+                zoom={mapZoom}
                 markers={mapMarkers}
                 polylines={mapPolylines}
                 onPickLocation={(lat, lng, resolvedAddress) => {

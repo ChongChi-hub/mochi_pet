@@ -29,8 +29,8 @@ const DEFAULT_BRANCH_FORM: BranchFormState = {
   name: '',
   address: '',
   phone: '',
-  latitude: '10.7769',
-  longitude: '106.7009',
+  latitude: '',
+  longitude: '',
   isHeadquarters: false,
   isActive: true,
 }
@@ -138,9 +138,10 @@ export function AdminBranchesPage() {
     form.longitude.trim() !== '' &&
     Number.isFinite(parsedLat) &&
     Number.isFinite(parsedLng)
-  const mapCenter: [number, number] = hasValidCoords
+  const mapCenter: [number, number] | undefined = hasValidCoords
     ? [parsedLat, parsedLng]
-    : [10.7769, 106.7009]
+    : undefined
+  const mapZoom = hasValidCoords ? 15 : undefined
 
   const mapMarkers = useMemo<LeafletMapMarker[]>(() => {
     const items: LeafletMapMarker[] = branches
@@ -293,7 +294,7 @@ export function AdminBranchesPage() {
                 required
                 value={form.address}
                 onChange={(e) => setForm((prev) => ({ ...prev, address: e.target.value }))}
-                placeholder="VD: 123 Nguyễn Huệ, Quận 1, TP.HCM"
+                placeholder="VD: 120 Cầu Giấy, Hà Nội hoặc 123 Nguyễn Huệ, TP.HCM"
                 className="w-full rounded-xl border border-[#12303A]/15 px-3 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
               />
             </div>
@@ -359,6 +360,7 @@ export function AdminBranchesPage() {
               </p>
               <LeafletMap
                 center={mapCenter}
+                zoom={mapZoom}
                 markers={mapMarkers}
                 interactivePick
                 showAddressSearch

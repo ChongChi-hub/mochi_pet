@@ -632,10 +632,16 @@ export function ProfilePage() {
                   interactivePick
                   showAddressSearch
                   heightClassName="h-56"
-                  center={[
-                    addressForm.latitude ?? 10.7769,
-                    addressForm.longitude ?? 106.7009,
-                  ]}
+                  center={
+                    addressForm.latitude != null && addressForm.longitude != null
+                      ? [addressForm.latitude, addressForm.longitude]
+                      : undefined
+                  }
+                  zoom={
+                    addressForm.latitude != null && addressForm.longitude != null
+                      ? 16
+                      : undefined
+                  }
                   markers={
                     addressForm.latitude != null && addressForm.longitude != null
                       ? [
@@ -649,11 +655,18 @@ export function ProfilePage() {
                         ]
                       : []
                   }
-                  onPickLocation={(lat, lng) => {
+                  onPickLocation={(lat, lng, resolvedAddress, details) => {
                     setAddressForm((prev) => ({
                       ...prev,
                       latitude: Number(lat.toFixed(6)),
                       longitude: Number(lng.toFixed(6)),
+                      street:
+                        prev.street.trim() ||
+                        details?.street?.trim() ||
+                        (resolvedAddress ? resolvedAddress.split(',')[0].trim() : ''),
+                      ward: prev.ward.trim() || details?.ward?.trim() || '',
+                      district: prev.district.trim() || details?.district?.trim() || '',
+                      province: prev.province.trim() || details?.city?.trim() || '',
                     }))
                   }}
                 />
