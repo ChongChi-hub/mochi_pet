@@ -209,13 +209,13 @@ export function AiAssistantWidget() {
         className={`btn-press fixed right-5 ${buttonBottomClass} z-40 inline-flex h-12 items-center gap-2 rounded-full bg-[var(--color-accent)] px-4 text-xs font-bold text-white shadow-lg ring-4 ring-white hover:bg-[var(--color-accent-hover)]`}
       >
         <Bot className="h-4.5 w-4.5 shrink-0" />
-        <span>Trợ lý AI</span>
+        <span>Mochai</span>
       </button>
 
       {open && (
         <div
           role="dialog"
-          aria-label="Cửa sổ Trợ lý AI Mochi Pet"
+          aria-label="Cửa sổ Trợ lý AI Mochai"
           className={`fixed right-5 ${dialogBottomClass} z-50 flex h-[min(470px,calc(100vh-11rem))] w-[min(390px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-[#12303A]/15 bg-white shadow-2xl`}
         >
           <header
@@ -227,10 +227,10 @@ export function AiAssistantWidget() {
                 <Sparkles className="h-4 w-4" />
               </span>
               <div>
-                <h2 className="text-sm font-bold">Trợ lý AI Mochi Pet</h2>
+                <h2 className="text-sm font-bold">Mochai</h2>
                 <p className="text-[11px] text-white/75">
                   {statusQuery.data?.geminiConfigured
-                    ? 'Gemini AI · Dữ liệu cửa hàng trực tiếp'
+                    ? 'Trợ lý AI · Dữ liệu cửa hàng trực tiếp'
                     : 'Tư vấn tự động theo dữ liệu Mochi Pet'}
                 </p>
               </div>
@@ -276,7 +276,7 @@ export function AiAssistantWidget() {
               <div className="space-y-3">
                 <div className="rounded-2xl border border-[#12303A]/10 bg-white p-3.5 text-xs leading-relaxed text-[#12303A] shadow-2xs">
                   <p className="font-bold text-[var(--color-primary)]">
-                    Xin chào! Mình là Trợ lý AI của Mochi Pet 🐾
+                    Xin chào! Mình là Mochai — trợ lý AI của Mochi Pet 🐾
                   </p>
                   <p className="mt-1 text-[#4A636C]">
                     Mình có thể gợi ý thức ăn an toàn dị ứng, báo giá dịch vụ Spa, kiểm tra mã giảm giá, chi nhánh và thông tin bé cưng của bạn.
@@ -315,7 +315,16 @@ export function AiAssistantWidget() {
                         : 'border border-[#12303A]/10 bg-white text-[#12303A]'
                     }`}
                   >
-                    {msg.role === 'assistant' ? renderFormattedText(msg.content) : msg.content}
+                    {msg.role === 'assistant' ? (
+                      <>
+                        <div>{renderFormattedText(msg.content)}</div>
+                        <p className="mt-2 border-t border-[#12303A]/10 pt-1.5 text-[10px] italic text-[#4A636C]">
+                          Mochai là một AI và có thể mắc sai sót
+                        </p>
+                      </>
+                    ) : (
+                      msg.content
+                    )}
                   </div>
 
                   {msg.role === 'assistant' && msg.products && msg.products.length > 0 && (
@@ -413,7 +422,7 @@ export function AiAssistantWidget() {
             {chatMutation.isPending && (
               <div className="flex justify-start">
                 <div className="rounded-2xl border border-[#12303A]/10 bg-white px-3.5 py-2 text-xs font-medium text-[#4A636C] shadow-2xs">
-                  Trợ lý AI đang tra cứu dữ liệu Mochi Pet...
+                  Mochai đang tra cứu dữ liệu Mochi Pet...
                 </div>
               </div>
             )}
@@ -425,7 +434,7 @@ export function AiAssistantWidget() {
               <input
                 type="text"
                 aria-label="Hỏi Trợ lý AI Mochi Pet"
-                placeholder="Nhập câu hỏi cho Trợ lý AI..."
+                placeholder="Nhập câu hỏi cho Mochai..."
                 value={input}
                 maxLength={1000}
                 onChange={(e) => setInput(e.target.value)}

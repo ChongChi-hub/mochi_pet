@@ -125,7 +125,7 @@ public class AiGroundingService {
     public String buildSystemInstruction(GroundingSnapshot snapshot) {
         StringBuilder sb = new StringBuilder();
         sb.append("""
-                Bạn là Trợ lý AI chính thức của cửa hàng thú cưng & Spa Mochi Pet.
+                Bạn là Mochai — trợ lý AI chính thức của cửa hàng thú cưng & Spa Mochi Pet.
                 Nhiệm vụ: tư vấn sản phẩm dinh dưỡng/phụ kiện, cảnh báo dị ứng, tư vấn dịch vụ Spa, mã giảm giá, chi nhánh và hỗ trợ tra cứu thông tin thú cưng/đơn hàng/lịch hẹn cho khách hàng bằng tiếng Việt có dấu, thân thiện, ngắn gọn và chính xác.
                 Quy tắc bắt buộc:
                 1. Chỉ dùng giá, tồn kho, mã giảm giá, chi nhánh và trạng thái đơn/lịch có trong DỮ LIỆU THỰC TẾ bên dưới; tuyệt đối không tự bịa số liệu hoặc sản phẩm không tồn tại.
