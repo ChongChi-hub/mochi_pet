@@ -129,7 +129,7 @@ export function Navbar() {
 
   return (
     <header
-      className="sticky top-0 z-30 border-b bg-white/95 backdrop-blur-md"
+      className="sticky top-0 z-30 border-b bg-white"
       style={{ borderColor: 'var(--header-accent-border)' }}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">

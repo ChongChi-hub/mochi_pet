@@ -1,75 +1,126 @@
 import { useEffect, useRef } from 'react'
 import { useSeasonalTheme } from '../themes/SeasonalContext'
 
+type ParticleKind = 'crystal' | 'frost' | 'mai' | 'dao' | 'gold-spark'
+
 interface Particle {
   x: number
   y: number
-  r: number
+  size: number
   vy: number
   vx: number
   phase: number
   alpha: number
   rotation: number
   vr: number
-  kind: 'crystal' | 'frost' | 'mai' | 'dao' | 'gold-spark'
+  kind: ParticleKind
 }
 
-function drawCrystalSnowflake(
-  ctx: CanvasRenderingContext2D,
-  radius: number,
-  alpha: number,
-) {
-  ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`
-  ctx.lineWidth = Math.max(1, radius * 0.16)
-  ctx.lineCap = 'round'
-  ctx.shadowColor = 'rgba(22, 101, 52, 0.28)'
-  ctx.shadowBlur = 4
-
-  for (let i = 0; i < 6; i++) {
-    ctx.save()
-    ctx.rotate((i * Math.PI) / 3)
-    ctx.beginPath()
-    ctx.moveTo(0, 0)
-    ctx.lineTo(0, -radius)
-    // Side crystal branches
-    ctx.moveTo(0, -radius * 0.55)
-    ctx.lineTo(-radius * 0.25, -radius * 0.78)
-    ctx.moveTo(0, -radius * 0.55)
-    ctx.lineTo(radius * 0.25, -radius * 0.78)
-    ctx.stroke()
-    ctx.restore()
-  }
+function createSprite(
+  logicalSize: number,
+  dpr: number,
+  draw: (ctx: CanvasRenderingContext2D, center: number) => void,
+): HTMLCanvasElement | null {
+  const sprite = document.createElement('canvas')
+  const pxSize = Math.ceil(logicalSize * dpr)
+  sprite.width = pxSize
+  sprite.height = pxSize
+  const sCtx = sprite.getContext('2d')
+  if (!sCtx) return null
+  sCtx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  draw(sCtx, logicalSize / 2)
+  return sprite
 }
 
-function drawFivePetalBlossom(
-  ctx: CanvasRenderingContext2D,
-  radius: number,
-  alpha: number,
-  variant: 'mai' | 'dao',
-) {
-  const petalColor =
-    variant === 'mai'
-      ? `rgba(250, 204, 21, ${alpha})`
-      : `rgba(251, 113, 133, ${alpha})`
-  const centerColor =
-    variant === 'mai'
-      ? `rgba(180, 83, 9, ${alpha})`
-      : `rgba(253, 224, 71, ${alpha})`
+function buildSprites(
+  activeEffect: 'snow' | 'petals',
+  dpr: number,
+): Partial<Record<ParticleKind, HTMLCanvasElement>> {
+  const sprites: Partial<Record<ParticleKind, HTMLCanvasElement>> = {}
 
-  ctx.fillStyle = petalColor
-  for (let i = 0; i < 5; i++) {
-    const angle = (i * Math.PI * 2) / 5
-    const px = Math.cos(angle) * radius * 0.55
-    const py = Math.sin(angle) * radius * 0.55
-    ctx.beginPath()
-    ctx.ellipse(px, py, radius * 0.45, radius * 0.3, angle, 0, Math.PI * 2)
-    ctx.fill()
+  if (activeEffect === 'snow') {
+    const crystal = createSprite(28, dpr, (ctx, c) => {
+      const r = 9
+      ctx.translate(c, c)
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)'
+      ctx.lineWidth = 1.5
+      ctx.lineCap = 'round'
+      ctx.shadowColor = 'rgba(22, 101, 52, 0.35)'
+      ctx.shadowBlur = 3
+      for (let i = 0; i < 6; i++) {
+        ctx.save()
+        ctx.rotate((i * Math.PI) / 3)
+        ctx.beginPath()
+        ctx.moveTo(0, 0)
+        ctx.lineTo(0, -r)
+        ctx.moveTo(0, -r * 0.55)
+        ctx.lineTo(-r * 0.25, -r * 0.78)
+        ctx.moveTo(0, -r * 0.55)
+        ctx.lineTo(r * 0.25, -r * 0.78)
+        ctx.stroke()
+        ctx.restore()
+      }
+    })
+    if (crystal) sprites.crystal = crystal
+
+    const frost = createSprite(16, dpr, (ctx, c) => {
+      const grad = ctx.createRadialGradient(c, c, 0, c, c, 6)
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)')
+      grad.addColorStop(0.55, 'rgba(220, 252, 231, 0.55)')
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)')
+      ctx.fillStyle = grad
+      ctx.beginPath()
+      ctx.arc(c, c, 6, 0, Math.PI * 2)
+      ctx.fill()
+    })
+    if (frost) sprites.frost = frost
+  } else {
+    const drawBlossom = (variant: 'mai' | 'dao') =>
+      createSprite(26, dpr, (ctx, c) => {
+        const r = 8.5
+        ctx.translate(c, c)
+        ctx.fillStyle =
+          variant === 'mai' ? 'rgba(250, 204, 21, 0.95)' : 'rgba(251, 113, 133, 0.92)'
+        for (let i = 0; i < 5; i++) {
+          const angle = (i * Math.PI * 2) / 5
+          ctx.beginPath()
+          ctx.ellipse(
+            Math.cos(angle) * r * 0.54,
+            Math.sin(angle) * r * 0.54,
+            r * 0.44,
+            r * 0.29,
+            angle,
+            0,
+            Math.PI * 2,
+          )
+          ctx.fill()
+        }
+        ctx.beginPath()
+        ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2)
+        ctx.fillStyle =
+          variant === 'mai' ? 'rgba(180, 83, 9, 0.95)' : 'rgba(253, 224, 71, 0.95)'
+        ctx.fill()
+      })
+
+    const mai = drawBlossom('mai')
+    const dao = drawBlossom('dao')
+    if (mai) sprites.mai = mai
+    if (dao) sprites.dao = dao
+
+    const spark = createSprite(14, dpr, (ctx, c) => {
+      const grad = ctx.createRadialGradient(c, c, 0, c, c, 5)
+      grad.addColorStop(0, 'rgba(253, 224, 71, 0.95)')
+      grad.addColorStop(0.5, 'rgba(245, 158, 11, 0.55)')
+      grad.addColorStop(1, 'rgba(245, 158, 11, 0)')
+      ctx.fillStyle = grad
+      ctx.beginPath()
+      ctx.arc(c, c, 5, 0, Math.PI * 2)
+      ctx.fill()
+    })
+    if (spark) sprites['gold-spark'] = spark
   }
 
-  ctx.beginPath()
-  ctx.arc(0, 0, radius * 0.22, 0, Math.PI * 2)
-  ctx.fillStyle = centerColor
-  ctx.fill()
+  return sprites
 }
 
 export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean }) {
@@ -88,7 +139,8 @@ export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean 
     let animationId = 0
     let width = window.innerWidth
     let height = window.innerHeight
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+    const sprites = buildSprites(activeEffect, dpr)
 
     const resize = () => {
       width = window.innerWidth
@@ -105,23 +157,23 @@ export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean 
 
     const isPetals = activeEffect === 'petals'
     const count = isPetals
-      ? Math.min(36, Math.max(18, Math.floor(width / 38)))
-      : Math.min(54, Math.max(24, Math.floor(width / 26)))
+      ? Math.min(26, Math.max(14, Math.floor(width / 52)))
+      : Math.min(34, Math.max(18, Math.floor(width / 42)))
 
     const particles: Particle[] = Array.from({ length: count }, (_, idx) => {
       if (isPetals) {
-        const kind: Particle['kind'] =
-          idx % 7 === 0 ? 'gold-spark' : idx % 2 === 0 ? 'mai' : 'dao'
+        const kind: ParticleKind =
+          idx % 6 === 0 ? 'gold-spark' : idx % 2 === 0 ? 'mai' : 'dao'
         return {
           x: Math.random() * width,
           y: Math.random() * height,
-          r: kind === 'gold-spark' ? 2.5 + Math.random() * 2 : 5.5 + Math.random() * 4.5,
-          vy: 0.7 + Math.random() * 1.1,
-          vx: (Math.random() - 0.35) * 0.65,
+          size: kind === 'gold-spark' ? 12 : 16 + Math.random() * 8,
+          vy: 0.7 + Math.random() * 1.0,
+          vx: (Math.random() - 0.35) * 0.6,
           phase: Math.random() * Math.PI * 2,
-          alpha: 0.72 + Math.random() * 0.25,
+          alpha: 0.75 + Math.random() * 0.25,
           rotation: Math.random() * Math.PI * 2,
-          vr: (Math.random() - 0.5) * 0.032,
+          vr: kind === 'gold-spark' ? 0 : (Math.random() - 0.5) * 0.03,
           kind,
         }
       }
@@ -129,58 +181,51 @@ export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean 
       return {
         x: Math.random() * width,
         y: Math.random() * height,
-        r: isCrystal ? 5.5 + Math.random() * 4 : 2 + Math.random() * 2.8,
-        vy: 0.55 + Math.random() * 1.05,
-        vx: (Math.random() - 0.5) * 0.35,
+        size: isCrystal ? 18 + Math.random() * 8 : 8 + Math.random() * 6,
+        vy: 0.55 + Math.random() * 0.95,
+        vx: (Math.random() - 0.5) * 0.32,
         phase: Math.random() * Math.PI * 2,
-        alpha: isCrystal ? 0.75 + Math.random() * 0.2 : 0.52 + Math.random() * 0.38,
+        alpha: isCrystal ? 0.78 + Math.random() * 0.2 : 0.6 + Math.random() * 0.35,
         rotation: Math.random() * Math.PI * 2,
-        vr: isCrystal ? (Math.random() - 0.5) * 0.02 : 0,
+        vr: isCrystal ? (Math.random() - 0.5) * 0.018 : 0,
         kind: isCrystal ? 'crystal' : 'frost',
       }
     })
 
     const tick = (now: number) => {
-      ctx.clearRect(0, 0, width, height)
-      const t = now * 0.001
+      if (!document.hidden) {
+        ctx.clearRect(0, 0, width, height)
+        const t = now * 0.001
 
-      for (const p of particles) {
-        p.y += p.vy
-        p.x += p.vx + Math.sin(t + p.phase) * (isPetals ? 0.6 : 0.38)
-        p.rotation += p.vr
+        for (const p of particles) {
+          p.y += p.vy
+          p.x += p.vx + Math.sin(t + p.phase) * (isPetals ? 0.55 : 0.35)
+          p.rotation += p.vr
 
-        if (p.y > height + 14) {
-          p.y = -14
-          p.x = Math.random() * width
+          if (p.y > height + 18) {
+            p.y = -18
+            p.x = Math.random() * width
+          }
+          if (p.x > width + 18) p.x = -18
+          if (p.x < -18) p.x = width + 18
+
+          const sprite = sprites[p.kind]
+          if (!sprite) continue
+
+          const half = p.size * 0.5
+          ctx.globalAlpha = p.alpha
+
+          if (p.vr === 0) {
+            ctx.drawImage(sprite, p.x - half, p.y - half, p.size, p.size)
+          } else {
+            ctx.save()
+            ctx.translate(p.x, p.y)
+            ctx.rotate(p.rotation)
+            ctx.drawImage(sprite, -half, -half, p.size, p.size)
+            ctx.restore()
+          }
         }
-        if (p.x > width + 14) p.x = -14
-        if (p.x < -14) p.x = width + 14
-
-        ctx.save()
-        ctx.translate(p.x, p.y)
-        ctx.rotate(p.rotation)
-
-        if (p.kind === 'mai' || p.kind === 'dao') {
-          drawFivePetalBlossom(ctx, p.r, p.alpha, p.kind)
-        } else if (p.kind === 'gold-spark') {
-          ctx.beginPath()
-          ctx.arc(0, 0, p.r, 0, Math.PI * 2)
-          ctx.fillStyle = `rgba(245, 158, 11, ${p.alpha})`
-          ctx.shadowColor = 'rgba(253, 224, 71, 0.8)'
-          ctx.shadowBlur = 6
-          ctx.fill()
-        } else if (p.kind === 'crystal') {
-          drawCrystalSnowflake(ctx, p.r, p.alpha)
-        } else {
-          ctx.beginPath()
-          ctx.arc(0, 0, p.r, 0, Math.PI * 2)
-          ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`
-          ctx.shadowColor = 'rgba(22, 101, 52, 0.22)'
-          ctx.shadowBlur = 4
-          ctx.fill()
-        }
-
-        ctx.restore()
+        ctx.globalAlpha = 1
       }
 
       animationId = requestAnimationFrame(tick)
