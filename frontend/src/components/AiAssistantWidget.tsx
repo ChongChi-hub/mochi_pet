@@ -363,11 +363,11 @@ export function AiAssistantWidget() {
                                   <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" />
                                   <span>{ratingValue.toFixed(1)}</span>
                                 </span>
-                                <span className="text-[#4A636C]">
-                                  {reviewsCount > 0
-                                    ? `(${reviewsCount} đánh giá)`
-                                    : '(Mặc định 5★)'}
-                                </span>
+                                {reviewsCount > 0 && (
+                                  <span className="text-[#4A636C]">
+                                    ({reviewsCount} đánh giá)
+                                  </span>
+                                )}
                                 {product.brandName && (
                                   <span className="truncate text-[#4A636C]">
                                     · {product.brandName}

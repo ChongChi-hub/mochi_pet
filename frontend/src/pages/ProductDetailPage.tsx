@@ -232,7 +232,7 @@ export function ProductDetailPage() {
               <span className="font-medium text-[#4A636C]">
                 {reviewCount > 0
                   ? `${reviewCount} đánh giá thực tế`
-                  : 'Mặc định 5.0 sao · Chưa có đánh giá'}
+                  : 'Chưa có đánh giá'}
               </span>
             </div>
 
@@ -476,7 +476,7 @@ export function ProductDetailPage() {
             <div>
               <h2 className="text-lg font-bold text-[#12303A]">Đánh giá sản phẩm</h2>
               <p className="mt-1 text-xs text-[#4A636C]">
-                Điểm mặc định là 5.0 sao khi chưa có đánh giá, và tự động cập nhật theo trung bình cộng khi có đánh giá mới.
+                Đánh giá thực tế từ khách hàng đã trải nghiệm sản phẩm tại Mochi Pet.
               </p>
             </div>
 
@@ -498,7 +498,7 @@ export function ProductDetailPage() {
                   ))}
                 </div>
                 <p className="mt-1 text-[11px] font-semibold text-[#78350F]">
-                  {reviewCount > 0 ? `${reviewCount} lượt đánh giá` : 'Mặc định 5 sao'}
+                  {reviewCount > 0 ? `${reviewCount} lượt đánh giá` : 'Chưa có lượt đánh giá'}
                 </p>
               </div>
 
@@ -593,7 +593,7 @@ export function ProductDetailPage() {
 
             {reviewsList.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#12303A]/15 bg-[#FAFCFC] p-6 text-center text-xs text-[#4A636C]">
-                Sản phẩm hiện đạt điểm mặc định 5.0 sao và chưa có nhận xét chi tiết nào.
+                Chưa có nhận xét chi tiết nào cho sản phẩm này.
               </div>
             ) : (
               <div className="space-y-3">

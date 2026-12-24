@@ -226,7 +226,8 @@ describe('ProductDetailPage', () => {
 
     renderProductDetailPage()
     await screen.findByRole('heading', { name: 'Hạt Royal Canin Puppy' })
-    expect(screen.getByText('Mặc định 5.0 sao · Chưa có đánh giá')).toBeTruthy()
+    expect(screen.getByText('Chưa có đánh giá')).toBeTruthy()
+    expect(screen.getAllByText('5.0').length).toBeGreaterThanOrEqual(1)
 
     fireEvent.click(screen.getByRole('button', { name: 'Chọn 1 sao' }))
     fireEvent.change(

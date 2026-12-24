@@ -589,11 +589,11 @@ export function CatalogPage() {
                         <div className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#92400E]">
                           <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" />
                           <span>{(product.averageRating ?? 5.0).toFixed(1)}</span>
-                          <span className="font-medium text-[#78350F]">
-                            {(product.reviewCount ?? 0) > 0
-                              ? `(${product.reviewCount} đánh giá)`
-                              : '(Mặc định 5★)'}
-                          </span>
+                          {(product.reviewCount ?? 0) > 0 && (
+                            <span className="font-medium text-[#78350F]">
+                              ({product.reviewCount} đánh giá)
+                            </span>
+                          )}
                         </div>
                         <p className="text-base font-bold text-[var(--color-primary)]">
                           {formatPriceRange(product.minPrice, product.maxPrice)}
