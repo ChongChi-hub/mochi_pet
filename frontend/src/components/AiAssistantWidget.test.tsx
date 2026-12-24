@@ -78,4 +78,12 @@ describe('AiAssistantWidget', () => {
     renderAiWidget('/admin/dashboard')
     expect(screen.queryByRole('button', { name: 'Trợ lý AI Mochi Pet' })).toBeNull()
   })
+
+  it('hides AI Assistant button on auth routes (/login, /register, /forgot-password)', () => {
+    for (const path of ['/login', '/register', '/forgot-password', '/reset-password']) {
+      const { unmount } = renderAiWidget(path)
+      expect(screen.queryByRole('button', { name: 'Trợ lý AI Mochi Pet' })).toBeNull()
+      unmount()
+    }
+  })
 })

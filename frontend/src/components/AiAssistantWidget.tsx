@@ -38,6 +38,13 @@ const QUICK_PROMPTS_CUSTOMER = [
   'Mã giảm giá đang dùng được?',
 ]
 
+const AUTH_HIDDEN_ROUTES = new Set([
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+])
+
 /**
  * Dedicated floating AI Assistant widget positioned independently from the CSKH Support button.
  */
@@ -46,7 +53,9 @@ export function AiAssistantWidget() {
   const navigate = useNavigate()
   const user = useAuthStore((state) => state.user)
   const isCustomer = user?.role === 'CUSTOMER'
-  const isStaffRoute =
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/'
+  const isHiddenRoute =
+    AUTH_HIDDEN_ROUTES.has(normalizedPath) ||
     pathname.startsWith('/admin') ||
     pathname.startsWith('/staff') ||
     pathname.startsWith('/shipper')
@@ -60,7 +69,7 @@ export function AiAssistantWidget() {
   const statusQuery = useQuery({
     queryKey: ['ai', 'status'],
     queryFn: aiApi.getStatus,
-    enabled: open && !isStaffRoute,
+    enabled: open && !isHiddenRoute,
     retry: false,
     staleTime: 60_000,
   })
@@ -116,7 +125,7 @@ export function AiAssistantWidget() {
     },
   })
 
-  if (isStaffRoute) {
+  if (isHiddenRoute) {
     return null
   }
 
