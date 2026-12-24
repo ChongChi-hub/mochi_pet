@@ -29,7 +29,7 @@ class GeminiAssistantServiceTest {
         GeminiProperties props = new GeminiProperties();
         props.setEnabled(true);
         props.setApiKey("test-gemini-api-key");
-        props.setModel("gemini-2.5-flash");
+        props.setModel("gemini-3.5-flash-lite");
         props.setBaseUrl("https://generativelanguage.googleapis.com/v1beta");
 
         AiGroundingService grounding = mock(AiGroundingService.class);
@@ -45,7 +45,7 @@ class GeminiAssistantServiceTest {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 
-        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"))
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("x-goog-api-key", "test-gemini-api-key"))
                 .andRespond(withSuccess("""
@@ -70,7 +70,7 @@ class GeminiAssistantServiceTest {
 
         // Next call fails upstream -> gracefully returns DB fallback instead of 500
         server.reset();
-        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"))
+        server.expect(requestTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"))
                 .andRespond(withServerError());
 
         AssistantChatResponse fallbackResponse = service.chat(new AssistantChatRequest("Tư vấn hạt", List.of()), null);

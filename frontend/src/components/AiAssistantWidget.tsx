@@ -177,15 +177,10 @@ export function AiAssistantWidget() {
         aria-label="Trợ lý AI Mochi Pet"
         title="Trợ lý AI Mochi Pet"
         onClick={toggleWidget}
-        className={`btn-press fixed right-5 ${buttonBottomClass} z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-accent)] text-white shadow-lg ring-4 ring-white hover:bg-[var(--color-accent-hover)]`}
+        className={`btn-press fixed right-5 ${buttonBottomClass} z-40 inline-flex h-12 items-center gap-2 rounded-full bg-[var(--color-accent)] px-4 text-xs font-bold text-white shadow-lg ring-4 ring-white hover:bg-[var(--color-accent-hover)]`}
       >
-        <Bot className="h-6 w-6" />
-        <span
-          aria-hidden="true"
-          className="absolute -top-1 -right-1 inline-flex h-5 items-center justify-center rounded-full bg-[var(--color-badge)] px-1.5 text-[10px] font-extrabold text-[#12303A] shadow-xs ring-2 ring-white"
-        >
-          AI
-        </span>
+        <Bot className="h-4.5 w-4.5 shrink-0" />
+        <span>Trợ lý AI</span>
       </button>
 
       {open && (

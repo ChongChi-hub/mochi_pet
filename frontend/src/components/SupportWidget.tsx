@@ -207,13 +207,14 @@ export function SupportWidget() {
             return next
           })
         }
-        className="btn-press fixed right-5 bottom-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-lg ring-4 ring-white hover:bg-[var(--color-primary-hover)]"
+        className="btn-press fixed right-5 bottom-5 z-40 inline-flex h-12 items-center gap-2 rounded-full bg-[var(--color-primary)] px-4 text-xs font-bold text-white shadow-lg ring-4 ring-white hover:bg-[var(--color-primary-hover)]"
       >
-        <Headset className="h-6 w-6" />
+        <Headset className="h-4.5 w-4.5 shrink-0" />
+        <span>CSKH</span>
         {unreadCount > 0 && (
           <span
             data-testid="support-unread-badge"
-            className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E11D48] px-1.5 text-[11px] font-bold text-white"
+            className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E11D48] px-1.5 text-[11px] font-bold text-white"
           >
             {unreadCount}
           </span>
