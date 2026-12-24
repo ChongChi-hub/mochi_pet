@@ -45,6 +45,13 @@ public class User {
     @Column(nullable = false, length = 20)
     private UserStatus status = UserStatus.ACTIVE;
 
+    @Column(name = "total_spent", nullable = false)
+    private Long totalSpent = 0L;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "membership_tier", nullable = false, length = 20)
+    private MembershipTier membershipTier = MembershipTier.BRONZE;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -52,6 +59,12 @@ public class User {
     void prePersist() {
         if (status == null) {
             status = UserStatus.ACTIVE;
+        }
+        if (totalSpent == null || totalSpent < 0) {
+            totalSpent = 0L;
+        }
+        if (membershipTier == null) {
+            membershipTier = MembershipTier.BRONZE;
         }
         if (createdAt == null) {
             createdAt = Instant.now();
@@ -116,6 +129,22 @@ public class User {
 
     public void setStatus(UserStatus status) {
         this.status = status;
+    }
+
+    public Long getTotalSpent() {
+        return totalSpent != null ? totalSpent : 0L;
+    }
+
+    public void setTotalSpent(Long totalSpent) {
+        this.totalSpent = totalSpent != null ? Math.max(0L, totalSpent) : 0L;
+    }
+
+    public MembershipTier getMembershipTier() {
+        return membershipTier != null ? membershipTier : MembershipTier.BRONZE;
+    }
+
+    public void setMembershipTier(MembershipTier membershipTier) {
+        this.membershipTier = membershipTier != null ? membershipTier : MembershipTier.BRONZE;
     }
 
     public Instant getCreatedAt() {

@@ -15,10 +15,14 @@ import com.petcare.common.security.AuthPrincipal;
 import com.petcare.pet.domain.Pet;
 import com.petcare.pet.domain.PetSpecies;
 import com.petcare.pet.service.PetAccessPolicy;
+import com.petcare.user.domain.MembershipTier;
+import com.petcare.user.domain.User;
+import com.petcare.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,15 +37,27 @@ public class ServiceCatalogService {
     private final ServiceItemRepository serviceItemRepository;
     private final ServicePriceRuleRepository servicePriceRuleRepository;
     private final PetAccessPolicy petAccessPolicy;
+    private final UserRepository userRepository;
+
+    @Autowired
+    public ServiceCatalogService(
+            ServiceItemRepository serviceItemRepository,
+            ServicePriceRuleRepository servicePriceRuleRepository,
+            PetAccessPolicy petAccessPolicy,
+            UserRepository userRepository
+    ) {
+        this.serviceItemRepository = serviceItemRepository;
+        this.servicePriceRuleRepository = servicePriceRuleRepository;
+        this.petAccessPolicy = petAccessPolicy;
+        this.userRepository = userRepository;
+    }
 
     public ServiceCatalogService(
             ServiceItemRepository serviceItemRepository,
             ServicePriceRuleRepository servicePriceRuleRepository,
             PetAccessPolicy petAccessPolicy
     ) {
-        this.serviceItemRepository = serviceItemRepository;
-        this.servicePriceRuleRepository = servicePriceRuleRepository;
-        this.petAccessPolicy = petAccessPolicy;
+        this(serviceItemRepository, servicePriceRuleRepository, petAccessPolicy, null);
     }
 
     /**
@@ -90,9 +106,18 @@ public class ServiceCatalogService {
         ServiceItem service = requireActiveService(serviceId);
         ServicePriceRule matchedRule = resolveMatchingRule(service, pet);
 
-        long price = matchedRule.getPrice();
-        long depositAmount = Math.round(price * DEPOSIT_RATE);
-        long balanceAmount = price - depositAmount;
+        long originalPrice = matchedRule.getPrice();
+        MembershipTier tier = MembershipTier.BRONZE;
+        if (userRepository != null && principal != null && principal.userId() != null) {
+            User customer = userRepository.findById(principal.userId()).orElse(null);
+            if (customer != null) {
+                tier = customer.getMembershipTier();
+            }
+        }
+        long memberDiscount = MembershipTier.computeDiscountAmount(tier, originalPrice);
+        long finalPrice = Math.max(0L, originalPrice - memberDiscount);
+        long depositAmount = Math.round(finalPrice * DEPOSIT_RATE);
+        long balanceAmount = finalPrice - depositAmount;
 
         return new ServiceQuoteResponse(
                 service.getId(),
@@ -102,7 +127,11 @@ public class ServiceCatalogService {
                 pet.getName(),
                 pet.getSpecies(),
                 pet.getWeightKg(),
-                price,
+                originalPrice,
+                memberDiscount,
+                tier,
+                tier.getDiscountPercent(),
+                finalPrice,
                 depositAmount,
                 balanceAmount,
                 matchedRule.getDurationMinutes()

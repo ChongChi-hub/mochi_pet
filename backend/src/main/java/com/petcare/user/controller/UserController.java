@@ -4,9 +4,11 @@ import com.petcare.common.api.ApiResponse;
 import com.petcare.common.security.AuthPrincipal;
 import com.petcare.user.dto.AddressRequest;
 import com.petcare.user.dto.AddressResponse;
+import com.petcare.user.dto.MembershipSummaryResponse;
 import com.petcare.user.dto.UpdateAvatarRequest;
 import com.petcare.user.dto.UpdateProfileRequest;
 import com.petcare.user.dto.UserProfileResponse;
+import com.petcare.user.service.MembershipService;
 import com.petcare.user.service.UserService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -31,9 +33,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserService userService;
+    private final MembershipService membershipService;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, MembershipService membershipService) {
         this.userService = userService;
+        this.membershipService = membershipService;
+    }
+
+    @GetMapping("/me/membership")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<ApiResponse<MembershipSummaryResponse>> getMembershipSummary(
+            @AuthenticationPrincipal AuthPrincipal principal
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(membershipService.getMembershipSummary(principal.userId())));
     }
 
     @GetMapping("/me")

@@ -41,4 +41,24 @@ public interface UserRepository extends JpaRepository<User, Long> {
             @Param("status") UserStatus status,
             Pageable pageable
     );
+
+    @Query("""
+            SELECT u FROM User u
+            WHERE u.role = :role
+              AND u.status = :status
+              AND (
+                  (u.phone IS NOT NULL AND LOWER(u.phone) LIKE :pattern ESCAPE '!')
+                  OR LOWER(u.fullName) LIKE :pattern ESCAPE '!'
+                  OR LOWER(u.email) LIKE :pattern ESCAPE '!'
+              )
+            ORDER BY CASE WHEN u.phone IS NOT NULL AND LOWER(u.phone) LIKE :pattern ESCAPE '!' THEN 0 ELSE 1 END,
+                     u.fullName ASC,
+                     u.id ASC
+            """)
+    List<User> searchActiveCustomersForPos(
+            @Param("role") UserRole role,
+            @Param("status") UserStatus status,
+            @Param("pattern") String pattern,
+            Pageable pageable
+    );
 }

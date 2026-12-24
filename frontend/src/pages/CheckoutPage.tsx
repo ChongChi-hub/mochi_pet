@@ -44,6 +44,12 @@ export function CheckoutPage() {
     queryFn: cartApi.getCart,
   })
 
+  const meQuery = useQuery({
+    queryKey: ['users', 'me'],
+    queryFn: userApi.getMe,
+    retry: false,
+  })
+
   const addressesQuery = useQuery({
     queryKey: ['users', 'me', 'addresses'],
     queryFn: userApi.listAddresses,
@@ -239,8 +245,12 @@ export function CheckoutPage() {
 
   const shippingQuote = quoteQuery.data
   const shippingFee = shippingQuote?.shippingFee ?? calculateShippingFee(cart.subtotal)
+  const memberDiscountPercent = meQuery.data?.memberDiscountPercent ?? user?.memberDiscountPercent ?? 0
+  const memberTierLabel = meQuery.data?.membershipTierLabel ?? user?.membershipTierLabel ?? 'Đồng'
+  const memberDiscount =
+    memberDiscountPercent > 0 ? Math.floor((cart.subtotal * memberDiscountPercent) / 100) : 0
   const discount = appliedVoucher?.discountAmount ?? 0
-  const total = Math.max(0, cart.subtotal - discount) + shippingFee
+  const total = Math.max(0, cart.subtotal - memberDiscount - discount) + shippingFee
 
   const activeBranches = branchesQuery.data ?? []
   const mapMarkers: LeafletMapMarker[] = [
@@ -834,6 +844,14 @@ export function CheckoutPage() {
                   {shippingFee === 0 ? 'Miễn phí' : formatVnd(shippingFee)}
                 </span>
               </div>
+              {memberDiscount > 0 && (
+                <div className="flex justify-between text-[#0E7C7B]">
+                  <span>
+                    Ưu đãi thành viên {memberTierLabel} (-{memberDiscountPercent}%)
+                  </span>
+                  <span className="font-semibold">-{formatVnd(memberDiscount)}</span>
+                </div>
+              )}
               {discount > 0 && appliedVoucher && (
                 <div className="flex justify-between text-[#0E7C7B]">
                   <span>Giảm giá ({appliedVoucher.code})</span>

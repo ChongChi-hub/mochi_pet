@@ -8,6 +8,7 @@ import com.petcare.order.domain.OrderStatus;
 import com.petcare.order.domain.PaymentMethod;
 import com.petcare.payment.domain.Payment;
 import com.petcare.payment.dto.RefundBankInfoResponse;
+import com.petcare.user.domain.MembershipTier;
 import com.petcare.user.domain.User;
 import java.time.Instant;
 import java.util.List;
@@ -55,7 +56,9 @@ public record OrderDetailResponse(
         Double shipperLng,
         Instant shipperLocationUpdatedAt,
         String voucherCode,
-        OrderChannel orderChannel
+        OrderChannel orderChannel,
+        long memberDiscount,
+        MembershipTier memberTier
 ) {
     public OrderDetailResponse(
             Long id,
@@ -119,7 +122,9 @@ public record OrderDetailResponse(
                 null,
                 null,
                 null,
-                OrderChannel.ONLINE
+                OrderChannel.ONLINE,
+                0L,
+                null
         );
     }
 
@@ -187,7 +192,9 @@ public record OrderDetailResponse(
                 null,
                 null,
                 null,
-                OrderChannel.ONLINE
+                OrderChannel.ONLINE,
+                0L,
+                null
         );
     }
 
@@ -260,7 +267,9 @@ public record OrderDetailResponse(
                 null,
                 null,
                 null,
-                OrderChannel.ONLINE
+                OrderChannel.ONLINE,
+                0L,
+                null
         );
     }
 
@@ -336,7 +345,9 @@ public record OrderDetailResponse(
                 null,
                 null,
                 null,
-                OrderChannel.ONLINE
+                OrderChannel.ONLINE,
+                0L,
+                null
         );
     }
 
@@ -388,7 +399,9 @@ public record OrderDetailResponse(
                 order.getShipperLng(),
                 order.getShipperLocationUpdatedAt(),
                 order.getVoucherCode(),
-                order.getOrderChannel()
+                order.getOrderChannel(),
+                order.getMemberDiscount(),
+                order.getMemberTier()
         );
     }
 }

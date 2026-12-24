@@ -1,6 +1,7 @@
 package com.petcare.order.domain;
 
 import com.petcare.branch.domain.StoreBranch;
+import com.petcare.user.domain.MembershipTier;
 import com.petcare.user.domain.User;
 import com.petcare.voucher.domain.Voucher;
 import jakarta.persistence.Column;
@@ -124,6 +125,17 @@ public class Order {
     @Column(name = "order_channel", nullable = false, length = 20)
     private OrderChannel orderChannel = OrderChannel.ONLINE;
 
+    @Column(name = "member_discount", nullable = false)
+    private Long memberDiscount = 0L;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "member_tier", length = 20)
+    private MembershipTier memberTier;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_staff_id")
+    private User createdByStaff;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -135,6 +147,9 @@ public class Order {
         Instant now = Instant.now();
         if (discount == null) {
             discount = 0L;
+        }
+        if (memberDiscount == null) {
+            memberDiscount = 0L;
         }
         if (deliveryAttemptCount == null) {
             deliveryAttemptCount = 0;
@@ -389,6 +404,30 @@ public class Order {
 
     public void setOrderChannel(OrderChannel orderChannel) {
         this.orderChannel = orderChannel != null ? orderChannel : OrderChannel.ONLINE;
+    }
+
+    public Long getMemberDiscount() {
+        return memberDiscount != null ? memberDiscount : 0L;
+    }
+
+    public void setMemberDiscount(Long memberDiscount) {
+        this.memberDiscount = memberDiscount != null ? Math.max(0L, memberDiscount) : 0L;
+    }
+
+    public MembershipTier getMemberTier() {
+        return memberTier;
+    }
+
+    public void setMemberTier(MembershipTier memberTier) {
+        this.memberTier = memberTier;
+    }
+
+    public User getCreatedByStaff() {
+        return createdByStaff;
+    }
+
+    public void setCreatedByStaff(User createdByStaff) {
+        this.createdByStaff = createdByStaff;
     }
 
     public Instant getCreatedAt() {

@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Key, LocateFixed, MapPin, Pencil, Plus, Trash2, Upload, User } from 'lucide-react'
+import { Award, Key, LocateFixed, MapPin, Pencil, Plus, Trash2, Upload, User } from 'lucide-react'
 import { LeafletMap } from '../components/LeafletMap'
 import { authApi, getApiErrorMessage, userApi } from '../lib/api'
 import { uploadApi } from '../lib/uploadApi'
 import { useAuthStore } from '../stores/authStore'
-import type { AddressItem, AddressRequest, UpdateAvatarRequest } from '../types/auth'
+import {
+  MEMBERSHIP_SOURCE_LABELS,
+  MEMBERSHIP_TIER_BADGE_CLASSES,
+  type AddressItem,
+  type AddressRequest,
+  type UpdateAvatarRequest,
+} from '../types/auth'
+import { formatVnd } from '../types/catalog'
+import { formatDateTimeVi } from '../types/commerce'
 
 const EMPTY_ADDRESS: AddressRequest = {
   receiverName: '',
@@ -38,6 +46,12 @@ export function ProfilePage() {
   const addressesQuery = useQuery({
     queryKey: ['users', 'me', 'addresses'],
     queryFn: userApi.listAddresses,
+    enabled: Boolean(isCustomer),
+  })
+
+  const membershipQuery = useQuery({
+    queryKey: ['users', 'me', 'membership'],
+    queryFn: userApi.getMembership,
     enabled: Boolean(isCustomer),
   })
 
@@ -297,7 +311,145 @@ export function ProfilePage() {
             <p className="mt-1 text-sm text-[#4A636C]">{profile?.email}</p>
           </div>
         </div>
+        {isCustomer && membershipQuery.data && (
+          <div className="flex flex-col items-start gap-1 sm:items-end">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${
+                MEMBERSHIP_TIER_BADGE_CLASSES[membershipQuery.data.currentTier]
+              }`}
+            >
+              <Award className="h-3.5 w-3.5" />
+              <span>Hạng {membershipQuery.data.currentTierLabel}</span>
+            </span>
+            <span className="text-xs font-semibold text-[#0E7C7B]">
+              {membershipQuery.data.discountPercent > 0
+                ? `Giảm ${membershipQuery.data.discountPercent}% mọi đơn & Spa (cộng dồn Voucher)`
+                : 'Tích lũy 2.000.000 đ để đạt hạng Bạc (-2%)'}
+            </span>
+          </div>
+        )}
       </div>
+
+      {/* Customer Loyalty Membership Card */}
+      {isCustomer && membershipQuery.data && (() => {
+        const mem = membershipQuery.data
+        const progressPercent =
+          mem.nextTierMinSpend && mem.nextTierMinSpend > 0
+            ? Math.min(100, Math.round((mem.totalSpent / mem.nextTierMinSpend) * 100))
+            : 100
+        return (
+          <section
+            aria-label="Hạng thành viên Mochi Pet"
+            className="rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-xs space-y-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#12303A]/10 pb-4">
+              <div className="flex items-center gap-2.5">
+                <Award className="h-5 w-5 text-[var(--color-primary)]" />
+                <div>
+                  <h2 className="text-lg font-bold text-[#12303A]">
+                    Thành viên thân thiết (Tích lũy trọn đời)
+                  </h2>
+                  <p className="text-xs text-[#4A636C]">
+                    Cộng dồn từ đơn hàng Online, mua tại quầy (POS) và dịch vụ Spa · Chỉ lên hạng, không tụt hạng
+                  </p>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-[#4A636C]">Tổng chi tiêu tích lũy</p>
+                <p className="text-xl font-bold text-[var(--color-primary)]">
+                  {formatVnd(mem.totalSpent)}
+                </p>
+              </div>
+            </div>
+
+            {/* Progress to next tier */}
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+                <span className="text-[#12303A]">
+                  Hạng hiện tại: <strong>{mem.currentTierLabel}</strong> (Giảm {mem.discountPercent}%)
+                </span>
+                {mem.nextTierLabel && mem.nextTierMinSpend != null ? (
+                  <span className="text-[#0E7C7B]">
+                    Còn thiếu <strong>{formatVnd(mem.remainingToNextTier)}</strong> để lên hạng{' '}
+                    <strong>{mem.nextTierLabel}</strong>
+                  </span>
+                ) : (
+                  <span className="text-[#5B21B6]">Bạn đã đạt hạng cao nhất Kim cương!</span>
+                )}
+              </div>
+              <div className="h-3 w-full overflow-hidden rounded-full bg-[#EEF4F4]">
+                <div
+                  className="h-full rounded-full bg-[var(--color-primary)] transition-all"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+            </div>
+
+            {/* 5-Tier Ladder */}
+            <div className="grid gap-2.5 sm:grid-cols-5">
+              {mem.allTiers.map((tierDef) => {
+                const isCurrent = tierDef.tier === mem.currentTier
+                const isUnlocked = mem.totalSpent >= tierDef.minSpendVnd
+                return (
+                  <div
+                    key={tierDef.tier}
+                    className={`rounded-2xl border p-3 text-xs transition-colors ${
+                      isCurrent
+                        ? 'border-[var(--color-primary)] bg-[var(--color-surface)] ring-1 ring-[var(--color-primary)]'
+                        : isUnlocked
+                          ? 'border-[#0E7C7B]/25 bg-[#FAFCFC]'
+                          : 'border-[#12303A]/10 bg-white opacity-75'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold text-[#12303A]">{tierDef.label}</span>
+                      {isCurrent && (
+                        <span className="rounded-full bg-[var(--color-primary)] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          Hiện tại
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 font-bold text-[var(--color-primary)]">
+                      Giảm {tierDef.discountPercent}%
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#4A636C]">
+                      Từ {formatVnd(tierDef.minSpendVnd)}
+                    </p>
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Recent Spend History */}
+            {mem.recentTransactions.length > 0 && (
+              <div className="space-y-2 border-t border-[#12303A]/10 pt-4">
+                <h3 className="text-xs font-bold uppercase text-[#12303A]">
+                  Lịch sử tích lũy gần đây
+                </h3>
+                <div className="divide-y divide-[#12303A]/10 text-xs">
+                  {mem.recentTransactions.map((tx) => (
+                    <div
+                      key={tx.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2"
+                    >
+                      <div>
+                        <span className="font-bold text-[#12303A]">
+                          {MEMBERSHIP_SOURCE_LABELS[tx.sourceType]}
+                        </span>{' '}
+                        · <span className="font-mono text-[#4A636C]">#{tx.sourceCode}</span>
+                        <span className="ml-2 text-[#4A636C]">
+                          {formatDateTimeVi(tx.createdAt)}
+                        </span>
+                      </div>
+                      <span className="font-bold text-[#047857]">+{formatVnd(tx.amount)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        )
+      })()}
 
       <div className="grid gap-8 lg:grid-cols-12">
         {/* Profile & Avatar */}

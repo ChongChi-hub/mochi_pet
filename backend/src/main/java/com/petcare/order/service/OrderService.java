@@ -48,10 +48,14 @@ import com.petcare.payment.dto.RefundBankInfoRequest;
 import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.payment.service.PaymentRefundSupport;
 import com.petcare.user.domain.Address;
+import com.petcare.user.domain.MembershipSourceType;
+import com.petcare.user.domain.MembershipTier;
 import com.petcare.user.domain.User;
 import com.petcare.user.domain.UserRole;
+import com.petcare.user.domain.UserStatus;
 import com.petcare.user.repository.AddressRepository;
 import com.petcare.user.repository.UserRepository;
+import com.petcare.user.service.MembershipService;
 import com.petcare.voucher.dto.VoucherClaimResult;
 import com.petcare.voucher.service.VoucherService;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -124,6 +128,7 @@ public class OrderService {
     private final UserRepository userRepository;
     private final StoreBranchRepository storeBranchRepository;
     private final VoucherService voucherService;
+    private final MembershipService membershipService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Autowired
@@ -139,6 +144,7 @@ public class OrderService {
             UserRepository userRepository,
             StoreBranchRepository storeBranchRepository,
             VoucherService voucherService,
+            MembershipService membershipService,
             ApplicationEventPublisher eventPublisher
     ) {
         this.cartRepository = cartRepository;
@@ -152,6 +158,7 @@ public class OrderService {
         this.userRepository = userRepository;
         this.storeBranchRepository = storeBranchRepository;
         this.voucherService = voucherService;
+        this.membershipService = membershipService;
         this.eventPublisher = eventPublisher;
     }
 
@@ -177,9 +184,8 @@ public class OrderService {
     @Transactional
     public OrderDetailResponse checkout(Long userId, CheckoutRequest request) {
         requireUserId(userId);
-        if (!userRepository.existsById(userId)) {
-            throw new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục");
-        }
+        User customer = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục"));
 
         ShippingSnapshot shipping = resolveShippingSnapshot(userId, request);
 
@@ -234,8 +240,10 @@ public class OrderService {
                 subtotal
         );
         long shippingFee = shippingCalc.shippingFee();
-        long discount = voucherClaim != null ? voucherClaim.discountAmount() : 0L;
-        long total = Math.addExact(Math.max(0L, subtotal - discount), shippingFee);
+        MembershipTier customerTier = customer.getMembershipTier();
+        long memberDiscount = MembershipTier.computeDiscountAmount(customerTier, subtotal);
+        long voucherDiscount = voucherClaim != null ? voucherClaim.discountAmount() : 0L;
+        long total = Math.addExact(Math.max(0L, subtotal - memberDiscount - voucherDiscount), shippingFee);
 
         User customerRef = userRepository.getReferenceById(userId);
         Order order = new Order();
@@ -246,7 +254,9 @@ public class OrderService {
                 : OrderStatus.PENDING_PAYMENT);
         order.setSubtotal(subtotal);
         order.setShippingFee(shippingFee);
-        order.setDiscount(discount);
+        order.setMemberDiscount(memberDiscount);
+        order.setMemberTier(customerTier);
+        order.setDiscount(voucherDiscount);
         order.setTotal(total);
         order.setReceiverName(shipping.receiverName());
         order.setReceiverPhone(shipping.receiverPhone());
@@ -388,12 +398,31 @@ public class OrderService {
         }
 
         StoreBranch branch = resolvePosBranch(request.branchId());
+        User linkedCustomer = null;
+        if (request.customerId() != null) {
+            linkedCustomer = userRepository.findById(request.customerId())
+                    .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy tài khoản thành viên"));
+            if (linkedCustomer.getRole() != UserRole.CUSTOMER || linkedCustomer.getStatus() != UserStatus.ACTIVE) {
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Tài khoản được chọn không phải khách hàng đang hoạt động");
+            }
+        }
+
+        MembershipTier memberTier = linkedCustomer != null ? linkedCustomer.getMembershipTier() : null;
+        long memberDiscount = linkedCustomer != null
+                ? MembershipTier.computeDiscountAmount(memberTier, subtotal)
+                : 0L;
         long discount = voucherClaim != null ? voucherClaim.discountAmount() : 0L;
-        long total = Math.max(0L, subtotal - discount);
+        long total = Math.max(0L, subtotal - memberDiscount - discount);
         boolean settleImmediately = request.paymentMethod() == PaymentMethod.CASH || total == 0L;
 
         String customerName = InputValidationSupport.normalizeOptionalText(request.customerName());
+        if (customerName == null && linkedCustomer != null) {
+            customerName = linkedCustomer.getFullName();
+        }
         String customerPhone = InputValidationSupport.normalizeOptionalText(request.customerPhone());
+        if (customerPhone == null && linkedCustomer != null) {
+            customerPhone = InputValidationSupport.normalizeOptionalText(linkedCustomer.getPhone());
+        }
         String shippingAddress = branch != null
                 ? "Mua tại quầy - " + branch.getName()
                 : "Mua trực tiếp tại quầy Mochi Pet";
@@ -402,11 +431,14 @@ public class OrderService {
         User staffRef = userRepository.getReferenceById(staffUserId);
         Order order = new Order();
         order.setCode(generateOrderCode());
-        order.setUser(staffRef);
+        order.setUser(linkedCustomer != null ? linkedCustomer : staffRef);
+        order.setCreatedByStaff(staffRef);
         order.setOrderChannel(OrderChannel.POS);
         order.setStatus(settleImmediately ? OrderStatus.COMPLETED : OrderStatus.PENDING_PAYMENT);
         order.setSubtotal(subtotal);
         order.setShippingFee(0L);
+        order.setMemberDiscount(memberDiscount);
+        order.setMemberTier(memberTier);
         order.setDiscount(discount);
         order.setTotal(total);
         order.setReceiverName(customerName != null ? customerName : "Khách lẻ tại quầy");
@@ -466,6 +498,10 @@ public class OrderService {
             savedPayment = paymentRepository.saveAndFlush(payment);
         }
 
+        if (settleImmediately) {
+            recordOrderMembershipSpend(savedOrder);
+        }
+
         List<OrderItemResponse> itemResponses = savedItems.stream()
                 .map(OrderItemResponse::from)
                 .toList();
@@ -521,6 +557,7 @@ public class OrderService {
         order.setPaymentStatus(OrderPaymentStatus.PAID);
         order.setDeliveredAt(now);
         Order savedOrder = orderRepository.saveAndFlush(order);
+        recordOrderMembershipSpend(savedOrder);
         return buildOrderDetailResponse(savedOrder);
     }
 
@@ -713,6 +750,9 @@ public class OrderService {
         }
 
         Order savedOrder = orderRepository.saveAndFlush(order);
+        if (targetStatus == OrderStatus.COMPLETED) {
+            recordOrderMembershipSpend(savedOrder);
+        }
         publishAdminOrderStatusNotification(savedOrder, targetStatus);
         return buildOrderDetailResponse(savedOrder);
     }
@@ -849,12 +889,41 @@ public class OrderService {
         settleCodOnCompletion(order, now);
 
         Order saved = orderRepository.saveAndFlush(order);
+        recordOrderMembershipSpend(saved);
         publishOrderNotification(
                 saved,
                 "Đơn hàng hoàn tất",
                 "Đơn hàng " + saved.getCode() + " đã giao thành công. Cảm ơn bạn đã mua sắm tại Mochi Pet!"
         );
         return buildOrderDetailResponse(saved);
+    }
+
+    /**
+     * Records qualified lifetime spend for a COMPLETED and PAID order (Online or POS).
+     */
+    @Transactional
+    public void recordOrderMembershipSpend(Order order) {
+        if (membershipService == null
+                || order == null
+                || order.getStatus() != OrderStatus.COMPLETED
+                || order.getPaymentStatus() != OrderPaymentStatus.PAID
+                || order.getUser() == null) {
+            return;
+        }
+        long qualifiedAmount = Math.max(0L, order.getTotal() - order.getShippingFee());
+        if (qualifiedAmount <= 0L) {
+            return;
+        }
+        MembershipSourceType sourceType = order.getOrderChannel() == OrderChannel.POS
+                ? MembershipSourceType.ORDER_POS
+                : MembershipSourceType.ORDER_ONLINE;
+        membershipService.recordSpend(
+                order.getUser().getId(),
+                sourceType,
+                order.getId(),
+                order.getCode(),
+                qualifiedAmount
+        );
     }
 
     /**

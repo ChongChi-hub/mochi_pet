@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
+  Award,
   Banknote,
   CheckCircle2,
   CreditCard,
@@ -17,6 +18,7 @@ import {
   Store,
   Tag,
   Trash2,
+  UserCheck,
   X,
 } from 'lucide-react'
 import { adminCatalogApi } from '../lib/adminCatalogApi'
@@ -25,6 +27,10 @@ import { catalogApi } from '../lib/catalogApi'
 import { orderApi } from '../lib/orderApi'
 import { paymentApi } from '../lib/paymentApi'
 import { voucherApi } from '../lib/voucherApi'
+import {
+  MEMBERSHIP_TIER_BADGE_CLASSES,
+  type PosCustomerLookupResponse,
+} from '../types/auth'
 import { formatVnd, type AdminProductResponse, type ProductVariantResponse } from '../types/catalog'
 import {
   getCommerceErrorMessage,
@@ -78,6 +84,9 @@ export function AdminPosPage() {
   const [cartLines, setCartLines] = useState<PosCartLine[]>([])
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
+  const [selectedMember, setSelectedMember] = useState<PosCustomerLookupResponse | null>(null)
+  const [memberSearchOpen, setMemberSearchOpen] = useState(false)
+  const [debouncedPhoneQuery, setDebouncedPhoneQuery] = useState('')
   const [branchId, setBranchId] = useState<number | ''>('')
   const [voucherCode, setVoucherCode] = useState('')
   const [note, setNote] = useState('')
@@ -108,6 +117,25 @@ export function AdminPosPage() {
     queryKey: ['vouchers', 'available'],
     queryFn: voucherApi.listAvailableVouchers,
   })
+
+  useEffect(() => {
+    const trimmed = customerPhone.trim()
+    if (selectedMember || trimmed.length < 2) {
+      setDebouncedPhoneQuery('')
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedPhoneQuery(trimmed)
+    }, 180)
+    return () => window.clearTimeout(timer)
+  }, [customerPhone, selectedMember])
+
+  const memberSuggestionsQuery = useQuery({
+    queryKey: ['admin', 'pos', 'customers', debouncedPhoneQuery],
+    queryFn: () => orderApi.searchPosCustomers(debouncedPhoneQuery),
+    enabled: debouncedPhoneQuery.length >= 2 && !selectedMember,
+  })
+  const memberSuggestions = memberSuggestionsQuery.data ?? []
 
   useEffect(() => {
     const branches = branchesQuery.data ?? []
@@ -153,12 +181,19 @@ export function AdminPosPage() {
     return availableVouchers.find((v) => v.code.toUpperCase() === normalized) ?? null
   }, [availableVouchers, voucherCode])
 
+  const memberDiscount = useMemo(() => {
+    if (!selectedMember || selectedMember.discountPercent <= 0 || subtotal <= 0) {
+      return 0
+    }
+    return Math.floor((subtotal * selectedMember.discountPercent) / 100)
+  }, [selectedMember, subtotal])
+
   const estimatedDiscount = useMemo(
     () => computeVoucherDiscount(matchedVoucher, subtotal),
     [matchedVoucher, subtotal],
   )
 
-  const totalDue = Math.max(0, subtotal - estimatedDiscount)
+  const totalDue = Math.max(0, subtotal - memberDiscount - estimatedDiscount)
   const cashReceivedAmount = useMemo(() => {
     const digits = cashReceivedInput.replace(/[^\d]/g, '')
     return digits ? Number(digits) : 0
@@ -183,6 +218,7 @@ export function AdminPosPage() {
         paymentMethod,
         customerName: customerName.trim() || undefined,
         customerPhone: customerPhone.trim() || undefined,
+        customerId: selectedMember?.id ?? null,
         branchId: branchId === '' ? undefined : Number(branchId),
         voucherCode: voucherCode.trim() || undefined,
         note: note.trim() || undefined,
@@ -193,6 +229,8 @@ export function AdminPosPage() {
       setCartLines([])
       setCustomerName('')
       setCustomerPhone('')
+      setSelectedMember(null)
+      setMemberSearchOpen(false)
       setVoucherCode('')
       setNote('')
       setCashReceivedInput('')
@@ -743,40 +781,126 @@ export function AdminPosPage() {
               </div>
             )}
 
-            {/* Walk-in Customer & Branch */}
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="pos-customer-name"
-                  className="mb-1 block text-xs font-semibold text-[#12303A]"
-                >
-                  Tên khách hàng
-                </label>
-                <input
-                  id="pos-customer-name"
-                  type="text"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Khách lẻ tại quầy"
-                  className="h-9 w-full rounded-xl border border-[#12303A]/15 px-3 text-xs"
-                />
+            {/* Walk-in Customer / Member Phone Autocomplete & Branch */}
+            <div className="space-y-2.5">
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="relative">
+                  <label
+                    htmlFor="pos-customer-phone"
+                    className="mb-1 block text-xs font-semibold text-[#12303A]"
+                  >
+                    SĐT khách / Tìm thành viên
+                  </label>
+                  <input
+                    id="pos-customer-phone"
+                    type="text"
+                    autoComplete="off"
+                    value={customerPhone}
+                    onFocus={() => setMemberSearchOpen(true)}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setCustomerPhone(val)
+                      setMemberSearchOpen(true)
+                      if (selectedMember && val.trim() !== (selectedMember.phone ?? '')) {
+                        setSelectedMember(null)
+                      }
+                    }}
+                    placeholder="Nhập SĐT để tìm thành viên..."
+                    className="h-9 w-full rounded-xl border border-[#12303A]/15 px-3 text-xs"
+                  />
+
+                  {memberSearchOpen &&
+                    !selectedMember &&
+                    customerPhone.trim().length >= 2 &&
+                    memberSuggestions.length > 0 && (
+                      <div
+                        role="listbox"
+                        aria-label="Gợi ý khách hàng thành viên"
+                        className="absolute top-full left-0 z-30 mt-1 max-h-56 w-72 overflow-y-auto rounded-2xl border border-[#12303A]/15 bg-white p-1.5 shadow-lg"
+                      >
+                        {memberSuggestions.map((member) => (
+                          <button
+                            key={member.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedMember(member)
+                              setCustomerPhone(member.phone ?? member.email)
+                              setCustomerName(member.fullName)
+                              setMemberSearchOpen(false)
+                            }}
+                            className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs hover:bg-[var(--color-surface)]"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-bold text-[#12303A]">
+                                {member.phone ?? 'Chưa có SĐT'} · {member.fullName}
+                              </p>
+                              <p className="truncate text-[11px] text-[#4A636C]">
+                                Đã tích lũy: {formatVnd(member.totalSpent)}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                                MEMBERSHIP_TIER_BADGE_CLASSES[member.membershipTier]
+                              }`}
+                            >
+                              {member.membershipTierLabel} (-{member.discountPercent}%)
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="pos-customer-name"
+                    className="mb-1 block text-xs font-semibold text-[#12303A]"
+                  >
+                    Tên khách hàng
+                  </label>
+                  <input
+                    id="pos-customer-name"
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Khách lẻ tại quầy"
+                    className="h-9 w-full rounded-xl border border-[#12303A]/15 px-3 text-xs"
+                  />
+                </div>
               </div>
-              <div>
-                <label
-                  htmlFor="pos-customer-phone"
-                  className="mb-1 block text-xs font-semibold text-[#12303A]"
-                >
-                  Số điện thoại (tùy chọn)
-                </label>
-                <input
-                  id="pos-customer-phone"
-                  type="text"
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="Tại quầy"
-                  className="h-9 w-full rounded-xl border border-[#12303A]/15 px-3 text-xs"
-                />
-              </div>
+
+              {selectedMember && (
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#0E7C7B]/25 bg-[var(--color-surface)] px-3 py-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <UserCheck className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-[#12303A]">
+                        {selectedMember.fullName} ({selectedMember.phone ?? selectedMember.email})
+                      </p>
+                      <p className="text-[11px] text-[#4A636C] flex items-center gap-1.5">
+                        <Award className="h-3 w-3 text-[#92400E]" />
+                        <span>
+                          Hạng <strong>{selectedMember.membershipTierLabel}</strong> (Giảm{' '}
+                          {selectedMember.discountPercent}%) · Tích lũy:{' '}
+                          {formatVnd(selectedMember.totalSpent)}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Bỏ chọn thành viên"
+                    onClick={() => {
+                      setSelectedMember(null)
+                      setCustomerName('')
+                      setCustomerPhone('')
+                    }}
+                    className="rounded-lg p-1 text-[#4A636C] hover:bg-white"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
 
             {branches.length > 0 && (
@@ -935,9 +1059,18 @@ export function AdminPosPage() {
                 <span>Tạm tính</span>
                 <span className="font-semibold text-[#12303A]">{formatVnd(subtotal)}</span>
               </div>
+              {memberDiscount > 0 && selectedMember && (
+                <div className="flex justify-between text-[#0E7C7B]">
+                  <span>
+                    Ưu đãi thành viên {selectedMember.membershipTierLabel} (-
+                    {selectedMember.discountPercent}%)
+                  </span>
+                  <span className="font-semibold">-{formatVnd(memberDiscount)}</span>
+                </div>
+              )}
               {estimatedDiscount > 0 && (
                 <div className="flex justify-between text-[#047857]">
-                  <span>Giảm giá ({matchedVoucher?.code})</span>
+                  <span>Mã giảm giá ({matchedVoucher?.code})</span>
                   <span className="font-semibold">-{formatVnd(estimatedDiscount)}</span>
                 </div>
               )}

@@ -15,7 +15,10 @@ import com.petcare.order.domain.Order;
 import com.petcare.order.repository.OrderRepository;
 import com.petcare.pet.domain.Pet;
 import com.petcare.pet.repository.PetRepository;
+import com.petcare.user.domain.MembershipTier;
+import com.petcare.user.domain.User;
 import com.petcare.user.domain.UserRole;
+import com.petcare.user.repository.UserRepository;
 import com.petcare.voucher.dto.VoucherResponse;
 import com.petcare.voucher.service.VoucherService;
 import java.text.NumberFormat;
@@ -64,6 +67,7 @@ public class AiGroundingService {
     private final PetRepository petRepository;
     private final OrderRepository orderRepository;
     private final BookingRepository bookingRepository;
+    private final UserRepository userRepository;
 
     public AiGroundingService(
             PublicCatalogService publicCatalogService,
@@ -72,7 +76,8 @@ public class AiGroundingService {
             VoucherService voucherService,
             PetRepository petRepository,
             OrderRepository orderRepository,
-            BookingRepository bookingRepository
+            BookingRepository bookingRepository,
+            UserRepository userRepository
     ) {
         this.publicCatalogService = publicCatalogService;
         this.serviceCatalogService = serviceCatalogService;
@@ -81,6 +86,7 @@ public class AiGroundingService {
         this.petRepository = petRepository;
         this.orderRepository = orderRepository;
         this.bookingRepository = bookingRepository;
+        this.userRepository = userRepository;
     }
 
     @Transactional(readOnly = true)
@@ -96,9 +102,24 @@ public class AiGroundingService {
         List<PetSnapshot> pets = List.of();
         List<OrderSnapshot> orders = List.of();
         List<BookingSnapshot> bookings = List.of();
+        MembershipSnapshot membership = null;
 
         if (isCustomer) {
             Long userId = principal.userId();
+            User customer = userRepository.findById(userId).orElse(null);
+            if (customer != null) {
+                MembershipTier currentTier = customer.getMembershipTier();
+                MembershipTier nextTier = currentTier.nextTier();
+                long totalSpent = customer.getTotalSpent();
+                long remaining = nextTier != null ? Math.max(0L, nextTier.getMinSpendVnd() - totalSpent) : 0L;
+                membership = new MembershipSnapshot(
+                        currentTier.getLabelVi(),
+                        currentTier.getDiscountPercent(),
+                        totalSpent,
+                        nextTier != null ? nextTier.getLabelVi() : null,
+                        remaining
+                );
+            }
             pets = petRepository.findByOwnerIdAndDeletedAtIsNullOrderByCreatedAtDesc(userId).stream()
                     .limit(6)
                     .map(AiGroundingService::toPetSnapshot)
@@ -119,7 +140,7 @@ public class AiGroundingService {
                     .toList();
         }
 
-        return new GroundingSnapshot(products, services, branches, vouchers, isCustomer, pets, orders, bookings);
+        return new GroundingSnapshot(products, services, branches, vouchers, isCustomer, membership, pets, orders, bookings);
     }
 
     public String buildSystemInstruction(GroundingSnapshot snapshot) {
@@ -192,6 +213,17 @@ public class AiGroundingService {
 
         if (snapshot.isCustomer()) {
             sb.append("\n[Hồ sơ khách hàng đang đăng nhập]\n");
+            if (snapshot.membership() != null) {
+                MembershipSnapshot m = snapshot.membership();
+                sb.append("Hạng thành viên hiện tại: ").append(m.tierLabel())
+                        .append(" (giảm ").append(m.discountPercent()).append("% đơn hàng & Spa, cộng dồn với Voucher)")
+                        .append(" · Tổng chi tiêu trọn đời: ").append(formatVnd(m.totalSpent()));
+                if (m.nextTierLabel() != null) {
+                    sb.append(" · Còn thiếu ").append(formatVnd(m.remainingToNextTier()))
+                            .append(" để lên hạng ").append(m.nextTierLabel());
+                }
+                sb.append("\n");
+            }
             if (!snapshot.pets().isEmpty()) {
                 sb.append("Thú cưng:\n");
                 for (PetSnapshot pet : snapshot.pets()) {
@@ -535,15 +567,37 @@ public class AiGroundingService {
     ) {
     }
 
+    public record MembershipSnapshot(
+            String tierLabel,
+            int discountPercent,
+            long totalSpent,
+            String nextTierLabel,
+            long remainingToNextTier
+    ) {
+    }
+
     public record GroundingSnapshot(
             List<ProductSummaryResponse> products,
             List<ServiceSummaryResponse> services,
             List<BranchResponse> branches,
             List<VoucherResponse> vouchers,
             boolean isCustomer,
+            MembershipSnapshot membership,
             List<PetSnapshot> pets,
             List<OrderSnapshot> orders,
             List<BookingSnapshot> bookings
     ) {
+        public GroundingSnapshot(
+                List<ProductSummaryResponse> products,
+                List<ServiceSummaryResponse> services,
+                List<BranchResponse> branches,
+                List<VoucherResponse> vouchers,
+                boolean isCustomer,
+                List<PetSnapshot> pets,
+                List<OrderSnapshot> orders,
+                List<BookingSnapshot> bookings
+        ) {
+            this(products, services, branches, vouchers, isCustomer, null, pets, orders, bookings);
+        }
     }
 }

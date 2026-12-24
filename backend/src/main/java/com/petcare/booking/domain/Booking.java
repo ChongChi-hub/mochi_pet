@@ -1,6 +1,7 @@
 package com.petcare.booking.domain;
 
 import com.petcare.pet.domain.Pet;
+import com.petcare.user.domain.MembershipTier;
 import com.petcare.user.domain.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -61,6 +62,16 @@ public class Booking {
     @Column(name = "total_amount", nullable = false)
     private Long totalAmount;
 
+    @Column(name = "original_amount", nullable = false)
+    private Long originalAmount;
+
+    @Column(name = "member_discount", nullable = false)
+    private Long memberDiscount = 0L;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "member_tier", length = 20)
+    private MembershipTier memberTier;
+
     @Column(name = "deposit_amount", nullable = false)
     private Long depositAmount;
 
@@ -83,6 +94,12 @@ public class Booking {
     @PrePersist
     void prePersist() {
         Instant now = Instant.now();
+        if (originalAmount == null) {
+            originalAmount = totalAmount;
+        }
+        if (memberDiscount == null) {
+            memberDiscount = 0L;
+        }
         if (createdAt == null) {
             createdAt = now;
         }
@@ -170,6 +187,30 @@ public class Booking {
 
     public void setTotalAmount(Long totalAmount) {
         this.totalAmount = totalAmount;
+    }
+
+    public Long getOriginalAmount() {
+        return originalAmount != null ? originalAmount : totalAmount;
+    }
+
+    public void setOriginalAmount(Long originalAmount) {
+        this.originalAmount = originalAmount;
+    }
+
+    public Long getMemberDiscount() {
+        return memberDiscount != null ? memberDiscount : 0L;
+    }
+
+    public void setMemberDiscount(Long memberDiscount) {
+        this.memberDiscount = memberDiscount != null ? Math.max(0L, memberDiscount) : 0L;
+    }
+
+    public MembershipTier getMemberTier() {
+        return memberTier;
+    }
+
+    public void setMemberTier(MembershipTier memberTier) {
+        this.memberTier = memberTier;
     }
 
     public Long getDepositAmount() {

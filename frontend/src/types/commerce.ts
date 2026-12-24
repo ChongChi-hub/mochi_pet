@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { ApiResponse } from './auth'
+import type { ApiResponse, MembershipTier } from './auth'
 import { getApiErrorMessage } from '../lib/api'
 
 export type OrderStatus =
@@ -176,6 +176,8 @@ export interface OrderSummaryResponse {
   shipperLocationUpdatedAt?: string | null
   voucherCode?: string | null
   orderChannel?: OrderChannel
+  memberDiscount?: number
+  memberTier?: MembershipTier | null
   createdAt: string
 }
 
@@ -243,6 +245,8 @@ export interface OrderDetailResponse {
   shipperLocationUpdatedAt?: string | null
   voucherCode?: string | null
   orderChannel?: OrderChannel
+  memberDiscount?: number
+  memberTier?: MembershipTier | null
   items: OrderItemResponse[]
   createdAt: string
   updatedAt: string
@@ -258,6 +262,7 @@ export interface PosCheckoutRequest {
   paymentMethod: 'CASH' | 'PAYOS'
   customerName?: string
   customerPhone?: string
+  customerId?: number | null
   branchId?: number | null
   voucherCode?: string | null
   note?: string

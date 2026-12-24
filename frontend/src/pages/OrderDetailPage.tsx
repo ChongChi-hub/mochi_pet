@@ -20,6 +20,7 @@ import { browserNavigation } from '../lib/api'
 import { orderApi } from '../lib/orderApi'
 import { paymentApi } from '../lib/paymentApi'
 import { formatVnd } from '../types/catalog'
+import { MEMBERSHIP_TIER_LABELS } from '../types/auth'
 import {
   formatDateTimeVi,
   getCommerceErrorMessage,
@@ -529,6 +530,17 @@ export function OrderDetailPage() {
               {order.shippingFee === 0 ? 'Miễn phí' : formatVnd(order.shippingFee)}
             </span>
           </div>
+          {(order.memberDiscount ?? 0) > 0 && (
+            <div className="flex justify-between text-[#0E7C7B]">
+              <span>
+                Ưu đãi thành viên{' '}
+                {order.memberTier ? MEMBERSHIP_TIER_LABELS[order.memberTier] : ''}
+              </span>
+              <span className="font-semibold">
+                -{formatVnd(order.memberDiscount ?? 0)}
+              </span>
+            </div>
+          )}
           {order.discount > 0 && (
             <div className="flex justify-between text-[#4A636C]">
               <span>

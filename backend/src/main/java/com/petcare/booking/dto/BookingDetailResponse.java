@@ -3,6 +3,7 @@ package com.petcare.booking.dto;
 import com.petcare.booking.domain.Booking;
 import com.petcare.booking.domain.BookingStatus;
 import com.petcare.booking.domain.ServiceType;
+import com.petcare.user.domain.MembershipTier;
 import java.time.Instant;
 import java.util.List;
 
@@ -24,6 +25,9 @@ public record BookingDetailResponse(
         String groomerName,
         Instant startTime,
         Instant endTime,
+        long originalAmount,
+        long memberDiscount,
+        MembershipTier memberTier,
         long totalAmount,
         long depositAmount,
         long paidAmount,
@@ -71,6 +75,9 @@ public record BookingDetailResponse(
                 booking.getGroomer().getFullName(),
                 booking.getStartTime(),
                 booking.getEndTime(),
+                booking.getOriginalAmount(),
+                booking.getMemberDiscount(),
+                booking.getMemberTier(),
                 booking.getTotalAmount(),
                 booking.getDepositAmount(),
                 paidAmount,

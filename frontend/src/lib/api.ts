@@ -11,6 +11,7 @@ import type {
   ChangePasswordRequest,
   ForgotPasswordRequest,
   LoginRequest,
+  MembershipSummaryResponse,
   RegisterOtpResponse,
   RegisterRequest,
   ResendRegistrationOtpRequest,
@@ -226,6 +227,11 @@ export const authApi = {
 export const userApi = {
   async getMe(): Promise<UserProfile> {
     const res = await api.get<ApiResponse<UserProfile>>('/users/me')
+    return res.data.data
+  },
+
+  async getMembership(): Promise<MembershipSummaryResponse> {
+    const res = await api.get<ApiResponse<MembershipSummaryResponse>>('/users/me/membership')
     return res.data.data
   },
 

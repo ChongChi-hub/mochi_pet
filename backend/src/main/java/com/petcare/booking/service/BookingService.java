@@ -32,10 +32,13 @@ import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.payment.service.PaymentRefundSupport;
 import com.petcare.pet.domain.Pet;
 import com.petcare.pet.service.PetAccessPolicy;
+import com.petcare.user.domain.MembershipSourceType;
+import com.petcare.user.domain.MembershipTier;
 import com.petcare.user.domain.User;
 import com.petcare.user.domain.UserRole;
 import com.petcare.user.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
+import com.petcare.user.service.MembershipService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.FlushModeType;
 import jakarta.persistence.PersistenceContext;
@@ -118,6 +121,9 @@ public class BookingService {
 
     @PersistenceContext
     private EntityManager entityManager;
+
+    @Autowired(required = false)
+    private MembershipService membershipService;
 
     public BookingService(
             BookingRepository bookingRepository,
@@ -293,7 +299,10 @@ public class BookingService {
             ServicePriceRule rule = serviceCatalogService.resolveMatchingRule(service, pet);
 
             Instant endTime = request.startTime().plus(rule.getDurationMinutes(), ChronoUnit.MINUTES);
-            long totalAmount = rule.getPrice();
+            long originalAmount = rule.getPrice();
+            MembershipTier memberTier = customer.getMembershipTier();
+            long memberDiscount = MembershipTier.computeDiscountAmount(memberTier, originalAmount);
+            long totalAmount = Math.max(0L, originalAmount - memberDiscount);
             long depositAmount = Math.round(totalAmount * DEPOSIT_RATE);
             Instant holdExpiresAt = now.plus(HOLD_DURATION_MINUTES, ChronoUnit.MINUTES);
 
@@ -309,6 +318,9 @@ public class BookingService {
                         pet,
                         service,
                         endTime,
+                        originalAmount,
+                        memberDiscount,
+                        memberTier,
                         totalAmount,
                         depositAmount,
                         holdExpiresAt,
@@ -328,6 +340,9 @@ public class BookingService {
                     pet,
                     service,
                     endTime,
+                    originalAmount,
+                    memberDiscount,
+                    memberTier,
                     totalAmount,
                     depositAmount,
                     holdExpiresAt,
@@ -345,6 +360,9 @@ public class BookingService {
                         prepared.explicitGroomer(),
                         request.startTime(),
                         prepared.endTime(),
+                        prepared.originalAmount(),
+                        prepared.memberDiscount(),
+                        prepared.memberTier(),
                         prepared.totalAmount(),
                         prepared.depositAmount(),
                         prepared.holdExpiresAt(),
@@ -375,6 +393,9 @@ public class BookingService {
                         candidate,
                         request.startTime(),
                         prepared.endTime(),
+                        prepared.originalAmount(),
+                        prepared.memberDiscount(),
+                        prepared.memberTier(),
                         prepared.totalAmount(),
                         prepared.depositAmount(),
                         prepared.holdExpiresAt(),
@@ -839,6 +860,15 @@ public class BookingService {
 
         booking.setStatus(BookingStatus.COMPLETED);
         Booking saved = bookingRepository.saveAndFlush(booking);
+        if (membershipService != null && saved.getTotalAmount() != null && saved.getTotalAmount() > 0) {
+            membershipService.recordSpend(
+                    saved.getCustomer().getId(),
+                    MembershipSourceType.SPA_BOOKING,
+                    saved.getId(),
+                    saved.getCode(),
+                    saved.getTotalAmount()
+            );
+        }
         publishBookingNotification(
                 saved,
                 "Hoàn thành dịch vụ spa",
@@ -959,6 +989,9 @@ public class BookingService {
             User groomer,
             Instant startTime,
             Instant endTime,
+            long originalAmount,
+            long memberDiscount,
+            MembershipTier memberTier,
             long totalAmount,
             long depositAmount,
             Instant holdExpiresAt,
@@ -975,6 +1008,9 @@ public class BookingService {
         booking.setStartTime(startTime);
         booking.setEndTime(endTime);
         booking.setStatus(BookingStatus.PENDING_DEPOSIT);
+        booking.setOriginalAmount(originalAmount);
+        booking.setMemberDiscount(memberDiscount);
+        booking.setMemberTier(memberTier);
         booking.setTotalAmount(totalAmount);
         booking.setDepositAmount(depositAmount);
         booking.setHoldExpiresAt(holdExpiresAt);
@@ -1003,6 +1039,9 @@ public class BookingService {
                 groomer.getFullName(),
                 saved.getStartTime(),
                 saved.getEndTime(),
+                saved.getOriginalAmount(),
+                saved.getMemberDiscount(),
+                saved.getMemberTier(),
                 saved.getTotalAmount(),
                 saved.getDepositAmount(),
                 0L,
@@ -1297,6 +1336,9 @@ public class BookingService {
             Pet pet,
             ServiceItem service,
             Instant endTime,
+            long originalAmount,
+            long memberDiscount,
+            MembershipTier memberTier,
             long totalAmount,
             long depositAmount,
             Instant holdExpiresAt,

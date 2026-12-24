@@ -173,6 +173,7 @@ describe('AdminPosPage', () => {
         paymentMethod: 'CASH',
         customerName: undefined,
         customerPhone: undefined,
+        customerId: null,
         branchId: 1,
         voucherCode: undefined,
         note: undefined,
@@ -235,5 +236,64 @@ describe('AdminPosPage', () => {
       name: 'Hóa đơn vừa thanh toán',
     })
     expect(receiptSection.textContent).toContain('ORD-20261224-POS2')
+  })
+
+  it('suggests member customers while typing phone, applies tier discount stackably with voucher, and sends customerId', async () => {
+    const searchSpy = vi.spyOn(orderApi, 'searchPosCustomers').mockResolvedValue([
+      {
+        id: 55,
+        fullName: 'Nguyễn Thị Vàng',
+        phone: '0901999888',
+        email: 'vang@mochipet.local',
+        membershipTier: 'GOLD',
+        membershipTierLabel: 'Vàng',
+        discountPercent: 4,
+        totalSpent: 6_200_000,
+      },
+    ])
+    const posSpy = vi.spyOn(orderApi, 'createPosOrder').mockResolvedValueOnce({
+      order: {
+        ...BASE_POS_ORDER,
+        code: 'ORD-20261224-POS3',
+        subtotal: 180000,
+        memberDiscount: 7200,
+        memberTier: 'GOLD',
+        total: 172800,
+      },
+      paymentUrl: null,
+      qrCode: null,
+      txnRef: 'POS-ORD-20261224-POS3-MEM',
+      payosLinkAvailable: false,
+    })
+
+    renderPosPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Túi 1\.5kg/i }))
+
+    const phoneInput = screen.getByLabelText(/SĐT khách \/ Tìm thành viên/i)
+    fireEvent.focus(phoneInput)
+    fireEvent.change(phoneInput, { target: { value: '0901' } })
+
+    const suggestion = await screen.findByRole('button', {
+      name: /0901999888 · Nguyễn Thị Vàng/i,
+    })
+    expect(searchSpy).toHaveBeenCalledWith('0901')
+    fireEvent.click(suggestion)
+
+    expect(await screen.findByText(/Ưu đãi thành viên Vàng \(-4%\)/i)).toBeTruthy()
+    expect(screen.getByText(/-7\.200/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Thu tiền mặt & Hoàn tất đơn/i }))
+
+    await waitFor(() => {
+      expect(posSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          customerId: 55,
+          customerName: 'Nguyễn Thị Vàng',
+          customerPhone: '0901999888',
+          paymentMethod: 'CASH',
+        }),
+      )
+    })
   })
 })

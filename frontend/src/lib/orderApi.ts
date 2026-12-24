@@ -1,5 +1,5 @@
 import { api } from './api'
-import type { ApiMeta, ApiResponse } from '../types/auth'
+import type { ApiMeta, ApiResponse, PosCustomerLookupResponse } from '../types/auth'
 import type {
   AdminListOrdersParams,
   CheckoutRequest,
@@ -115,6 +115,17 @@ export const orderApi = {
 
   async createPosOrder(payload: PosCheckoutRequest): Promise<PosCheckoutResponse> {
     const res = await api.post<ApiResponse<PosCheckoutResponse>>('/admin/orders/pos', payload)
+    return res.data.data
+  },
+
+  async searchPosCustomers(q: string): Promise<PosCustomerLookupResponse[]> {
+    const trimmed = q.trim()
+    if (!trimmed) {
+      return []
+    }
+    const res = await api.get<ApiResponse<PosCustomerLookupResponse[]>>('/admin/orders/pos/customers', {
+      params: { q: trimmed },
+    })
     return res.data.data
   },
 

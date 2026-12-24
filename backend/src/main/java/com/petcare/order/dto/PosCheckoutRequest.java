@@ -24,6 +24,8 @@ public record PosCheckoutRequest(
         @Size(max = 30, message = "Số điện thoại tối đa 30 ký tự")
         String customerPhone,
 
+        Long customerId,
+
         Long branchId,
 
         @Size(max = 40, message = "Mã giảm giá tối đa 40 ký tự")

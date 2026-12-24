@@ -15,6 +15,7 @@ import { browserNavigation } from '../lib/api'
 import { bookingApi } from '../lib/bookingApi'
 import { paymentApi } from '../lib/paymentApi'
 import { petApi } from '../lib/petApi'
+import { MEMBERSHIP_TIER_LABELS } from '../types/auth'
 import {
   getBookingErrorMessage,
   getTodayDateStr,
@@ -559,6 +560,26 @@ export function BookSpaPage() {
                   </p>
                 </div>
 
+                {(quote.memberDiscount ?? 0) > 0 && quote.originalPrice != null && (
+                  <>
+                    <div className="flex justify-between text-[#4A636C]">
+                      <span>Giá dịch vụ gốc</span>
+                      <span className="font-semibold text-[#12303A]">
+                        {formatVnd(quote.originalPrice)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[#0E7C7B]">
+                      <span>
+                        Ưu đãi thành viên{' '}
+                        {quote.memberTier ? MEMBERSHIP_TIER_LABELS[quote.memberTier] : ''} (-
+                        {quote.memberDiscountPercent ?? 0}%)
+                      </span>
+                      <span className="font-semibold">
+                        -{formatVnd(quote.memberDiscount ?? 0)}
+                      </span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between text-[#4A636C]">
                   <span>Tổng chi phí dịch vụ</span>
                   <span className="font-bold text-[#12303A]">{formatVnd(quote.price)}</span>

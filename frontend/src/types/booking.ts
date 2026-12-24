@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { getApiErrorMessage } from '../lib/api'
-import type { ApiResponse } from '../types/auth'
+import type { ApiResponse, MembershipTier } from '../types/auth'
 import type {
   PaymentProvider,
   PaymentResponse,
@@ -144,6 +144,10 @@ export interface ServiceQuote {
   petName: string
   petSpecies: PetSpecies
   petWeightKg: number | null
+  originalPrice?: number
+  memberDiscount?: number
+  memberTier?: MembershipTier | null
+  memberDiscountPercent?: number
   price: number
   depositAmount: number
   balanceAmount: number
@@ -196,6 +200,9 @@ export interface BookingSummary {
   groomerName: string
   startTime: string
   endTime: string
+  originalAmount?: number
+  memberDiscount?: number
+  memberTier?: MembershipTier | null
   totalAmount: number
   depositAmount: number
   paidAmount: number
@@ -235,6 +242,9 @@ export interface BookingDetail {
   groomerName: string
   startTime: string
   endTime: string
+  originalAmount?: number
+  memberDiscount?: number
+  memberTier?: MembershipTier | null
   totalAmount: number
   depositAmount: number
   paidAmount: number

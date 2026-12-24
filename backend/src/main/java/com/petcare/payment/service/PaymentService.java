@@ -712,7 +712,9 @@ public class PaymentService {
             order.setPaymentStatus(OrderPaymentStatus.PAID);
             paymentRepository.saveAndFlush(payment);
             orderRepository.saveAndFlush(order);
-            if (order.getOrderChannel() != OrderChannel.POS) {
+            if (order.getOrderChannel() == OrderChannel.POS) {
+                orderService.recordOrderMembershipSpend(order);
+            } else {
                 publishOrderNotification(
                         order,
                         "Thanh toán đơn hàng thành công",

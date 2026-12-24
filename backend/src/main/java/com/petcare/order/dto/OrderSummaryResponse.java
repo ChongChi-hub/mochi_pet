@@ -6,6 +6,7 @@ import com.petcare.order.domain.OrderChannel;
 import com.petcare.order.domain.OrderPaymentStatus;
 import com.petcare.order.domain.OrderStatus;
 import com.petcare.order.domain.PaymentMethod;
+import com.petcare.user.domain.MembershipTier;
 import com.petcare.user.domain.User;
 import java.time.Instant;
 
@@ -38,7 +39,9 @@ public record OrderSummaryResponse(
         Double shipperLng,
         Instant shipperLocationUpdatedAt,
         String voucherCode,
-        OrderChannel orderChannel
+        OrderChannel orderChannel,
+        long memberDiscount,
+        MembershipTier memberTier
 ) {
     public OrderSummaryResponse(
             Long id,
@@ -78,7 +81,9 @@ public record OrderSummaryResponse(
                 null,
                 null,
                 null,
-                OrderChannel.ONLINE
+                OrderChannel.ONLINE,
+                0L,
+                null
         );
     }
 
@@ -123,7 +128,9 @@ public record OrderSummaryResponse(
                 null,
                 null,
                 null,
-                OrderChannel.ONLINE
+                OrderChannel.ONLINE,
+                0L,
+                null
         );
     }
 
@@ -171,7 +178,9 @@ public record OrderSummaryResponse(
                 null,
                 null,
                 null,
-                OrderChannel.ONLINE
+                OrderChannel.ONLINE,
+                0L,
+                null
         );
     }
 
@@ -204,7 +213,9 @@ public record OrderSummaryResponse(
                 order.getShipperLng(),
                 order.getShipperLocationUpdatedAt(),
                 order.getVoucherCode(),
-                order.getOrderChannel()
+                order.getOrderChannel(),
+                order.getMemberDiscount(),
+                order.getMemberTier()
         );
     }
 }

@@ -12,6 +12,8 @@ import com.petcare.order.dto.PosCheckoutResponse;
 import com.petcare.order.dto.UpdateOrderStatusRequest;
 import com.petcare.order.service.OrderService;
 import com.petcare.payment.service.PaymentService;
+import com.petcare.user.dto.PosCustomerLookupResponse;
+import com.petcare.user.service.MembershipService;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -38,10 +40,23 @@ public class AdminOrderController {
 
     private final OrderService orderService;
     private final PaymentService paymentService;
+    private final MembershipService membershipService;
 
-    public AdminOrderController(OrderService orderService, PaymentService paymentService) {
+    public AdminOrderController(
+            OrderService orderService,
+            PaymentService paymentService,
+            MembershipService membershipService
+    ) {
         this.orderService = orderService;
         this.paymentService = paymentService;
+        this.membershipService = membershipService;
+    }
+
+    @GetMapping("/pos/customers")
+    public ResponseEntity<ApiResponse<List<PosCustomerLookupResponse>>> searchPosCustomers(
+            @RequestParam(required = false, defaultValue = "") String q
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(membershipService.searchCustomersForPos(q)));
     }
 
     @PostMapping("/pos")
