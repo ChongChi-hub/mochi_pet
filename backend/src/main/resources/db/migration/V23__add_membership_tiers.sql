@@ -17,7 +17,6 @@ ALTER TABLE bookings
     ADD COLUMN IF NOT EXISTS member_tier VARCHAR(20);
 
 UPDATE bookings SET original_amount = total_amount WHERE original_amount IS NULL;
-ALTER TABLE bookings ALTER COLUMN original_amount SET NOT NULL;
 
 CREATE TABLE membership_transactions (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

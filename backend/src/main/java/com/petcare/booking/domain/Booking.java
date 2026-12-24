@@ -62,7 +62,7 @@ public class Booking {
     @Column(name = "total_amount", nullable = false)
     private Long totalAmount;
 
-    @Column(name = "original_amount", nullable = false)
+    @Column(name = "original_amount")
     private Long originalAmount;
 
     @Column(name = "member_discount", nullable = false)
