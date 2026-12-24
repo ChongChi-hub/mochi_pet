@@ -21,6 +21,7 @@ import java.text.NumberFormat;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -324,11 +325,20 @@ public class AiGroundingService {
             }
         }
 
-        List<ProductSummaryResponse> matches = snapshot.products().stream()
+        List<ProductSummaryResponse> eligible = snapshot.products().stream()
                 .filter(p -> p.totalStock() != null && p.totalStock() > 0)
                 .filter(p -> !hasMatchingAllergen(p.allergenTags(), excludedTags))
+                .toList();
+
+        List<ProductSummaryResponse> scoredMatches = eligible.stream()
+                .filter(p -> scoreProductMatch(p, lower) > 0)
+                .sorted(Comparator.comparingInt((ProductSummaryResponse p) -> scoreProductMatch(p, lower)).reversed())
                 .limit(4)
                 .toList();
+
+        List<ProductSummaryResponse> matches = scoredMatches.isEmpty()
+                ? eligible.stream().limit(4).toList()
+                : scoredMatches;
 
         if (!matches.isEmpty()) {
             reply.append("Gợi ý sản phẩm phù hợp và còn hàng tại Mochi Pet:\n");
@@ -344,6 +354,36 @@ public class AiGroundingService {
             reply.append("Mochi Pet có đầy đủ thức ăn dinh dưỡng, phụ kiện và dịch vụ Spa cho chó mèo. Bạn có thể hỏi về sản phẩm, dị ứng thú cưng, bảng giá Spa, mã giảm giá hoặc chi nhánh nhé!");
         }
         return reply.toString().trim();
+    }
+
+    private static int scoreProductMatch(ProductSummaryResponse p, String lowerQuery) {
+        if (lowerQuery == null || lowerQuery.isBlank()) {
+            return 0;
+        }
+        int score = 0;
+        String haystack = (p.name() + " " + p.categoryName() + " "
+                + (p.brandName() != null ? p.brandName() : "")).toLowerCase(Locale.ROOT);
+
+        if (lowerQuery.contains("mèo") && p.targetSpecies().name().contains("CAT")) {
+            score += 3;
+        }
+        if (lowerQuery.contains("chó") && p.targetSpecies().name().contains("DOG")) {
+            score += 3;
+        }
+        if (lowerQuery.contains("đồ chơi")
+                && (haystack.contains("đồ chơi")
+                || haystack.contains("cần câu")
+                || haystack.contains("trụ cào")
+                || haystack.contains("bóng"))) {
+            score += 6;
+        }
+        for (String token : lowerQuery.split("[\\s,.;?!]+")) {
+            if (token.length() >= 3 && !token.equals("cho") && !token.equals("cần")
+                    && !token.equals("tôi") && !token.equals("bạn") && haystack.contains(token)) {
+                score += 4;
+            }
+        }
+        return score;
     }
 
     private static boolean hasMatchingAllergen(List<String> productTags, List<String> excluded) {
