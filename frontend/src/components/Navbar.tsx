@@ -32,6 +32,26 @@ function NavCountBadge({ count, label }: { count?: number; label?: string }) {
   )
 }
 
+type AdminMenuGroupKey = 'commerce' | 'spa' | 'support' | 'system'
+
+interface AdminGroupItem {
+  to: string
+  label: string
+  end?: boolean
+  count?: number
+  countLabel?: string
+  dividerBefore?: boolean
+}
+
+interface AdminGroupConfig {
+  key: AdminMenuGroupKey
+  label: string
+  badgeCount?: number
+  badgeLabel?: string
+  activePrefixes: string[]
+  items: AdminGroupItem[]
+}
+
 export function Navbar() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -41,44 +61,36 @@ export function Navbar() {
   const refreshToken = useAuthStore((state) => state.refreshToken)
   const clearAuth = useAuthStore((state) => state.clearAuth)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [adminMenuOpen, setAdminMenuOpen] = useState(false)
+  const [openAdminGroup, setOpenAdminGroup] = useState<AdminMenuGroupKey | null>(null)
   const [loggingOut, setLoggingOut] = useState(false)
-  const adminMenuRef = useRef<HTMLDivElement>(null)
+  const adminNavRef = useRef<HTMLDivElement>(null)
 
   const isAuthenticated = Boolean(accessToken && user)
   const isCustomer = Boolean(isAuthenticated && user?.role === 'CUSTOMER')
   const isAdmin = Boolean(isAuthenticated && user?.role === 'ADMIN')
   const isGroomerOnly = Boolean(isAuthenticated && user?.role === 'GROOMER')
-  const isGroomerOrAdmin = Boolean(
-    isAuthenticated && (user?.role === 'GROOMER' || user?.role === 'ADMIN'),
-  )
   const isShipperOnly = Boolean(isAuthenticated && user?.role === 'SHIPPER')
-  const isShipperOrAdmin = Boolean(
-    isAuthenticated && (user?.role === 'SHIPPER' || user?.role === 'ADMIN'),
-  )
   const isAdminRoute =
     pathname.startsWith('/admin') ||
     pathname.startsWith('/staff') ||
     pathname.startsWith('/shipper')
-  const isCatalogStaff = Boolean(
-    isAuthenticated && (user?.role === 'ADMIN' || user?.role === 'SALES'),
-  )
+  const isSalesStaff = Boolean(isAuthenticated && user?.role === 'SALES')
 
   useEffect(() => {
     setMobileOpen(false)
-    setAdminMenuOpen(false)
+    setOpenAdminGroup(null)
   }, [pathname])
 
   useEffect(() => {
-    if (!adminMenuOpen) return
+    if (!openAdminGroup) return
     const handleOutsideClick = (event: MouseEvent) => {
-      if (adminMenuRef.current && !adminMenuRef.current.contains(event.target as Node)) {
-        setAdminMenuOpen(false)
+      if (adminNavRef.current && !adminNavRef.current.contains(event.target as Node)) {
+        setOpenAdminGroup(null)
       }
     }
     document.addEventListener('mousedown', handleOutsideClick)
     return () => document.removeEventListener('mousedown', handleOutsideClick)
-  }, [adminMenuOpen])
+  }, [openAdminGroup])
 
   const cartQuery = useQuery({
     queryKey: ['cart'],
@@ -108,10 +120,97 @@ export function Navbar() {
       queryClient.clear()
       setLoggingOut(false)
       setMobileOpen(false)
-      setAdminMenuOpen(false)
+      setOpenAdminGroup(null)
       navigate('/login', { replace: true, state: null })
     }
   }
+
+  const commerceBadgeTotal =
+    (badges?.adminInventory ?? 0) + (badges?.adminOrders ?? 0) + (badges?.shipperOrders ?? 0)
+  const spaBadgeTotal = (badges?.adminBookings ?? 0) + (badges?.staffBookings ?? 0)
+
+  const adminGroups: AdminGroupConfig[] = [
+    {
+      key: 'commerce',
+      label: 'Bán hàng & Kho',
+      badgeCount: commerceBadgeTotal,
+      badgeLabel: 'Bán hàng & Kho',
+      activePrefixes: ['/admin/catalog', '/admin/inventory', '/admin/orders', '/shipper/orders', '/admin/vouchers'],
+      items: [
+        { to: '/admin/catalog', label: 'Sản phẩm' },
+        {
+          to: '/admin/inventory',
+          label: 'Tồn kho',
+          count: badges?.adminInventory,
+          countLabel: 'Tồn kho cảnh báo',
+        },
+        {
+          to: '/admin/orders',
+          label: 'Đơn hàng',
+          count: badges?.adminOrders,
+          countLabel: 'Đơn hàng cần xử lý',
+        },
+        {
+          to: '/shipper/orders',
+          label: 'Đơn giao (Shipper)',
+          count: badges?.shipperOrders,
+          countLabel: 'Đơn giao hàng',
+        },
+        { to: '/admin/vouchers', label: 'Phiếu giảm giá' },
+      ],
+    },
+    {
+      key: 'spa',
+      label: 'Spa & Dịch vụ',
+      badgeCount: spaBadgeTotal,
+      badgeLabel: 'Spa & Dịch vụ',
+      activePrefixes: ['/admin/bookings', '/staff/bookings', '/admin/services'],
+      items: [
+        {
+          to: '/admin/bookings',
+          label: 'Lịch đặt Spa',
+          count: badges?.adminBookings,
+          countLabel: 'Lịch đặt Spa',
+        },
+        {
+          to: '/staff/bookings',
+          label: 'Lịch Groomer',
+          count: badges?.staffBookings,
+          countLabel: 'Lịch Groomer',
+        },
+        { to: '/admin/services', label: 'Dịch vụ & Ca' },
+      ],
+    },
+    {
+      key: 'support',
+      label: 'CSKH & Đánh giá',
+      badgeCount: badges?.adminSupport,
+      badgeLabel: 'Quản trị CSKH',
+      activePrefixes: ['/admin/support', '/admin/reviews'],
+      items: [
+        {
+          to: '/admin/support',
+          label: 'CSKH & Phản ánh',
+          count: badges?.adminSupport,
+          countLabel: 'CSKH chưa đọc',
+        },
+        { to: '/admin/reviews', label: 'Đánh giá sản phẩm' },
+      ],
+    },
+    {
+      key: 'system',
+      label: 'Hệ thống',
+      activePrefixes: ['/admin/branches', '/admin/users', '/admin/theme'],
+      items: [
+        { to: '/admin/branches', label: 'Chi nhánh & Cơ sở' },
+        { to: '/admin/users', label: 'Quản trị người dùng' },
+        { to: '/admin/theme', label: 'Giao diện & Chủ đề' },
+        { to: '/', label: 'Trang chủ', end: true, dividerBefore: true },
+        { to: '/products', label: 'Cửa hàng' },
+        { to: '/services', label: 'Dịch vụ Spa' },
+      ],
+    },
+  ]
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     `inline-flex shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold transition-colors ${
@@ -169,13 +268,8 @@ export function Navbar() {
             </>
           )}
 
-          {isCatalogStaff && (
+          {isSalesStaff && (
             <>
-              {isAdmin && (
-                <NavLink to="/admin/dashboard" className={navLinkClass}>
-                  Dashboard
-                </NavLink>
-              )}
               <NavLink to="/admin/catalog" className={navLinkClass}>
                 Sản phẩm
               </NavLink>
@@ -209,61 +303,61 @@ export function Navbar() {
           )}
 
           {isAdmin && (
-            <div ref={adminMenuRef} className="relative shrink-0">
-              <button
-                type="button"
-                aria-expanded={adminMenuOpen}
-                onClick={() => setAdminMenuOpen((prev) => !prev)}
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold text-[#12303A] transition-colors hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-primary)]"
-              >
-                <span>Quản trị</span>
-                <NavCountBadge count={badges?.adminSupport} label="Quản trị CSKH" />
-                <ChevronDown className="h-3.5 w-3.5" />
-              </button>
-              {adminMenuOpen && (
-                <div className="absolute top-full left-0 z-40 mt-2 w-56 rounded-2xl border border-[#12303A]/12 bg-white p-1.5 shadow-lg">
-                  <NavLink to="/admin/support" className={mobileLinkClass + ' flex items-center justify-between'}>
-                    <span>CSKH &amp; Phản ánh</span>
-                    <NavCountBadge count={badges?.adminSupport} label="CSKH chưa đọc" />
-                  </NavLink>
-                  <NavLink to="/admin/reviews" className={mobileLinkClass + ' block'}>
-                    Đánh giá sản phẩm
-                  </NavLink>
-                  <NavLink to="/admin/branches" className={mobileLinkClass + ' block'}>
-                    Chi nhánh &amp; Cơ sở
-                  </NavLink>
-                  <NavLink to="/admin/vouchers" className={mobileLinkClass + ' block'}>
-                    Phiếu giảm giá
-                  </NavLink>
-                  <NavLink to="/admin/services" className={mobileLinkClass + ' block'}>
-                    Dịch vụ &amp; Ca
-                  </NavLink>
-                  <NavLink to="/staff/bookings" className={mobileLinkClass + ' flex items-center justify-between'}>
-                    <span>Lịch Groomer</span>
-                    <NavCountBadge count={badges?.staffBookings} label="Lịch Groomer" />
-                  </NavLink>
-                  <NavLink to="/shipper/orders" className={mobileLinkClass + ' flex items-center justify-between'}>
-                    <span>Đơn giao (Shipper)</span>
-                    <NavCountBadge count={badges?.shipperOrders} label="Đơn giao hàng" />
-                  </NavLink>
-                  <NavLink to="/admin/users" className={mobileLinkClass + ' block'}>
-                    Quản trị người dùng
-                  </NavLink>
-                  <NavLink to="/admin/theme" className={mobileLinkClass + ' block'}>
-                    Giao diện &amp; Chủ đề
-                  </NavLink>
-                  <div className="my-1 border-t border-[#12303A]/10" />
-                  <NavLink to="/" end className={mobileLinkClass + ' block'}>
-                    Trang chủ
-                  </NavLink>
-                  <NavLink to="/products" className={mobileLinkClass + ' block'}>
-                    Cửa hàng
-                  </NavLink>
-                  <NavLink to="/services" className={mobileLinkClass + ' block'}>
-                    Dịch vụ Spa
-                  </NavLink>
-                </div>
-              )}
+            <div ref={adminNavRef} className="flex items-center gap-1">
+              <NavLink to="/admin/dashboard" className={navLinkClass}>
+                Dashboard
+              </NavLink>
+              {adminGroups.map((group) => {
+                const isGroupOpen = openAdminGroup === group.key
+                const isGroupActive = group.activePrefixes.some((p) => pathname.startsWith(p))
+                return (
+                  <div key={group.key} className="relative shrink-0">
+                    <button
+                      type="button"
+                      aria-expanded={isGroupOpen}
+                      onClick={() =>
+                        setOpenAdminGroup((prev) => (prev === group.key ? null : group.key))
+                      }
+                      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold transition-colors ${
+                        isGroupActive || isGroupOpen
+                          ? 'bg-[var(--color-surface)] text-[var(--color-primary)]'
+                          : 'text-[#12303A] hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-primary)]'
+                      }`}
+                    >
+                      <span>{group.label}</span>
+                      <NavCountBadge count={group.badgeCount} label={group.badgeLabel} />
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </button>
+
+                    {isGroupOpen && (
+                      <div className="absolute top-full left-0 z-40 mt-2 w-56 rounded-2xl border border-[#12303A]/12 bg-white p-1.5 shadow-lg">
+                        {group.items.map((item) => (
+                          <div key={item.to}>
+                            {item.dividerBefore && (
+                              <div className="my-1 border-t border-[#12303A]/10" />
+                            )}
+                            <NavLink
+                              to={item.to}
+                              end={item.end}
+                              className={
+                                mobileLinkClass + ' flex items-center justify-between'
+                              }
+                            >
+                              <span>{item.label}</span>
+                              {item.count !== undefined && (
+                                <NavCountBadge
+                                  count={item.count}
+                                  label={item.countLabel}
+                                />
+                              )}
+                            </NavLink>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           )}
         </nav>
@@ -384,7 +478,7 @@ export function Navbar() {
                 </NavLink>
               </>
             )}
-            {isCatalogStaff && (
+            {isSalesStaff && (
               <>
                 <NavLink
                   to="/admin/catalog"
@@ -419,7 +513,7 @@ export function Navbar() {
                 </NavLink>
               </>
             )}
-            {isGroomerOrAdmin && (
+            {isGroomerOnly && (
               <NavLink
                 to="/staff/bookings"
                 className={mobileLinkClass + ' flex items-center justify-between'}
@@ -429,13 +523,13 @@ export function Navbar() {
                 <NavCountBadge count={badges?.staffBookings} label="Lịch Groomer" />
               </NavLink>
             )}
-            {isShipperOrAdmin && (
+            {isShipperOnly && (
               <NavLink
                 to="/shipper/orders"
                 className={mobileLinkClass + ' flex items-center justify-between'}
                 onClick={() => setMobileOpen(false)}
               >
-                <span>{isAdmin ? 'Đơn giao (Shipper)' : 'Giao hàng'}</span>
+                <span>Giao hàng</span>
                 <NavCountBadge count={badges?.shipperOrders} label="Đơn giao hàng" />
               </NavLink>
             )}
@@ -448,56 +542,27 @@ export function Navbar() {
                 >
                   Dashboard
                 </NavLink>
-                <NavLink
-                  to="/admin/support"
-                  className={mobileLinkClass + ' flex items-center justify-between'}
-                  onClick={() => setMobileOpen(false)}
-                >
-                  <span>CSKH &amp; Phản ánh</span>
-                  <NavCountBadge count={badges?.adminSupport} label="CSKH chưa đọc" />
-                </NavLink>
-                <NavLink
-                  to="/admin/reviews"
-                  className={mobileLinkClass}
-                  onClick={() => setMobileOpen(false)}
-                >
-                  Đánh giá sản phẩm
-                </NavLink>
-                <NavLink
-                  to="/admin/branches"
-                  className={mobileLinkClass}
-                  onClick={() => setMobileOpen(false)}
-                >
-                  Chi nhánh &amp; Cơ sở
-                </NavLink>
-                <NavLink
-                  to="/admin/vouchers"
-                  className={mobileLinkClass}
-                  onClick={() => setMobileOpen(false)}
-                >
-                  Phiếu giảm giá
-                </NavLink>
-                <NavLink
-                  to="/admin/services"
-                  className={mobileLinkClass}
-                  onClick={() => setMobileOpen(false)}
-                >
-                  Dịch vụ &amp; Ca
-                </NavLink>
-                <NavLink
-                  to="/admin/users"
-                  className={mobileLinkClass}
-                  onClick={() => setMobileOpen(false)}
-                >
-                  Quản trị người dùng
-                </NavLink>
-                <NavLink
-                  to="/admin/theme"
-                  className={mobileLinkClass}
-                  onClick={() => setMobileOpen(false)}
-                >
-                  Giao diện &amp; Chủ đề
-                </NavLink>
+                {adminGroups.map((group) => (
+                  <div key={group.key} className="space-y-1 pt-2">
+                    <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-[#4A636C]">
+                      {group.label}
+                    </p>
+                    {group.items.map((item) => (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end={item.end}
+                        className={mobileLinkClass + ' flex items-center justify-between'}
+                        onClick={() => setMobileOpen(false)}
+                      >
+                        <span>{item.label}</span>
+                        {item.count !== undefined && (
+                          <NavCountBadge count={item.count} label={item.countLabel} />
+                        )}
+                      </NavLink>
+                    ))}
+                  </div>
+                ))}
               </>
             )}
             {isAuthenticated ? (

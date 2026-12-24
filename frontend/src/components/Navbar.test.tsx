@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cartApi } from '../lib/cartApi'
@@ -120,15 +120,23 @@ describe('Navbar role badges', () => {
     expect(screen.getByLabelText('Lịch Spa: 1')).toBeTruthy()
   })
 
-  it('renders inventory, orders, bookings, and adminSupport Quản trị badge for ADMIN role', async () => {
+  it('renders grouped dropdown badges and reveals item badges on click for ADMIN role', async () => {
     setRoleAuth('ADMIN')
     vi.spyOn(navigationApi, 'getBadges').mockResolvedValueOnce(SAMPLE_BADGES)
 
     renderNavbar()
 
-    expect(await screen.findByLabelText('Tồn kho cảnh báo: 5')).toBeTruthy()
-    expect(screen.getByLabelText('Đơn hàng cần xử lý: 4')).toBeTruthy()
-    expect(screen.getByLabelText('Lịch đặt Spa: 2')).toBeTruthy()
+    expect(await screen.findByLabelText('Bán hàng & Kho: 16')).toBeTruthy()
+    expect(screen.getByLabelText('Spa & Dịch vụ: 8')).toBeTruthy()
     expect(screen.getByLabelText('Quản trị CSKH: 3')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Bán hàng & Kho/i }))
+    expect(screen.getByLabelText('Tồn kho cảnh báo: 5')).toBeTruthy()
+    expect(screen.getByLabelText('Đơn hàng cần xử lý: 4')).toBeTruthy()
+    expect(screen.getByLabelText('Đơn giao hàng: 7')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Spa & Dịch vụ/i }))
+    expect(screen.getByLabelText('Lịch đặt Spa: 2')).toBeTruthy()
+    expect(screen.getByLabelText('Lịch Groomer: 6')).toBeTruthy()
   })
 })
