@@ -1149,6 +1149,106 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
         return readData(result).path("code").asText();
     }
 
+    @Test
+    void posCheckout_cashAndBankTransfer_andRbAcEnforcement() throws Exception {
+        TestUser sales = createTestUser("pos.sales", UserRole.SALES);
+        TestUser customer = createTestUser("pos.cust", UserRole.CUSTOMER);
+        TestUser groomer = createTestUser("pos.groomer", UserRole.GROOMER);
+        TestUser shipper = createTestUser("pos.shipper", UserRole.SHIPPER);
+
+        Product product = createTestProduct("Hat Mochi POS", ProductStatus.ACTIVE, null);
+        ProductVariant variant = createVariant(product, "Goi 1kg", 150_000L, 10);
+
+        String posBodyCash = objectMapper.writeValueAsString(Map.of(
+                "items", List.of(Map.of("variantId", variant.getId(), "quantity", 2)),
+                "paymentMethod", "CASH",
+                "customerName", "Nguyen Van Mua Quay",
+                "customerPhone", "0905123456"
+        ));
+
+        // CUSTOMER, GROOMER, SHIPPER forbidden from POS counter endpoint
+        mockMvc.perform(post(ADMIN_ORDERS_ENDPOINT + "/pos")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(posBodyCash))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(ADMIN_ORDERS_ENDPOINT + "/pos")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(groomer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(posBodyCash))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(ADMIN_ORDERS_ENDPOINT + "/pos")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(posBodyCash))
+                .andExpect(status().isForbidden());
+
+        // SALES creates CASH POS order -> immediate COMPLETED & PAID, stock 10 -> 8
+        MvcResult cashResult = mockMvc.perform(post(ADMIN_ORDERS_ENDPOINT + "/pos")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(posBodyCash))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.order.orderChannel").value("POS"))
+                .andExpect(jsonPath("$.data.order.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.order.paymentMethod").value("CASH"))
+                .andExpect(jsonPath("$.data.order.paymentStatus").value("PAID"))
+                .andExpect(jsonPath("$.data.order.total").value(300_000))
+                .andReturn();
+        String cashOrderCode = readData(cashResult).path("order").path("code").asText();
+        Order savedCashOrder = orderRepository.findByCode(cashOrderCode).orElseThrow();
+        assertThat(savedCashOrder.getStatus()).isEqualTo(OrderStatus.COMPLETED);
+        assertThat(productVariantRepository.findById(variant.getId()).orElseThrow().getStockQty()).isEqualTo(8);
+
+        // SALES creates PAYOS (bank transfer) POS order -> PENDING_PAYMENT, stock 8 -> 6
+        String posBodyTransfer = objectMapper.writeValueAsString(Map.of(
+                "items", List.of(Map.of("variantId", variant.getId(), "quantity", 2)),
+                "paymentMethod", "PAYOS"
+        ));
+        MvcResult transferResult = mockMvc.perform(post(ADMIN_ORDERS_ENDPOINT + "/pos")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(posBodyTransfer))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.order.orderChannel").value("POS"))
+                .andExpect(jsonPath("$.data.order.status").value("PENDING_PAYMENT"))
+                .andExpect(jsonPath("$.data.order.paymentMethod").value("PAYOS"))
+                .andExpect(jsonPath("$.data.order.paymentStatus").value("PENDING"))
+                .andReturn();
+        String transferOrderCode = readData(transferResult).path("order").path("code").asText();
+        assertThat(orderRepository.findByCode(transferOrderCode)).isPresent();
+        assertThat(productVariantRepository.findById(variant.getId()).orElseThrow().getStockQty()).isEqualTo(6);
+
+        // Confirm bank transfer at counter -> COMPLETED & PAID
+        mockMvc.perform(post(ADMIN_ORDERS_ENDPOINT + "/" + transferOrderCode + "/confirm-pos-transfer")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.paymentStatus").value("PAID"));
+
+        // SALES creates another PAYOS POS order and cancels before transfer -> CANCELLED & stock restored 6 -> 5 -> 6
+        String posBodyCancel = objectMapper.writeValueAsString(Map.of(
+                "items", List.of(Map.of("variantId", variant.getId(), "quantity", 1)),
+                "paymentMethod", "PAYOS"
+        ));
+        MvcResult cancelResult = mockMvc.perform(post(ADMIN_ORDERS_ENDPOINT + "/pos")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(posBodyCancel))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String cancelOrderCode = readData(cancelResult).path("order").path("code").asText();
+        assertThat(orderRepository.findByCode(cancelOrderCode)).isPresent();
+        assertThat(productVariantRepository.findById(variant.getId()).orElseThrow().getStockQty()).isEqualTo(5);
+
+        mockMvc.perform(post(ADMIN_ORDERS_ENDPOINT + "/" + cancelOrderCode + "/cancel-pos")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        assertThat(productVariantRepository.findById(variant.getId()).orElseThrow().getStockQty()).isEqualTo(6);
+    }
+
     private Address createAddress(User user, String receiverName, String phone) {
         Address address = new Address();
         address.setUser(user);

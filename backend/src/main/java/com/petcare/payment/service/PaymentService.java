@@ -12,9 +12,11 @@ import com.petcare.notification.event.BookingNotificationEvent;
 import com.petcare.notification.event.OrderNotificationEvent;
 import com.petcare.notification.event.StaffScheduleEvent;
 import com.petcare.order.domain.Order;
+import com.petcare.order.domain.OrderChannel;
 import com.petcare.order.domain.OrderPaymentStatus;
 import com.petcare.order.domain.OrderStatus;
 import com.petcare.order.domain.PaymentMethod;
+import com.petcare.order.dto.PosCheckoutResponse;
 import com.petcare.order.repository.OrderRepository;
 import com.petcare.order.service.OrderService;
 import com.petcare.payment.domain.Payment;
@@ -129,6 +131,61 @@ public class PaymentService {
             this.writeTxTemplate = null;
             this.readOnlyTxTemplate = null;
         }
+    }
+
+    /**
+     * Creates a PayOS VietQR payment request for a PENDING_PAYMENT POS counter order,
+     * gracefully falling back to manual bank-transfer confirmation if the PayOS gateway is unavailable.
+     */
+    @Transactional
+    public PosCheckoutResponse createPosPayosPayment(String orderCode) {
+        Order order = orderRepository.findByCodeForUpdate(orderCode)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng"));
+        if (order.getOrderChannel() != OrderChannel.POS
+                || order.getPaymentMethod() != PaymentMethod.PAYOS
+                || order.getStatus() != OrderStatus.PENDING_PAYMENT
+                || order.getPaymentStatus() != OrderPaymentStatus.PENDING) {
+            throw new AppException(ErrorCode.CONFLICT, "Đơn hàng tại quầy không ở trạng thái chờ chuyển khoản");
+        }
+
+        markPendingPaymentsFailed(paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.getId()), null);
+
+        long payosOrderCode = generatePayosOrderCode();
+        String txnRef = String.valueOf(payosOrderCode);
+        String paymentUrl = null;
+        String qrCode = null;
+        boolean payosLinkAvailable = false;
+
+        try {
+            PayosPaymentLinkResult link = payosService.createPaymentLink(
+                    payosOrderCode,
+                    order.getTotal(),
+                    "MochiPet " + order.getCode()
+            );
+            paymentUrl = link.checkoutUrl();
+            qrCode = link.qrCode();
+            payosLinkAvailable = paymentUrl != null && !paymentUrl.isBlank();
+        } catch (AppException ex) {
+            // Allow counter staff to accept direct bank transfer even if PayOS sandbox/credentials are offline.
+            txnRef = "POS-CK-" + payosOrderCode;
+        }
+
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setPaymentType(PaymentType.ORDER_FULL);
+        payment.setProvider(PaymentProvider.PAYOS);
+        payment.setTxnRef(txnRef);
+        payment.setAmount(order.getTotal());
+        payment.setStatus(PaymentStatus.PENDING);
+        paymentRepository.saveAndFlush(payment);
+
+        return new PosCheckoutResponse(
+                orderService.getAdminOrder(order.getCode()),
+                paymentUrl,
+                qrCode,
+                txnRef,
+                payosLinkAvailable
+        );
     }
 
     /**
@@ -641,17 +698,27 @@ public class PaymentService {
         payment.setRawResponse(rawResponse);
 
         if (gatewaySuccess) {
+            Instant now = Instant.now(clock);
             payment.setStatus(PaymentStatus.SUCCESS);
-            payment.setPaidAt(Instant.now(clock));
-            order.setStatus(OrderStatus.CONFIRMED);
+            payment.setPaidAt(now);
+            if (order.getOrderChannel() == OrderChannel.POS) {
+                order.setStatus(OrderStatus.COMPLETED);
+                if (order.getDeliveredAt() == null) {
+                    order.setDeliveredAt(now);
+                }
+            } else {
+                order.setStatus(OrderStatus.CONFIRMED);
+            }
             order.setPaymentStatus(OrderPaymentStatus.PAID);
             paymentRepository.saveAndFlush(payment);
             orderRepository.saveAndFlush(order);
-            publishOrderNotification(
-                    order,
-                    "Thanh toán đơn hàng thành công",
-                    "Đơn hàng " + order.getCode() + " đã thanh toán PayOS thành công và được xác nhận."
-            );
+            if (order.getOrderChannel() != OrderChannel.POS) {
+                publishOrderNotification(
+                        order,
+                        "Thanh toán đơn hàng thành công",
+                        "Đơn hàng " + order.getCode() + " đã thanh toán PayOS thành công và được xác nhận."
+                );
+            }
         } else {
             payment.setStatus(PaymentStatus.FAILED);
             order.setStatus(OrderStatus.CANCELLED);
@@ -663,11 +730,13 @@ public class PaymentService {
             String note = "Hủy/thất bại thanh toán PayOS (" + (failureReason != null ? failureReason : "unknown") + ")";
             orderService.releaseVoucherForOrder(order);
             orderService.restoreStockForOrder(order, order.getUser(), note);
-            publishOrderNotification(
-                    order,
-                    "Thanh toán đơn hàng thất bại",
-                    "Thanh toán PayOS cho đơn hàng " + order.getCode() + " không thành công. Đơn hàng đã được hủy."
-            );
+            if (order.getOrderChannel() != OrderChannel.POS) {
+                publishOrderNotification(
+                        order,
+                        "Thanh toán đơn hàng thất bại",
+                        "Thanh toán PayOS cho đơn hàng " + order.getCode() + " không thành công. Đơn hàng đã được hủy."
+                );
+            }
         }
 
         return SettlementOutcome.SETTLED;

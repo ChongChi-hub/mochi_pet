@@ -328,9 +328,16 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer(groomer)))
                 .andExpect(status().isConflict());
 
-        // 6. Counter CASH 70% balance payment (210,000 VND) by GROOMER
+        // 6. Groomer cannot collect payment directly at service bay -> 403 FORBIDDEN (must pay SALES at counter)
         mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
                         .header(HttpHeaders.AUTHORIZATION, bearer(groomer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"CASH\"}"))
+                .andExpect(status().isForbidden());
+
+        // 7. Counter CASH 70% balance payment (210,000 VND) collected by SALES at desk
+        mockMvc.perform(post(ADMIN_BOOKINGS_ENDPOINT + "/" + bookingCode + "/balance-payment")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(sales))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"provider\":\"CASH\"}"))
                 .andExpect(status().isOk())

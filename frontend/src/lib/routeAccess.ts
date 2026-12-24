@@ -9,6 +9,7 @@ const AUTH_ONLY_PATHS = new Set([
 
 const CUSTOMER_ONLY_PREFIXES = ['/pets', '/cart', '/checkout', '/orders', '/bookings']
 const STAFF_CATALOG_PREFIXES = [
+  '/admin/pos',
   '/admin/catalog',
   '/admin/inventory',
   '/admin/orders',
@@ -29,6 +30,19 @@ function matchesPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`)
 }
 
+export function getDefaultHomeForRole(role: UserRole): string {
+  switch (role) {
+    case 'SHIPPER':
+      return '/shipper/orders'
+    case 'GROOMER':
+      return '/staff/bookings'
+    case 'SALES':
+      return '/admin/pos'
+    default:
+      return '/'
+  }
+}
+
 /**
  * Checks whether a user role is authorized for a given frontend pathname,
  * mirroring the route guards in App.tsx.
@@ -38,6 +52,14 @@ export function canRoleAccessPath(role: UserRole, pathname: string): boolean {
 
   if (normalized === '/profile') {
     return true
+  }
+
+  if (role === 'SHIPPER') {
+    return matchesPrefix(normalized, '/shipper/orders')
+  }
+
+  if (role === 'GROOMER') {
+    return matchesPrefix(normalized, '/staff/bookings')
   }
 
   if (CUSTOMER_ONLY_PREFIXES.some((prefix) => matchesPrefix(normalized, prefix))) {
@@ -53,11 +75,11 @@ export function canRoleAccessPath(role: UserRole, pathname: string): boolean {
   }
 
   if (matchesPrefix(normalized, '/staff/bookings')) {
-    return role === 'GROOMER' || role === 'ADMIN'
+    return role === 'ADMIN'
   }
 
   if (matchesPrefix(normalized, '/shipper/orders')) {
-    return role === 'SHIPPER' || role === 'ADMIN'
+    return role === 'ADMIN'
   }
 
   if (
@@ -68,20 +90,25 @@ export function canRoleAccessPath(role: UserRole, pathname: string): boolean {
     return role === 'ADMIN'
   }
 
+  if (role === 'SALES') {
+    return false
+  }
+
   return true
 }
 
 /**
- * Resolves the post-login destination route: defaults to home ('/'),
+ * Resolves the post-login destination route: routes staff to their operational workspace,
  * preserving `fromPath` only when it is an allowed route for the logged-in role.
  */
 export function resolvePostLoginRoute(role: UserRole, fromPath?: string): string {
+  const defaultRoute = getDefaultHomeForRole(role)
   if (!fromPath) {
-    return '/'
+    return defaultRoute
   }
   const normalized = fromPath.replace(/\/+$/, '') || '/'
   if (AUTH_ONLY_PATHS.has(normalized)) {
-    return '/'
+    return defaultRoute
   }
-  return canRoleAccessPath(role, normalized) ? normalized : '/'
+  return canRoleAccessPath(role, normalized) ? normalized : defaultRoute
 }

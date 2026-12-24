@@ -7,16 +7,21 @@ import com.petcare.order.domain.OrderStatus;
 import com.petcare.order.domain.PaymentMethod;
 import com.petcare.order.dto.OrderDetailResponse;
 import com.petcare.order.dto.OrderSummaryResponse;
+import com.petcare.order.dto.PosCheckoutRequest;
+import com.petcare.order.dto.PosCheckoutResponse;
 import com.petcare.order.dto.UpdateOrderStatusRequest;
 import com.petcare.order.service.OrderService;
+import com.petcare.payment.service.PaymentService;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,7 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Admin and sales REST endpoints for order management and fulfillment transitions.
+ * Admin and sales REST endpoints for order management, counter POS checkout, and fulfillment transitions.
  */
 @RestController
 @RequestMapping("/api/v1/admin/orders")
@@ -32,9 +37,42 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminOrderController {
 
     private final OrderService orderService;
+    private final PaymentService paymentService;
 
-    public AdminOrderController(OrderService orderService) {
+    public AdminOrderController(OrderService orderService, PaymentService paymentService) {
         this.orderService = orderService;
+        this.paymentService = paymentService;
+    }
+
+    @PostMapping("/pos")
+    public ResponseEntity<ApiResponse<PosCheckoutResponse>> createPosOrder(
+            @Valid @RequestBody PosCheckoutRequest request,
+            @AuthenticationPrincipal AuthPrincipal principal
+    ) {
+        OrderDetailResponse created = orderService.createPosOrder(principal.userId(), request);
+        if (created.paymentMethod() == PaymentMethod.CASH || created.status() == OrderStatus.COMPLETED) {
+            return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(
+                    new PosCheckoutResponse(created, null, null, created.latestPaymentTxnRef(), false)
+            ));
+        }
+        PosCheckoutResponse response = paymentService.createPosPayosPayment(created.code());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(response));
+    }
+
+    @PostMapping("/{code}/confirm-pos-transfer")
+    public ResponseEntity<ApiResponse<OrderDetailResponse>> confirmPosBankTransfer(
+            @PathVariable String code,
+            @AuthenticationPrincipal AuthPrincipal principal
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(orderService.confirmPosBankTransfer(code, principal)));
+    }
+
+    @PostMapping("/{code}/cancel-pos")
+    public ResponseEntity<ApiResponse<OrderDetailResponse>> cancelPosOrder(
+            @PathVariable String code,
+            @AuthenticationPrincipal AuthPrincipal principal
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(orderService.cancelPosOrder(code, principal)));
     }
 
     @GetMapping

@@ -369,6 +369,11 @@ export function AdminBookingsPage() {
                       >
                         {BOOKING_STATUS_LABELS[bk.status]}
                       </span>
+                      {BALANCE_ELIGIBLE_STATUSES.has(bk.status) && bk.totalAmount > bk.paidAmount && (
+                        <span className="rounded-full bg-[#FFF7E0] px-2.5 py-0.5 text-[11px] font-bold text-[#9A6B00]">
+                          Chờ thu tại quầy: {formatVnd(bk.totalAmount - bk.paidAmount)}
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-[#4A636C]">
                       <strong>{bk.serviceName}</strong> ({SERVICE_TYPE_LABELS[bk.serviceType]}) · Bé{' '}

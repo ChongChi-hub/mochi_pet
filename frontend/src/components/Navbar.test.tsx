@@ -86,7 +86,7 @@ describe('Navbar role badges', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders red shipperOrders badge next to Giao hàng for SHIPPER role', async () => {
+  it('renders only shipper links and shipperOrders badge for SHIPPER role', async () => {
     setRoleAuth('SHIPPER')
     vi.spyOn(navigationApi, 'getBadges').mockResolvedValueOnce(SAMPLE_BADGES)
 
@@ -94,15 +94,33 @@ describe('Navbar role badges', () => {
 
     expect(await screen.findByLabelText('Đơn giao hàng: 7')).toBeTruthy()
     expect(screen.getByLabelText('Đơn giao hàng: 7').textContent).toBe('7')
+    expect(screen.queryByRole('link', { name: 'Trang chủ' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Cửa hàng' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Dịch vụ Spa' })).toBeNull()
   })
 
-  it('renders red staffBookings badge next to Lịch Groomer for GROOMER role', async () => {
+  it('renders only Groomer links and staffBookings badge for GROOMER role', async () => {
     setRoleAuth('GROOMER')
     vi.spyOn(navigationApi, 'getBadges').mockResolvedValueOnce(SAMPLE_BADGES)
 
     renderNavbar()
 
     expect(await screen.findByLabelText('Lịch Groomer: 6')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Trang chủ' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Cửa hàng' })).toBeNull()
+  })
+
+  it('renders POS counter navigation without storefront links for SALES role', async () => {
+    setRoleAuth('SALES')
+    vi.spyOn(navigationApi, 'getBadges').mockResolvedValueOnce(SAMPLE_BADGES)
+
+    renderNavbar()
+
+    expect(await screen.findByLabelText('Đơn hàng cần xử lý: 4')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Bán tại quầy' })).toBeTruthy()
+    expect(screen.getByLabelText('Lịch đặt Spa: 2')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Trang chủ' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Cửa hàng' })).toBeNull()
   })
 
   it('renders customerOrders and customerBookings badges for CUSTOMER role', async () => {

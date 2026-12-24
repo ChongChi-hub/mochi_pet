@@ -20,6 +20,7 @@ import com.petcare.notification.event.ShipperOrderReadyEvent;
 import com.petcare.order.domain.Cart;
 import com.petcare.order.domain.CartItem;
 import com.petcare.order.domain.Order;
+import com.petcare.order.domain.OrderChannel;
 import com.petcare.order.domain.OrderItem;
 import com.petcare.order.domain.OrderPaymentStatus;
 import com.petcare.order.domain.OrderStatus;
@@ -28,6 +29,8 @@ import com.petcare.order.dto.CheckoutRequest;
 import com.petcare.order.dto.OrderDetailResponse;
 import com.petcare.order.dto.OrderItemResponse;
 import com.petcare.order.dto.OrderSummaryResponse;
+import com.petcare.order.dto.PosCheckoutItemRequest;
+import com.petcare.order.dto.PosCheckoutRequest;
 import com.petcare.order.dto.ShipperDeliveryFailureRequest;
 import com.petcare.order.dto.ShipperLocationRequest;
 import com.petcare.order.dto.ShippingQuoteRequest;
@@ -315,6 +318,247 @@ public class OrderService {
                 null,
                 isCustomerCancellable(savedOrder.getStatus())
         );
+    }
+
+    /**
+     * Creates an in-store counter (POS) order for walk-in customers with CASH or PAYOS (bank transfer).
+     */
+    @Transactional
+    public OrderDetailResponse createPosOrder(Long staffUserId, PosCheckoutRequest request) {
+        requireUserId(staffUserId);
+        if (request == null || request.items() == null || request.items().isEmpty()) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Vui lòng chọn ít nhất một sản phẩm");
+        }
+        if (request.paymentMethod() != PaymentMethod.CASH && request.paymentMethod() != PaymentMethod.PAYOS) {
+            throw new AppException(
+                    ErrorCode.VALIDATION_ERROR,
+                    "Bán hàng tại quầy chỉ hỗ trợ thu tiền mặt (CASH) hoặc chuyển khoản (PAYOS)"
+            );
+        }
+
+        Map<Long, Integer> mergedQtyByVariant = new java.util.LinkedHashMap<>();
+        for (PosCheckoutItemRequest item : request.items()) {
+            if (item == null || item.variantId() == null || item.quantity() <= 0) {
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Thông tin sản phẩm bán tại quầy không hợp lệ");
+            }
+            mergedQtyByVariant.merge(item.variantId(), item.quantity(), Integer::sum);
+        }
+
+        List<ProductVariant> variants = productVariantRepository.findWithProductByIdIn(mergedQtyByVariant.keySet());
+        Map<Long, ProductVariant> variantMap = new HashMap<>(variants.size());
+        for (ProductVariant variant : variants) {
+            variantMap.put(variant.getId(), variant);
+        }
+
+        List<CheckoutItemSnapshot> snapshots = new ArrayList<>(mergedQtyByVariant.size());
+        long subtotal = 0L;
+        for (Map.Entry<Long, Integer> entry : mergedQtyByVariant.entrySet()) {
+            ProductVariant variant = variantMap.get(entry.getKey());
+            if (variant == null) {
+                throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy phân loại sản phẩm: #" + entry.getKey());
+            }
+            Product product = variant.getProduct();
+            if (product.getStatus() != ProductStatus.ACTIVE || product.getDeletedAt() != null) {
+                throw new AppException(ErrorCode.OUT_OF_STOCK, "Sản phẩm không còn kinh doanh: " + product.getName());
+            }
+            int quantity = entry.getValue();
+            long unitPrice = variant.getPrice();
+            subtotal = Math.addExact(subtotal, Math.multiplyExact(unitPrice, (long) quantity));
+            snapshots.add(new CheckoutItemSnapshot(
+                    variant.getId(),
+                    product.getName(),
+                    variant.getName(),
+                    variant.getSku(),
+                    unitPrice,
+                    quantity
+            ));
+        }
+
+        VoucherClaimResult voucherClaim = null;
+        if (InputValidationSupport.normalizeOptionalText(request.voucherCode()) != null) {
+            voucherClaim = voucherService.claimVoucherForOrder(request.voucherCode(), subtotal, Instant.now());
+        }
+
+        snapshots.sort(Comparator.comparing(CheckoutItemSnapshot::variantId));
+        for (CheckoutItemSnapshot item : snapshots) {
+            int updated = productVariantRepository.decrementStockIfAvailable(item.variantId(), item.quantity());
+            if (updated == 0) {
+                throw new AppException(ErrorCode.OUT_OF_STOCK, "Số lượng tồn kho không đủ cho phân loại: " + item.sku());
+            }
+        }
+
+        StoreBranch branch = resolvePosBranch(request.branchId());
+        long discount = voucherClaim != null ? voucherClaim.discountAmount() : 0L;
+        long total = Math.max(0L, subtotal - discount);
+        boolean settleImmediately = request.paymentMethod() == PaymentMethod.CASH || total == 0L;
+
+        String customerName = InputValidationSupport.normalizeOptionalText(request.customerName());
+        String customerPhone = InputValidationSupport.normalizeOptionalText(request.customerPhone());
+        String shippingAddress = branch != null
+                ? "Mua tại quầy - " + branch.getName()
+                : "Mua trực tiếp tại quầy Mochi Pet";
+
+        Instant now = Instant.now();
+        User staffRef = userRepository.getReferenceById(staffUserId);
+        Order order = new Order();
+        order.setCode(generateOrderCode());
+        order.setUser(staffRef);
+        order.setOrderChannel(OrderChannel.POS);
+        order.setStatus(settleImmediately ? OrderStatus.COMPLETED : OrderStatus.PENDING_PAYMENT);
+        order.setSubtotal(subtotal);
+        order.setShippingFee(0L);
+        order.setDiscount(discount);
+        order.setTotal(total);
+        order.setReceiverName(customerName != null ? customerName : "Khách lẻ tại quầy");
+        order.setReceiverPhone(customerPhone != null ? customerPhone : "Tại quầy");
+        order.setShippingAddress(shippingAddress);
+        order.setBranch(branch);
+        if (voucherClaim != null) {
+            order.setVoucher(voucherClaim.voucher());
+            order.setVoucherCode(voucherClaim.voucher().getCode());
+        }
+        order.setPaymentMethod(request.paymentMethod());
+        order.setPaymentStatus(settleImmediately ? OrderPaymentStatus.PAID : OrderPaymentStatus.PENDING);
+        order.setNote(InputValidationSupport.normalizeOptionalText(request.note()));
+        if (settleImmediately) {
+            order.setDeliveredAt(now);
+        }
+        Order savedOrder = orderRepository.saveAndFlush(order);
+
+        List<OrderItem> orderItems = new ArrayList<>(snapshots.size());
+        List<InventoryMovement> movements = new ArrayList<>(snapshots.size());
+        for (CheckoutItemSnapshot item : snapshots) {
+            ProductVariant variantRef = productVariantRepository.getReferenceById(item.variantId());
+
+            OrderItem orderItem = new OrderItem();
+            orderItem.setOrder(savedOrder);
+            orderItem.setVariant(variantRef);
+            orderItem.setProductName(item.productName());
+            orderItem.setVariantName(item.variantName());
+            orderItem.setSku(item.sku());
+            orderItem.setUnitPrice(item.unitPrice());
+            orderItem.setQuantity(item.quantity());
+            orderItems.add(orderItem);
+
+            InventoryMovement movement = new InventoryMovement();
+            movement.setVariant(variantRef);
+            movement.setDelta(-item.quantity());
+            movement.setReason(InventoryMovementReason.ORDER);
+            movement.setRefId(savedOrder.getId());
+            movement.setNote("POS Order " + savedOrder.getCode());
+            movement.setCreatedBy(staffRef);
+            movements.add(movement);
+        }
+
+        List<OrderItem> savedItems = orderItemRepository.saveAllAndFlush(orderItems);
+        inventoryMovementRepository.saveAllAndFlush(movements);
+
+        Payment savedPayment = null;
+        if (settleImmediately && total > 0) {
+            Payment payment = new Payment();
+            payment.setOrder(savedOrder);
+            payment.setPaymentType(PaymentType.ORDER_FULL);
+            payment.setProvider(request.paymentMethod() == PaymentMethod.CASH ? PaymentProvider.CASH : PaymentProvider.PAYOS);
+            payment.setTxnRef(generatePosCashTxnRef(savedOrder.getCode()));
+            payment.setAmount(total);
+            payment.setStatus(PaymentStatus.SUCCESS);
+            payment.setPaidAt(now);
+            savedPayment = paymentRepository.saveAndFlush(payment);
+        }
+
+        List<OrderItemResponse> itemResponses = savedItems.stream()
+                .map(OrderItemResponse::from)
+                .toList();
+        return OrderDetailResponse.from(savedOrder, itemResponses, savedPayment, false);
+    }
+
+    /**
+     * Confirms a pending POS bank-transfer order at the counter and settles its payment as COMPLETED/PAID.
+     */
+    @Transactional
+    public OrderDetailResponse confirmPosBankTransfer(String code, AuthPrincipal principal) {
+        requireUserId(principal != null ? principal.userId() : null);
+        Order order = orderRepository.findByCodeForUpdate(normalizeCode(code))
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng"));
+
+        if (order.getOrderChannel() != OrderChannel.POS || order.getPaymentMethod() != PaymentMethod.PAYOS) {
+            throw new AppException(
+                    ErrorCode.CONFLICT,
+                    "Chỉ có thể xác nhận chuyển khoản tại quầy cho đơn POS thanh toán chuyển khoản"
+            );
+        }
+        if (order.getStatus() != OrderStatus.PENDING_PAYMENT || order.getPaymentStatus() != OrderPaymentStatus.PENDING) {
+            throw new AppException(
+                    ErrorCode.CONFLICT,
+                    "Đơn hàng không ở trạng thái chờ thanh toán"
+            );
+        }
+
+        Instant now = Instant.now();
+        List<Payment> existingPayments = paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.getId());
+        Payment pendingPayment = existingPayments.stream()
+                .filter(p -> p.getStatus() == PaymentStatus.PENDING)
+                .findFirst()
+                .orElse(null);
+
+        if (pendingPayment != null) {
+            pendingPayment.setStatus(PaymentStatus.SUCCESS);
+            pendingPayment.setPaidAt(now);
+            paymentRepository.saveAndFlush(pendingPayment);
+        } else if (order.getTotal() != null && order.getTotal() > 0) {
+            Payment payment = new Payment();
+            payment.setOrder(order);
+            payment.setPaymentType(PaymentType.ORDER_FULL);
+            payment.setProvider(PaymentProvider.PAYOS);
+            payment.setTxnRef(generatePosCashTxnRef(order.getCode()));
+            payment.setAmount(order.getTotal());
+            payment.setStatus(PaymentStatus.SUCCESS);
+            payment.setPaidAt(now);
+            paymentRepository.saveAndFlush(payment);
+        }
+
+        order.setStatus(OrderStatus.COMPLETED);
+        order.setPaymentStatus(OrderPaymentStatus.PAID);
+        order.setDeliveredAt(now);
+        Order savedOrder = orderRepository.saveAndFlush(order);
+        return buildOrderDetailResponse(savedOrder);
+    }
+
+    /**
+     * Cancels an unpaid PENDING_PAYMENT POS order and restores stock and claimed vouchers.
+     */
+    @Transactional
+    public OrderDetailResponse cancelPosOrder(String code, AuthPrincipal principal) {
+        requireUserId(principal != null ? principal.userId() : null);
+        Order order = orderRepository.findByCodeForUpdate(normalizeCode(code))
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng"));
+
+        if (order.getOrderChannel() != OrderChannel.POS || order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+            throw new AppException(
+                    ErrorCode.CONFLICT,
+                    "Chỉ có thể hủy đơn tại quầy đang ở trạng thái chờ thanh toán"
+            );
+        }
+
+        User actor = userRepository.getReferenceById(principal.userId());
+        return cancelOrderInternal(order, actor, "Hủy đơn chờ chuyển khoản tại quầy " + order.getCode(), null);
+    }
+
+    private StoreBranch resolvePosBranch(Long branchId) {
+        if (branchId != null) {
+            return storeBranchRepository.findById(branchId)
+                    .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy chi nhánh cửa hàng"));
+        }
+        List<StoreBranch> activeBranches = storeBranchRepository.findByIsActiveTrueOrderByIsHeadquartersDescIdAsc();
+        return activeBranches.isEmpty() ? null : activeBranches.get(0);
+    }
+
+    private static String generatePosCashTxnRef(String code) {
+        byte[] randomBytes = new byte[4];
+        SECURE_RANDOM.nextBytes(randomBytes);
+        String suffix = java.util.HexFormat.of().withUpperCase().formatHex(randomBytes);
+        String candidate = "POS-" + code.toUpperCase(Locale.ROOT) + "-" + suffix;
+        return candidate.length() <= 64 ? candidate : candidate.substring(0, 64);
     }
 
     /**

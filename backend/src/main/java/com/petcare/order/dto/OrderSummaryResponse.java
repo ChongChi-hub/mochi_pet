@@ -2,6 +2,7 @@ package com.petcare.order.dto;
 
 import com.petcare.branch.domain.StoreBranch;
 import com.petcare.order.domain.Order;
+import com.petcare.order.domain.OrderChannel;
 import com.petcare.order.domain.OrderPaymentStatus;
 import com.petcare.order.domain.OrderStatus;
 import com.petcare.order.domain.PaymentMethod;
@@ -36,7 +37,8 @@ public record OrderSummaryResponse(
         Double shipperLat,
         Double shipperLng,
         Instant shipperLocationUpdatedAt,
-        String voucherCode
+        String voucherCode,
+        OrderChannel orderChannel
 ) {
     public OrderSummaryResponse(
             Long id,
@@ -75,7 +77,8 @@ public record OrderSummaryResponse(
                 null,
                 null,
                 null,
-                null
+                null,
+                OrderChannel.ONLINE
         );
     }
 
@@ -119,7 +122,8 @@ public record OrderSummaryResponse(
                 null,
                 null,
                 null,
-                null
+                null,
+                OrderChannel.ONLINE
         );
     }
 
@@ -166,7 +170,8 @@ public record OrderSummaryResponse(
                 null,
                 null,
                 null,
-                null
+                null,
+                OrderChannel.ONLINE
         );
     }
 
@@ -198,7 +203,8 @@ public record OrderSummaryResponse(
                 order.getShipperLat(),
                 order.getShipperLng(),
                 order.getShipperLocationUpdatedAt(),
-                order.getVoucherCode()
+                order.getVoucherCode(),
+                order.getOrderChannel()
         );
     }
 }

@@ -1,3 +1,4 @@
+import { type ReactElement } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Navbar } from './components/Navbar'
 import { AiAssistantWidget } from './components/AiAssistantWidget'
@@ -5,12 +6,15 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { SeasonalEffectCanvas } from './components/SeasonalEffectCanvas'
 import { SupportWidget } from './components/SupportWidget'
 import { WebSocketProvider } from './contexts/WebSocketContext'
+import { getDefaultHomeForRole } from './lib/routeAccess'
+import { useAuthStore } from './stores/authStore'
 import { AdminBookingsPage } from './pages/AdminBookingsPage'
 import { AdminBranchesPage } from './pages/AdminBranchesPage'
 import { AdminCatalogPage } from './pages/AdminCatalogPage'
 import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { AdminInventoryPage } from './pages/AdminInventoryPage'
 import { AdminOrdersPage } from './pages/AdminOrdersPage'
+import { AdminPosPage } from './pages/AdminPosPage'
 import { AdminReviewsPage } from './pages/AdminReviewsPage'
 import { AdminServicesPage } from './pages/AdminServicesPage'
 import { AdminSupportPage } from './pages/AdminSupportPage'
@@ -39,8 +43,23 @@ import { ServicesPage } from './pages/ServicesPage'
 import { ShipperOrdersPage } from './pages/ShipperOrdersPage'
 import { StaffBookingsPage } from './pages/StaffBookingsPage'
 
+function StorefrontRoute({ children }: { children: ReactElement }) {
+  const user = useAuthStore((state) => state.user)
+  const accessToken = useAuthStore((state) => state.accessToken)
+  if (accessToken && user) {
+    const defaultHome = getDefaultHomeForRole(user.role)
+    if (defaultHome !== '/') {
+      return <Navigate to={defaultHome} replace />
+    }
+  }
+  return children
+}
+
 export function AppShell() {
   const { pathname } = useLocation()
+  const user = useAuthStore((state) => state.user)
+  const isStaffWorkspaceRole =
+    user?.role === 'SALES' || user?.role === 'GROOMER' || user?.role === 'SHIPPER'
   const isAdminRoute =
     pathname.startsWith('/admin') ||
     pathname.startsWith('/staff') ||
@@ -55,15 +74,43 @@ export function AppShell() {
         Chuyển tới nội dung chính
       </a>
 
-      <SeasonalEffectCanvas disabled={isAdminRoute} />
+      <SeasonalEffectCanvas disabled={isAdminRoute || isStaffWorkspaceRole} />
       <Navbar />
 
       <main id="main-content">
         <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/products" element={<CatalogPage />} />
-          <Route path="/products/:slug" element={<ProductDetailPage />} />
-          <Route path="/services" element={<ServicesPage />} />
+          <Route
+            path="/"
+            element={
+              <StorefrontRoute>
+                <HomePage />
+              </StorefrontRoute>
+            }
+          />
+          <Route
+            path="/products"
+            element={
+              <StorefrontRoute>
+                <CatalogPage />
+              </StorefrontRoute>
+            }
+          />
+          <Route
+            path="/products/:slug"
+            element={
+              <StorefrontRoute>
+                <ProductDetailPage />
+              </StorefrontRoute>
+            }
+          />
+          <Route
+            path="/services"
+            element={
+              <StorefrontRoute>
+                <ServicesPage />
+              </StorefrontRoute>
+            }
+          />
           <Route path="/payment/payos-return" element={<PayosReturnPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -214,6 +261,14 @@ export function AppShell() {
             }
           />
           <Route
+            path="/admin/pos"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN', 'SALES']}>
+                <AdminPosPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/catalog"
             element={
               <ProtectedRoute allowedRoles={['ADMIN', 'SALES']}>
@@ -261,7 +316,15 @@ export function AppShell() {
               </ProtectedRoute>
             }
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route
+            path="*"
+            element={
+              <Navigate
+                to={user ? getDefaultHomeForRole(user.role) : '/'}
+                replace
+              />
+            }
+          />
         </Routes>
       </main>
 

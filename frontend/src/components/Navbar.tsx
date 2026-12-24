@@ -75,6 +75,16 @@ export function Navbar() {
     pathname.startsWith('/staff') ||
     pathname.startsWith('/shipper')
   const isSalesStaff = Boolean(isAuthenticated && user?.role === 'SALES')
+  const showStorefrontLinks = !isAuthenticated || isCustomer
+  const brandTarget = isShipperOnly
+    ? '/shipper/orders'
+    : isGroomerOnly
+      ? '/staff/bookings'
+      : isSalesStaff
+        ? '/admin/pos'
+        : isAdmin
+          ? '/admin/dashboard'
+          : '/'
 
   useEffect(() => {
     setMobileOpen(false)
@@ -135,8 +145,9 @@ export function Navbar() {
       label: 'Bán hàng & Kho',
       badgeCount: commerceBadgeTotal,
       badgeLabel: 'Bán hàng & Kho',
-      activePrefixes: ['/admin/catalog', '/admin/inventory', '/admin/orders', '/shipper/orders', '/admin/vouchers'],
+      activePrefixes: ['/admin/pos', '/admin/catalog', '/admin/inventory', '/admin/orders', '/shipper/orders', '/admin/vouchers'],
       items: [
+        { to: '/admin/pos', label: 'Bán tại quầy (POS)' },
         { to: '/admin/catalog', label: 'Sản phẩm' },
         {
           to: '/admin/inventory',
@@ -232,13 +243,13 @@ export function Navbar() {
       style={{ borderColor: 'var(--header-accent-border)' }}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
-        <BrandLogo />
+        <BrandLogo to={brandTarget} />
 
         <nav
           aria-label="Điều hướng chính"
           className="hidden min-w-0 items-center gap-1 xl:flex"
         >
-          {!isAdmin && (
+          {showStorefrontLinks && (
             <>
               <NavLink to="/" end className={navLinkClass}>
                 Trang chủ
@@ -270,12 +281,8 @@ export function Navbar() {
 
           {isSalesStaff && (
             <>
-              <NavLink to="/admin/catalog" className={navLinkClass}>
-                Sản phẩm
-              </NavLink>
-              <NavLink to="/admin/inventory" className={navLinkClass}>
-                <span>Tồn kho</span>
-                <NavCountBadge count={badges?.adminInventory} label="Tồn kho cảnh báo" />
+              <NavLink to="/admin/pos" className={navLinkClass}>
+                Bán tại quầy
               </NavLink>
               <NavLink to="/admin/orders" className={navLinkClass}>
                 <span>Đơn hàng</span>
@@ -284,6 +291,13 @@ export function Navbar() {
               <NavLink to="/admin/bookings" className={navLinkClass}>
                 <span>Lịch đặt Spa</span>
                 <NavCountBadge count={badges?.adminBookings} label="Lịch đặt Spa" />
+              </NavLink>
+              <NavLink to="/admin/catalog" className={navLinkClass}>
+                Sản phẩm
+              </NavLink>
+              <NavLink to="/admin/inventory" className={navLinkClass}>
+                <span>Tồn kho</span>
+                <NavCountBadge count={badges?.adminInventory} label="Tồn kho cảnh báo" />
               </NavLink>
             </>
           )}
@@ -438,15 +452,19 @@ export function Navbar() {
       {mobileOpen && (
         <div className="border-t border-[#12303A]/10 bg-white px-4 py-4 xl:hidden">
           <div className="flex flex-col gap-1.5">
-            <NavLink to="/" end className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
-              Trang chủ
-            </NavLink>
-            <NavLink to="/products" className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
-              Cửa hàng
-            </NavLink>
-            <NavLink to="/services" className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
-              Dịch vụ Spa
-            </NavLink>
+            {showStorefrontLinks && (
+              <>
+                <NavLink to="/" end className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
+                  Trang chủ
+                </NavLink>
+                <NavLink to="/products" className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
+                  Cửa hàng
+                </NavLink>
+                <NavLink to="/services" className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
+                  Dịch vụ Spa
+                </NavLink>
+              </>
+            )}
             {isAuthenticated && (
               <NavLink to="/profile" className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
                 Hồ sơ cá nhân
@@ -481,19 +499,11 @@ export function Navbar() {
             {isSalesStaff && (
               <>
                 <NavLink
-                  to="/admin/catalog"
+                  to="/admin/pos"
                   className={mobileLinkClass}
                   onClick={() => setMobileOpen(false)}
                 >
-                  Sản phẩm
-                </NavLink>
-                <NavLink
-                  to="/admin/inventory"
-                  className={mobileLinkClass + ' flex items-center justify-between'}
-                  onClick={() => setMobileOpen(false)}
-                >
-                  <span>Tồn kho</span>
-                  <NavCountBadge count={badges?.adminInventory} label="Tồn kho cảnh báo" />
+                  Bán tại quầy (POS)
                 </NavLink>
                 <NavLink
                   to="/admin/orders"
@@ -510,6 +520,21 @@ export function Navbar() {
                 >
                   <span>Lịch đặt Spa</span>
                   <NavCountBadge count={badges?.adminBookings} label="Lịch đặt Spa" />
+                </NavLink>
+                <NavLink
+                  to="/admin/catalog"
+                  className={mobileLinkClass}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Sản phẩm
+                </NavLink>
+                <NavLink
+                  to="/admin/inventory"
+                  className={mobileLinkClass + ' flex items-center justify-between'}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <span>Tồn kho</span>
+                  <NavCountBadge count={badges?.adminInventory} label="Tồn kho cảnh báo" />
                 </NavLink>
               </>
             )}
@@ -597,7 +622,9 @@ export function Navbar() {
         </div>
       )}
 
-      <SeasonalHeaderDecor hidden={isAdminRoute} />
+      <SeasonalHeaderDecor
+        hidden={isAdminRoute || isShipperOnly || isGroomerOnly || isSalesStaff || isAdmin}
+      />
     </header>
   )
 }

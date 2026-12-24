@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { authApi, getApiErrorMessage } from '../lib/api'
-import { resolvePostLoginRoute } from '../lib/routeAccess'
+import { getDefaultHomeForRole, resolvePostLoginRoute } from '../lib/routeAccess'
 import { useAuthStore } from '../stores/authStore'
 
 interface LocationState {
@@ -25,7 +25,7 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
 
   if (accessToken && user && !justLoggedInRef.current) {
-    return <Navigate to="/" replace />
+    return <Navigate to={getDefaultHomeForRole(user.role)} replace />
   }
 
   const locationState = location.state as LocationState | null

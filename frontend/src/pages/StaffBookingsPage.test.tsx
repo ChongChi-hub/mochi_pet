@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bookingApi } from '../lib/bookingApi'
-import { paymentApi } from '../lib/paymentApi'
 import { petApi } from '../lib/petApi'
 import { uploadApi } from '../lib/uploadApi'
 import { useAuthStore } from '../stores/authStore'
@@ -209,7 +208,7 @@ describe('StaffBookingsPage', () => {
     })
   })
 
-  it('disables complete until remaining 70% balance is paid, then completes after payment', async () => {
+  it('hides payment buttons for GROOMER, directs customer to Sale counter, and enables complete after counter settlement', async () => {
     setGroomerAuth()
     const todaySpy = vi
       .spyOn(bookingApi, 'listStaffTodayBookings')
@@ -219,25 +218,6 @@ describe('StaffBookingsPage', () => {
       items: [],
       meta: { page: 0, size: 20, total: 0 },
     })
-    const balanceSpy = vi
-      .spyOn(paymentApi, 'recordBookingBalancePayment')
-      .mockResolvedValueOnce({
-        payment: {
-          id: 950,
-          orderId: null,
-          orderCode: null,
-          bookingId: 602,
-          bookingCode: 'BK-20261220-STF2',
-          paymentType: 'BOOKING_BALANCE',
-          provider: 'CASH',
-          txnRef: 'BK-20261220-STF2-BAL',
-          amount: 210000,
-          status: 'SUCCESS',
-          paidAt: '2026-12-20T02:55:00Z',
-          createdAt: '2026-12-20T02:55:00Z',
-        },
-        paymentUrl: null,
-      })
     const completeSpy = vi
       .spyOn(bookingApi, 'completeStaffBooking')
       .mockResolvedValueOnce({
@@ -255,22 +235,29 @@ describe('StaffBookingsPage', () => {
       name: /Hoàn thành dịch vụ/i,
     })) as HTMLButtonElement
     expect(completeBtn.disabled).toBe(true)
-    expect(screen.getByText(/Cần thu đủ 70% số tiền còn lại/i)).toBeTruthy()
+    expect(screen.getByText(/ra quầy để nhân viên Sale thu tiền dịch vụ/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Thu nốt 70%/i })).toBeNull()
 
-    // Collect 70% cash
-    fireEvent.click(screen.getByRole('button', { name: /Thu nốt 70% \(Tiền mặt\)/i }))
-    await waitFor(() => {
-      expect(balanceSpy).toHaveBeenCalledWith('BK-20261220-STF2', 'CASH')
-      expect(todaySpy).toHaveBeenCalledTimes(2)
+    // Simulate counter Sale finishing payment -> WebSocket schedule update refreshes Groomer screen
+    act(() => {
+      emitWs('/topic/staff/schedule', {
+        bookingCode: 'BK-20261220-STF2',
+        groomerId: 31,
+        status: 'IN_PROGRESS',
+        action: 'BALANCE_PAID',
+        updatedAt: '2026-12-20T02:55:00Z',
+      })
     })
 
     await waitFor(() => {
+      expect(todaySpy).toHaveBeenCalledTimes(2)
       const refreshedBtn = screen.getByRole('button', {
         name: /Hoàn thành dịch vụ/i,
       }) as HTMLButtonElement
       expect(refreshedBtn.disabled).toBe(false)
     })
 
+    expect(await screen.findByText(/Quầy đã thu đủ 100%/i)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Hoàn thành dịch vụ/i }))
     await waitFor(() => {
       expect(completeSpy).toHaveBeenCalledWith('BK-20261220-STF2')
@@ -473,93 +460,5 @@ describe('StaffBookingsPage', () => {
     expect(nextNoteInput.value).toBe('')
     expect(screen.queryByAltText(/Xem trước ảnh tiến trình/i)).toBeNull()
     expect(screen.queryByText('Lỗi tải ảnh tạm')).toBeNull()
-  })
-
-  it('invalidates staff and admin booking query keys after collecting 70% balance', async () => {
-    setGroomerAuth()
-    vi.spyOn(bookingApi, 'listStaffTodayBookings').mockResolvedValue([BOOKING_IN_PROGRESS_UNPAID])
-    vi.spyOn(bookingApi, 'listStaffBookings').mockResolvedValue({
-      items: [],
-      meta: { page: 0, size: 20, total: 0 },
-    })
-    vi.spyOn(paymentApi, 'recordBookingBalancePayment').mockResolvedValueOnce({
-      payment: {
-        id: 951,
-        orderId: null,
-        orderCode: null,
-        bookingId: 602,
-        bookingCode: 'BK-20261220-STF2',
-        paymentType: 'BOOKING_BALANCE',
-        provider: 'CASH',
-        txnRef: 'BK-20261220-STF2-BAL2',
-        amount: 210000,
-        status: 'SUCCESS',
-        paidAt: '2026-12-20T02:55:00Z',
-        createdAt: '2026-12-20T02:55:00Z',
-      },
-      paymentUrl: null,
-    })
-
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    })
-    const invalidateSpy = vi.spyOn(client, 'invalidateQueries')
-
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter>
-          <StaffBookingsPage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
-
-    fireEvent.click(await screen.findByRole('button', { name: /Thu nốt 70% \(Tiền mặt\)/i }))
-
-    await waitFor(() => {
-      const keys = invalidateSpy.mock.calls.map((c) => c[0]?.queryKey)
-      expect(keys).toContainEqual(['staff', 'bookings'])
-      expect(keys).toContainEqual(['staff-booking', 'BK-20261220-STF2'])
-      expect(keys).toContainEqual(['admin', 'bookings'])
-      expect(keys).toContainEqual(['admin', 'booking', 'BK-20261220-STF2'])
-    })
-  })
-
-  it('creates PayOS 70% balance payment link and displays Mở cổng PayOS anchor', async () => {
-    setGroomerAuth()
-    vi.spyOn(bookingApi, 'listStaffTodayBookings').mockResolvedValue([BOOKING_IN_PROGRESS_UNPAID])
-    vi.spyOn(bookingApi, 'listStaffBookings').mockResolvedValue({
-      items: [],
-      meta: { page: 0, size: 20, total: 0 },
-    })
-    const balanceSpy = vi
-      .spyOn(paymentApi, 'recordBookingBalancePayment')
-      .mockResolvedValueOnce({
-        payment: {
-          id: 952,
-          orderId: null,
-          orderCode: null,
-          bookingId: 602,
-          bookingCode: 'BK-20261220-STF2',
-          paymentType: 'BOOKING_BALANCE',
-          provider: 'PAYOS',
-          txnRef: 'BK-20261220-STF2-PAYOS',
-          amount: 210000,
-          status: 'PENDING',
-          paidAt: null,
-          createdAt: '2026-12-20T02:56:00Z',
-        },
-        paymentUrl: 'https://pay.payos.vn/web/staff-bal-70',
-        qrCode: '000201010212...',
-      })
-
-    renderStaffBookingsPage()
-
-    fireEvent.click(await screen.findByRole('button', { name: /Thu nốt 70% \(PayOS\)/i }))
-
-    await waitFor(() => {
-      expect(balanceSpy).toHaveBeenCalledWith('BK-20261220-STF2', 'PAYOS')
-    })
-    const payosLink = await screen.findByRole('link', { name: /Mở cổng PayOS/i })
-    expect(payosLink.getAttribute('href')).toBe('https://pay.payos.vn/web/staff-bal-70')
   })
 })

@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom'
 import { useSeasonalTheme } from '../themes/SeasonalContext'
 
-export function BrandLogo() {
+export function BrandLogo({ to = '/' }: { to?: string }) {
   const { theme } = useSeasonalTheme()
 
   return (
     <Link
-      to="/"
+      to={to}
       className="group relative inline-flex shrink-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
     >
       <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { ShieldAlert } from 'lucide-react'
+import { getDefaultHomeForRole } from '../lib/routeAccess'
 import { useAuthStore } from '../stores/authStore'
 import type { UserRole } from '../types/auth'
 
@@ -34,10 +35,10 @@ export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) 
             Tài khoản hiện tại ({user.role}) không được phép truy cập khu vực này.
           </p>
           <Link
-            to="/"
+            to={getDefaultHomeForRole(user.role)}
             className="btn-press mt-6 inline-flex h-11 items-center justify-center rounded-xl bg-[var(--color-primary)] px-5 text-sm font-semibold text-white"
           >
-            Về trang chủ
+            {getDefaultHomeForRole(user.role) === '/' ? 'Về trang chủ' : 'Về trang làm việc'}
           </Link>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
@@ -9,6 +9,7 @@ import {
   Eye,
   MapPin,
   Search,
+  Store,
   X,
 } from 'lucide-react'
 import { AdminVietQrRefundBox } from '../components/AdminVietQrRefundBox'
@@ -21,6 +22,7 @@ import {
   formatDateTimeVi,
   getCommerceErrorMessage,
   LATEST_PAYMENT_STATUS_LABELS,
+  ORDER_CHANNEL_LABELS,
   ORDER_STATUS_BADGE_CLASSES,
   ORDER_STATUS_LABELS,
   PAYMENT_METHOD_LABELS,
@@ -145,6 +147,36 @@ export function AdminOrdersPage() {
     },
   })
 
+  const confirmPosTransferMutation = useMutation({
+    mutationFn: (code: string) => orderApi.confirmPosBankTransfer(code),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['admin', 'order', updated.code], updated)
+      queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] })
+      queryClient.invalidateQueries({ queryKey: ['navigation', 'badges'] })
+      setActionErr(null)
+      setActionMsg(`Đã xác nhận chuyển khoản tại quầy cho đơn ${updated.code}.`)
+    },
+    onError: (err) => {
+      setActionMsg(null)
+      setActionErr(getCommerceErrorMessage(err, 'Không thể xác nhận chuyển khoản tại quầy.'))
+    },
+  })
+
+  const cancelPosMutation = useMutation({
+    mutationFn: (code: string) => orderApi.cancelPosOrder(code),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['admin', 'order', updated.code], updated)
+      queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] })
+      queryClient.invalidateQueries({ queryKey: ['navigation', 'badges'] })
+      setActionErr(null)
+      setActionMsg(`Đã hủy đơn chờ tại quầy ${updated.code} và hoàn trả tồn kho.`)
+    },
+    onError: (err) => {
+      setActionMsg(null)
+      setActionErr(getCommerceErrorMessage(err, 'Không thể hủy đơn chờ tại quầy.'))
+    },
+  })
+
   const orders = ordersQuery.data?.items ?? []
   const meta = ordersQuery.data?.meta
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.size)) : 1
@@ -168,10 +200,18 @@ export function AdminOrdersPage() {
           <div>
             <h1 className="text-2xl font-bold text-[#12303A]">Quản lý đơn hàng</h1>
             <p className="text-sm text-[#4A636C]">
-              Theo dõi, xử lý trạng thái vận chuyển và hoàn tiền thủ công ({currentUser?.role})
+              Theo dõi đơn online, đơn bán tại quầy và xử lý vận chuyển ({currentUser?.role})
             </p>
           </div>
         </div>
+
+        <Link
+          to="/admin/pos"
+          className="btn-press inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
+        >
+          <Store className="h-4 w-4" />
+          <span>Bán hàng tại quầy (POS)</span>
+        </Link>
       </div>
 
       {actionErr && (
@@ -259,7 +299,8 @@ export function AdminOrdersPage() {
         >
           <option value="">Tất cả phương thức</option>
           <option value="COD">COD</option>
-          <option value="PAYOS">PayOS (VietQR)</option>
+          <option value="PAYOS">Chuyển khoản / PayOS (VietQR)</option>
+          <option value="CASH">Tiền mặt tại quầy</option>
         </select>
       </section>
 
@@ -310,6 +351,11 @@ export function AdminOrdersPage() {
                       >
                         {PAYMENT_STATUS_LABELS[order.paymentStatus]}
                       </span>
+                      {order.orderChannel === 'POS' && (
+                        <span className="rounded-full bg-[#E6F4F3] px-2.5 py-0.5 text-[11px] font-bold text-[#0E7C7B]">
+                          {ORDER_CHANNEL_LABELS.POS}
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-[#4A636C]">
                       {order.receiverName} ({order.receiverPhone}) ·{' '}
@@ -498,6 +544,31 @@ export function AdminOrdersPage() {
               )}
 
               <div className="flex flex-wrap items-center gap-2.5">
+                {detail.orderChannel === 'POS' &&
+                  detail.status === 'PENDING_PAYMENT' &&
+                  detail.paymentMethod === 'PAYOS' && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={confirmPosTransferMutation.isPending}
+                        onClick={() => confirmPosTransferMutation.mutate(detail.code)}
+                        className="btn-press inline-flex h-10 items-center rounded-xl bg-[#047857] px-4 text-xs font-semibold text-white disabled:opacity-50"
+                      >
+                        {confirmPosTransferMutation.isPending
+                          ? 'Đang xác nhận...'
+                          : 'Xác nhận đã nhận chuyển khoản'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={cancelPosMutation.isPending}
+                        onClick={() => cancelPosMutation.mutate(detail.code)}
+                        className="inline-flex h-10 items-center rounded-xl border border-[#FF7A59]/40 bg-[#FFF0EB] px-4 text-xs font-semibold text-[#9A3412] disabled:opacity-50"
+                      >
+                        Hủy đơn tại quầy
+                      </button>
+                    </>
+                  )}
+
                 {nextActions.map((act) => (
                   <button
                     key={act.status}

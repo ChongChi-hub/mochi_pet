@@ -7,6 +7,8 @@ import type {
   OrderDetailResponse,
   OrderStatus,
   OrderSummaryResponse,
+  PosCheckoutRequest,
+  PosCheckoutResponse,
   RefundBankInfoRequest,
   ShipperListOrdersParams,
   ShipperOrderScope,
@@ -107,6 +109,25 @@ export const orderApi = {
     const res = await api.put<ApiResponse<OrderDetailResponse>>(
       `/admin/orders/${encodeURIComponent(code)}/status`,
       { status },
+    )
+    return res.data.data
+  },
+
+  async createPosOrder(payload: PosCheckoutRequest): Promise<PosCheckoutResponse> {
+    const res = await api.post<ApiResponse<PosCheckoutResponse>>('/admin/orders/pos', payload)
+    return res.data.data
+  },
+
+  async confirmPosBankTransfer(code: string): Promise<OrderDetailResponse> {
+    const res = await api.post<ApiResponse<OrderDetailResponse>>(
+      `/admin/orders/${encodeURIComponent(code)}/confirm-pos-transfer`,
+    )
+    return res.data.data
+  },
+
+  async cancelPosOrder(code: string): Promise<OrderDetailResponse> {
+    const res = await api.post<ApiResponse<OrderDetailResponse>>(
+      `/admin/orders/${encodeURIComponent(code)}/cancel-pos`,
     )
     return res.data.data
   },

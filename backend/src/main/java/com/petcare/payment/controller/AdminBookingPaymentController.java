@@ -14,11 +14,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Staff and admin REST endpoints for collecting remaining 70% spa booking balances.
+ * Admin and sales counter REST endpoints for collecting remaining 70% spa booking balances.
  */
 @RestController
 @RequestMapping("/api/v1/admin/bookings")
-@PreAuthorize("hasAnyRole('ADMIN', 'SALES', 'GROOMER')")
+@PreAuthorize("hasAnyRole('ADMIN', 'SALES')")
 public class AdminBookingPaymentController {
 
     private final PaymentService paymentService;

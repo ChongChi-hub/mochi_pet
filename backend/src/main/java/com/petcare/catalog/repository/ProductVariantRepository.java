@@ -43,6 +43,9 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
 
     List<ProductVariant> findByProductIdInOrderByIdAsc(Collection<Long> productIds);
 
+    @Query("SELECT v FROM ProductVariant v JOIN FETCH v.product WHERE v.id IN :ids")
+    List<ProductVariant> findWithProductByIdIn(@Param("ids") Collection<Long> ids);
+
     Optional<ProductVariant> findBySku(String sku);
 
     boolean existsBySku(String sku);

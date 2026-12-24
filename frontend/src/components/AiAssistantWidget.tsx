@@ -77,7 +77,8 @@ export function AiAssistantWidget() {
     AUTH_HIDDEN_ROUTES.has(normalizedPath) ||
     pathname.startsWith('/admin') ||
     pathname.startsWith('/staff') ||
-    pathname.startsWith('/shipper')
+    pathname.startsWith('/shipper') ||
+    Boolean(user && user.role !== 'CUSTOMER')
 
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')

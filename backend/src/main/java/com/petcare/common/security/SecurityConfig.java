@@ -105,7 +105,7 @@ public class SecurityConfig {
                                 "/api/v1/admin/orders/**"
                         ).hasAnyRole("ADMIN", "SALES")
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/bookings/*/balance-payment")
-                        .hasAnyRole("ADMIN", "SALES", "GROOMER")
+                        .hasAnyRole("ADMIN", "SALES")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/admin/bookings/*/assign")
                         .hasRole("ADMIN")
                         .requestMatchers("/api/v1/admin/bookings/**").hasAnyRole("ADMIN", "SALES")

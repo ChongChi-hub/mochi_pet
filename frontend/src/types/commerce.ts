@@ -14,7 +14,9 @@ export type OrderStatus =
 
 export type OrderPaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED'
 
-export type PaymentMethod = 'COD' | 'PAYOS'
+export type OrderChannel = 'ONLINE' | 'POS'
+
+export type PaymentMethod = 'COD' | 'PAYOS' | 'CASH'
 
 export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUND_PENDING' | 'REFUNDED'
 
@@ -45,7 +47,13 @@ export const PAYMENT_STATUS_LABELS: Record<OrderPaymentStatus, string> = {
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   COD: 'Thanh toán khi nhận hàng (COD)',
-  PAYOS: 'Thanh toán PayOS (VietQR)',
+  PAYOS: 'Chuyển khoản / PayOS (VietQR)',
+  CASH: 'Tiền mặt tại quầy',
+}
+
+export const ORDER_CHANNEL_LABELS: Record<OrderChannel, string> = {
+  ONLINE: 'Đơn giao online',
+  POS: 'Mua tại quầy',
 }
 
 export const LATEST_PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
@@ -167,6 +175,7 @@ export interface OrderSummaryResponse {
   shipperLng?: number | null
   shipperLocationUpdatedAt?: string | null
   voucherCode?: string | null
+  orderChannel?: OrderChannel
   createdAt: string
 }
 
@@ -233,9 +242,33 @@ export interface OrderDetailResponse {
   shipperLng?: number | null
   shipperLocationUpdatedAt?: string | null
   voucherCode?: string | null
+  orderChannel?: OrderChannel
   items: OrderItemResponse[]
   createdAt: string
   updatedAt: string
+}
+
+export interface PosCheckoutItemRequest {
+  variantId: number
+  quantity: number
+}
+
+export interface PosCheckoutRequest {
+  items: PosCheckoutItemRequest[]
+  paymentMethod: 'CASH' | 'PAYOS'
+  customerName?: string
+  customerPhone?: string
+  branchId?: number | null
+  voucherCode?: string | null
+  note?: string
+}
+
+export interface PosCheckoutResponse {
+  order: OrderDetailResponse
+  paymentUrl: string | null
+  qrCode: string | null
+  txnRef: string | null
+  payosLinkAvailable: boolean
 }
 
 export type ShipperOrderScope = 'AVAILABLE' | 'MINE'

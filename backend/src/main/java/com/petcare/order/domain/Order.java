@@ -120,6 +120,10 @@ public class Order {
     @Column(name = "voucher_code", length = 40)
     private String voucherCode;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "order_channel", nullable = false, length = 20)
+    private OrderChannel orderChannel = OrderChannel.ONLINE;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -134,6 +138,9 @@ public class Order {
         }
         if (deliveryAttemptCount == null) {
             deliveryAttemptCount = 0;
+        }
+        if (orderChannel == null) {
+            orderChannel = OrderChannel.ONLINE;
         }
         if (createdAt == null) {
             createdAt = now;
@@ -374,6 +381,14 @@ public class Order {
 
     public void setVoucherCode(String voucherCode) {
         this.voucherCode = voucherCode;
+    }
+
+    public OrderChannel getOrderChannel() {
+        return orderChannel != null ? orderChannel : OrderChannel.ONLINE;
+    }
+
+    public void setOrderChannel(OrderChannel orderChannel) {
+        this.orderChannel = orderChannel != null ? orderChannel : OrderChannel.ONLINE;
     }
 
     public Instant getCreatedAt() {

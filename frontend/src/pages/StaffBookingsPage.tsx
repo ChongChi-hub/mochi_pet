@@ -5,7 +5,7 @@ import {
   CalendarCheck,
   CheckCircle2,
   ClipboardList,
-  ExternalLink,
+  CreditCard,
   ImagePlus,
   PawPrint,
   Play,
@@ -18,7 +18,6 @@ import { SpaProgressTimeline } from '../components/SpaProgressTimeline'
 import { useWebSocket, useWebSocketSubscription } from '../contexts/WebSocketContext'
 import { getApiErrorMessage } from '../lib/api'
 import { bookingApi } from '../lib/bookingApi'
-import { paymentApi } from '../lib/paymentApi'
 import { petApi } from '../lib/petApi'
 import { uploadApi } from '../lib/uploadApi'
 import { useAuthStore } from '../stores/authStore'
@@ -68,10 +67,6 @@ export function StaffBookingsPage() {
   const [progressMediaUrl, setProgressMediaUrl] = useState('')
   const [photoUploading, setPhotoUploading] = useState(false)
   const [photoUploadErr, setPhotoUploadErr] = useState<string | null>(null)
-  const [balancePayosInfo, setBalancePayosInfo] = useState<{
-    code: string
-    url: string
-  } | null>(null)
   const [actionMsg, setActionMsg] = useState<string | null>(null)
   const [actionErr, setActionErr] = useState<string | null>(null)
 
@@ -203,38 +198,16 @@ export function StaffBookingsPage() {
     },
   })
 
-  const balanceMutation = useMutation({
-    mutationFn: ({ code, provider }: { code: string; provider: 'CASH' | 'PAYOS' }) =>
-      paymentApi.recordBookingBalancePayment(code, provider),
-    onSuccess: (res, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['staff', 'bookings'] })
-      queryClient.invalidateQueries({ queryKey: ['staff-booking', variables.code] })
-      queryClient.invalidateQueries({ queryKey: ['admin', 'bookings'] })
-      queryClient.invalidateQueries({ queryKey: ['admin', 'booking', variables.code] })
-      setActionErr(null)
-      if (variables.provider === 'PAYOS' && res.paymentUrl) {
-        setBalancePayosInfo({ code: variables.code, url: res.paymentUrl })
-        setActionMsg(
-          `Đã tạo liên kết thanh toán PayOS 70% còn lại cho lịch ${variables.code}.`,
-        )
-      } else {
-        setBalancePayosInfo(null)
-        setActionMsg(
-          `Đã thu đủ 70% tiền mặt (${formatVnd(res.payment.amount)}) cho lịch ${variables.code}.`,
-        )
-      }
-    },
-    onError: (err) => {
-      setActionMsg(null)
-      setActionErr(getBookingErrorMessage(err, 'Không thể thu nốt 70% còn lại.'))
-    },
-  })
-
   const todayBookings = todayQuery.data ?? []
   const listBookings = listQuery.data?.items ?? []
   const meta = listQuery.data?.meta
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.size)) : 1
   const groomers = groomersQuery.data ?? []
+  const todayWaitingStartCount = todayBookings.filter((b) => b.status === 'CHECKED_IN').length
+  const todayInProgressCount = todayBookings.filter((b) => b.status === 'IN_PROGRESS').length
+  const todayWaitingCounterPayCount = todayBookings.filter(
+    (b) => BALANCE_ELIGIBLE_STATUSES.has(b.status) && b.totalAmount > b.paidAmount,
+  ).length
 
   const selectedBooking = useMemo(() => {
     if (!selectedCode) {
@@ -313,7 +286,7 @@ export function StaffBookingsPage() {
 
   const renderBookingCard = (bk: BookingSummary) => {
     const remainingAmount = Math.max(0, bk.totalAmount - bk.paidAmount)
-    const canCollectBalance =
+    const needsCounterPayment =
       remainingAmount > 0 && BALANCE_ELIGIBLE_STATUSES.has(bk.status)
     const canStart = bk.status === 'CHECKED_IN'
     const isInProgress = bk.status === 'IN_PROGRESS'
@@ -334,6 +307,11 @@ export function StaffBookingsPage() {
               >
                 {BOOKING_STATUS_LABELS[bk.status]}
               </span>
+              {remainingAmount === 0 && (
+                <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-bold text-[#047857]">
+                  Quầy đã thu đủ 100%
+                </span>
+              )}
             </div>
             <p className="text-xs text-[#4A636C]">
               <strong>{bk.serviceName}</strong> ({SERVICE_TYPE_LABELS[bk.serviceType]}) · Bé{' '}
@@ -391,27 +369,6 @@ export function StaffBookingsPage() {
               </button>
             )}
 
-            {canCollectBalance && (
-              <>
-                <button
-                  type="button"
-                  disabled={balanceMutation.isPending}
-                  onClick={() => balanceMutation.mutate({ code: bk.code, provider: 'CASH' })}
-                  className="btn-press inline-flex h-9 items-center rounded-xl bg-[#047857] px-3.5 text-xs font-semibold text-white disabled:opacity-50"
-                >
-                  Thu nốt 70% (Tiền mặt)
-                </button>
-                <button
-                  type="button"
-                  disabled={balanceMutation.isPending}
-                  onClick={() => balanceMutation.mutate({ code: bk.code, provider: 'PAYOS' })}
-                  className="inline-flex h-9 items-center rounded-xl border border-[var(--color-primary)] px-3.5 text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-surface)] disabled:opacity-50"
-                >
-                  Thu nốt 70% (PayOS)
-                </button>
-              </>
-            )}
-
             {isInProgress && (
               <button
                 type="button"
@@ -426,25 +383,14 @@ export function StaffBookingsPage() {
           </div>
         </div>
 
-        {isInProgress && remainingAmount > 0 && (
-          <p className="rounded-xl bg-[#FFF7E0] px-3 py-2 text-xs font-medium text-[#9A6B00]">
-            Cần thu đủ 70% số tiền còn lại ({formatVnd(remainingAmount)}) trước khi hoàn thành dịch
-            vụ.
-          </p>
-        )}
-
-        {balancePayosInfo && balancePayosInfo.code === bk.code && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--color-surface-alt)] px-3 py-2 text-xs">
-            <span className="font-semibold text-[#12303A]">Link thanh toán PayOS 70%:</span>
-            <a
-              href={balancePayosInfo.url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 font-bold text-[var(--color-primary)] underline"
-            >
-              <span>Mở cổng PayOS</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+        {needsCounterPayment && (
+          <div className="flex items-start gap-2 rounded-xl border border-[#F59E0B]/35 bg-[#FFF7E0] px-3.5 py-2.5 text-xs font-medium text-[#9A6B00]">
+            <CreditCard className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              <strong>Thanh toán tại quầy:</strong> Còn lại{' '}
+              <strong>{formatVnd(remainingAmount)}</strong>. Vui lòng hướng dẫn khách hàng ra quầy
+              để nhân viên Sale thu tiền dịch vụ.
+            </span>
           </div>
         )}
       </article>
@@ -493,6 +439,27 @@ export function StaffBookingsPage() {
           </select>
         )}
       </div>
+
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-[#12303A]/10 bg-white p-4">
+          <p className="text-xs font-semibold text-[#4A636C]">Lịch hôm nay</p>
+          <p className="mt-1 text-2xl font-bold text-[#12303A]">{todayBookings.length}</p>
+        </div>
+        <div className="rounded-2xl border border-[#12303A]/10 bg-white p-4">
+          <p className="text-xs font-semibold text-[#4A636C]">Chờ bắt đầu</p>
+          <p className="mt-1 text-2xl font-bold text-[var(--color-primary)]">
+            {todayWaitingStartCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#12303A]/10 bg-white p-4">
+          <p className="text-xs font-semibold text-[#4A636C]">Đang thực hiện</p>
+          <p className="mt-1 text-2xl font-bold text-[#0E7C7B]">{todayInProgressCount}</p>
+        </div>
+        <div className="rounded-2xl border border-[#F59E0B]/30 bg-[#FFF7E0]/60 p-4">
+          <p className="text-xs font-semibold text-[#9A6B00]">Chờ quầy Sale thu tiền</p>
+          <p className="mt-1 text-2xl font-bold text-[#9A6B00]">{todayWaitingCounterPayCount}</p>
+        </div>
+      </section>
 
       {actionErr && (
         <div

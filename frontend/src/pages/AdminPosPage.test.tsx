@@ -1,0 +1,239 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { adminCatalogApi } from '../lib/adminCatalogApi'
+import { branchApi } from '../lib/branchApi'
+import { catalogApi } from '../lib/catalogApi'
+import { orderApi } from '../lib/orderApi'
+import { voucherApi } from '../lib/voucherApi'
+import { useAuthStore } from '../stores/authStore'
+import type { AdminProductResponse, CategoryResponse } from '../types/catalog'
+import type { OrderDetailResponse } from '../types/commerce'
+import { AdminPosPage } from './AdminPosPage'
+
+const SAMPLE_CATEGORIES: CategoryResponse[] = [
+  { id: 1, name: 'Thức ăn hạt', slug: 'thuc-an-hat', parentId: null, children: [] },
+]
+
+const SAMPLE_PRODUCTS: AdminProductResponse[] = [
+  {
+    id: 101,
+    name: 'Hạt Royal Canin Poodle',
+    slug: 'hat-royal-canin-poodle',
+    description: null,
+    categoryId: 1,
+    categoryName: 'Thức ăn hạt',
+    categorySlug: 'thuc-an-hat',
+    brandId: 1,
+    brandName: 'Royal Canin',
+    brandLogoUrl: null,
+    targetSpecies: 'DOG',
+    targetAgeGroup: 'ADULT',
+    isConsumable: true,
+    allergenTags: [],
+    ingredients: null,
+    minPrice: 180000,
+    maxPrice: 180000,
+    status: 'ACTIVE',
+    totalStock: 12,
+    thumbnailUrl: null,
+    images: [],
+    variants: [
+      {
+        id: 501,
+        name: 'Túi 1.5kg',
+        sku: 'RC-POODLE-15',
+        price: 180000,
+        stockQty: 12,
+      },
+    ],
+    createdAt: '2026-12-20T00:00:00Z',
+  },
+]
+
+const BASE_POS_ORDER: OrderDetailResponse = {
+  id: 901,
+  code: 'ORD-20261224-POS1',
+  status: 'COMPLETED',
+  paymentMethod: 'CASH',
+  paymentStatus: 'PAID',
+  subtotal: 360000,
+  shippingFee: 0,
+  discount: 0,
+  total: 360000,
+  receiverName: 'Khách lẻ tại quầy',
+  receiverPhone: 'Tại quầy',
+  shippingAddress: 'Mua trực tiếp tại quầy Mochi Pet',
+  note: null,
+  canCancel: false,
+  latestPaymentId: 77,
+  latestPaymentTxnRef: 'POS-ORD-20261224-POS1-ABCD',
+  latestPaymentStatus: 'SUCCESS',
+  orderChannel: 'POS',
+  items: [
+    {
+      id: 1,
+      variantId: 501,
+      productName: 'Hạt Royal Canin Poodle',
+      variantName: 'Túi 1.5kg',
+      sku: 'RC-POODLE-15',
+      unitPrice: 180000,
+      quantity: 2,
+      lineTotal: 360000,
+    },
+  ],
+  createdAt: '2026-12-24T06:00:00Z',
+  updatedAt: '2026-12-24T06:00:00Z',
+}
+
+function renderPosPage() {
+  useAuthStore.getState().setAuth({
+    accessToken: 'jwt-sales',
+    refreshToken: 'rt-sales',
+    expiresInSeconds: 900,
+    user: {
+      id: 7,
+      email: 'sales@mochipet.local',
+      fullName: 'Nhân viên Quầy',
+      phone: null,
+      avatarUrl: null,
+      role: 'SALES',
+      status: 'ACTIVE',
+    },
+  })
+
+  vi.spyOn(catalogApi, 'listCategories').mockResolvedValue(SAMPLE_CATEGORIES)
+  vi.spyOn(adminCatalogApi, 'listProducts').mockResolvedValue({
+    items: SAMPLE_PRODUCTS,
+    meta: { page: 0, size: 100, total: 1 },
+  })
+  vi.spyOn(branchApi, 'listPublicBranches').mockResolvedValue([
+    {
+      id: 1,
+      name: 'Mochi Pet Quận 1',
+      isHeadquarters: true,
+      address: '123 Lê Lợi, Q1, TP.HCM',
+      phone: '0901234567',
+      latitude: 10.77,
+      longitude: 106.7,
+      isActive: true,
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:00Z',
+    },
+  ])
+  vi.spyOn(voucherApi, 'listAvailableVouchers').mockResolvedValue([])
+
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <AdminPosPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('AdminPosPage', () => {
+  afterEach(() => {
+    cleanup()
+    useAuthStore.getState().clearAuth()
+    vi.restoreAllMocks()
+  })
+
+  it('creates CASH POS order, calculates change, and shows completed receipt', async () => {
+    const posSpy = vi.spyOn(orderApi, 'createPosOrder').mockResolvedValueOnce({
+      order: BASE_POS_ORDER,
+      paymentUrl: null,
+      qrCode: null,
+      txnRef: 'POS-ORD-20261224-POS1-ABCD',
+      payosLinkAvailable: false,
+    })
+
+    renderPosPage()
+
+    const variantBtn = await screen.findByRole('button', { name: /Túi 1\.5kg/i })
+    fireEvent.click(variantBtn)
+    fireEvent.click(variantBtn)
+
+    fireEvent.change(screen.getByLabelText(/Tiền khách đưa/i), {
+      target: { value: '500000' },
+    })
+    expect(screen.getByText(/Tiền thối lại/i)).toBeTruthy()
+    expect(screen.getByText(/140\.000/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Thu tiền mặt & Hoàn tất đơn/i }))
+
+    await waitFor(() => {
+      expect(posSpy).toHaveBeenCalledWith({
+        items: [{ variantId: 501, quantity: 2 }],
+        paymentMethod: 'CASH',
+        customerName: undefined,
+        customerPhone: undefined,
+        branchId: 1,
+        voucherCode: undefined,
+        note: undefined,
+      })
+    })
+
+    const receiptSection = await screen.findByRole('region', {
+      name: 'Hóa đơn vừa thanh toán',
+    })
+    expect(receiptSection.textContent).toContain('ORD-20261224-POS1')
+    expect(receiptSection.textContent).toContain('Tiền mặt tại quầy')
+  })
+
+  it('creates PAYOS bank-transfer POS order and allows Sale to confirm transfer at counter', async () => {
+    const pendingOrder: OrderDetailResponse = {
+      ...BASE_POS_ORDER,
+      code: 'ORD-20261224-POS2',
+      status: 'PENDING_PAYMENT',
+      paymentMethod: 'PAYOS',
+      paymentStatus: 'PENDING',
+      latestPaymentStatus: 'PENDING',
+    }
+    const posSpy = vi.spyOn(orderApi, 'createPosOrder').mockResolvedValueOnce({
+      order: pendingOrder,
+      paymentUrl: 'https://pay.payos.vn/web/pos-ck',
+      qrCode: '00020101...',
+      txnRef: '17350000123',
+      payosLinkAvailable: true,
+    })
+    const confirmSpy = vi.spyOn(orderApi, 'confirmPosBankTransfer').mockResolvedValueOnce({
+      ...pendingOrder,
+      status: 'COMPLETED',
+      paymentStatus: 'PAID',
+      latestPaymentStatus: 'SUCCESS',
+    })
+
+    renderPosPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Túi 1\.5kg/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Chuyển khoản/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Tạo đơn chuyển khoản/i }))
+
+    await waitFor(() => {
+      expect(posSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ paymentMethod: 'PAYOS' }),
+      )
+    })
+
+    expect(await screen.findByText(/Chờ chuyển khoản đơn/i)).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Mở cổng QR PayOS/i }).getAttribute('href')).toBe(
+      'https://pay.payos.vn/web/pos-ck',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận đã nhận chuyển khoản/i }))
+
+    await waitFor(() => {
+      expect(confirmSpy).toHaveBeenCalledWith('ORD-20261224-POS2')
+    })
+    const receiptSection = await screen.findByRole('region', {
+      name: 'Hóa đơn vừa thanh toán',
+    })
+    expect(receiptSection.textContent).toContain('ORD-20261224-POS2')
+  })
+})
