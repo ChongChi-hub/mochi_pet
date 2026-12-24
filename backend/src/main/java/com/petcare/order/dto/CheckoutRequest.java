@@ -28,7 +28,9 @@ public record CheckoutRequest(
         @DecimalMax(value = "180.0", message = "Kinh độ phải nằm trong khoảng -180 đến 180")
         Double shippingLongitude,
         @Size(max = 40, message = "Mã giảm giá không được vượt quá 40 ký tự")
-        String voucherCode
+        String voucherCode,
+        @Size(max = 40, message = "Mã giảm phí vận chuyển không được vượt quá 40 ký tự")
+        String shippingVoucherCode
 ) {
     public CheckoutRequest(
             Long addressId,
@@ -38,6 +40,31 @@ public record CheckoutRequest(
             PaymentMethod paymentMethod,
             String note
     ) {
-        this(addressId, receiverName, receiverPhone, shippingAddress, paymentMethod, note, null, null, null);
+        this(addressId, receiverName, receiverPhone, shippingAddress, paymentMethod, note, null, null, null, null);
+    }
+
+    public CheckoutRequest(
+            Long addressId,
+            String receiverName,
+            String receiverPhone,
+            String shippingAddress,
+            PaymentMethod paymentMethod,
+            String note,
+            Double shippingLatitude,
+            Double shippingLongitude,
+            String voucherCode
+    ) {
+        this(
+                addressId,
+                receiverName,
+                receiverPhone,
+                shippingAddress,
+                paymentMethod,
+                note,
+                shippingLatitude,
+                shippingLongitude,
+                voucherCode,
+                null
+        );
     }
 }

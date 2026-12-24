@@ -5,5 +5,6 @@ package com.petcare.voucher.domain;
  */
 public enum VoucherDiscountType {
     PERCENT,
-    FIXED
+    FIXED,
+    FREE_SHIP
 }

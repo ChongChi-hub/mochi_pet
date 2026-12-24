@@ -261,6 +261,7 @@ describe('OrderDetailPage refund bank flow', () => {
       orderCode: 'MP20261223SHIP1',
       latitude: 10.78123,
       longitude: 106.70456,
+      currentRoad: 'Đường Lê Lợi, Phường Bến Nghé, Quận 1',
       updatedAt: '2026-12-23T09:15:00Z',
     }
     act(() => {
@@ -268,5 +269,7 @@ describe('OrderDetailPage refund bank flow', () => {
     })
 
     expect(await screen.findByText(/Vị trí Shipper: 10\.78123, 106\.70456/)).toBeTruthy()
+    const roadBanner = await screen.findByTestId('shipper-current-road-banner')
+    expect(roadBanner.textContent).toContain('Đường Lê Lợi, Phường Bến Nghé, Quận 1')
   })
 })

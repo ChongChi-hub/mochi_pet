@@ -199,7 +199,10 @@ public class AiGroundingService {
             sb.append("- Hiện chưa có mã giảm giá đang mở.\n");
         } else {
             for (VoucherResponse v : snapshot.vouchers()) {
-                sb.append("- ").append(v.code()).append(": ").append(v.name())
+                String scopeLabel = v.voucherScope() == com.petcare.voucher.domain.VoucherScope.SHIPPING
+                        ? "[Mã vận chuyển]"
+                        : "[Giảm giá đơn]";
+                sb.append("- ").append(v.code()).append(" ").append(scopeLabel).append(": ").append(v.name())
                         .append(" (còn ").append(v.remainingCount()).append(" lượt)\n");
             }
         }
@@ -394,9 +397,13 @@ public class AiGroundingService {
                 reply.append("Hiện chưa có mã giảm giá nào đang mở.");
             } else {
                 reply.append("Các mã giảm giá đang áp dụng tại Mochi Pet:\n");
-                snapshot.vouchers().stream().limit(4).forEach(v ->
-                        reply.append("• ").append(v.code()).append(" — ").append(v.name())
-                                .append(" (còn ").append(v.remainingCount()).append(" lượt)\n"));
+                snapshot.vouchers().stream().limit(4).forEach(v -> {
+                    String scopeLabel = v.voucherScope() == com.petcare.voucher.domain.VoucherScope.SHIPPING
+                            ? "Phí vận chuyển"
+                            : "Đơn hàng";
+                    reply.append("• ").append(v.code()).append(" [").append(scopeLabel).append("] — ").append(v.name())
+                            .append(" (còn ").append(v.remainingCount()).append(" lượt)\n");
+                });
             }
             return reply.toString().trim();
         }

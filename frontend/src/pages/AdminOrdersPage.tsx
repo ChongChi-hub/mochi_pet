@@ -305,6 +305,17 @@ export function AdminOrdersPage() {
         </select>
       </section>
 
+      {/* Preparation Highlight Legend */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FCA5A5]/60 bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#991B1B]">
+        <span className="font-semibold">
+          Các đơn hàng tô nền đỏ nhạt là đơn mới / đang xử lý chưa chuẩn bị hàng xong.
+        </span>
+        <span className="font-bold">
+          {orders.filter((o) => o.status === 'CONFIRMED' || o.status === 'PROCESSING').length} đơn
+          trong trang này cần chuẩn bị
+        </span>
+      </div>
+
       {/* Order List */}
       {ordersQuery.isLoading ? (
         <div className="rounded-3xl border border-[#12303A]/10 bg-[var(--color-surface-alt)] p-10 text-center text-sm font-semibold text-[#4A636C]">
@@ -325,11 +336,20 @@ export function AdminOrdersPage() {
         <div className="space-y-3">
           {orders.map((order) => {
             const selected = selectedCode === order.code
+            const needsPreparation =
+              order.status === 'CONFIRMED' || order.status === 'PROCESSING'
             return (
               <article
                 key={order.id}
-                className={`rounded-3xl border bg-white p-5 shadow-xs transition-colors ${
-                  selected ? 'border-[var(--color-primary)] ring-1 ring-[var(--color-primary)]' : 'border-[#12303A]/10'
+                data-needs-preparation={needsPreparation ? 'true' : 'false'}
+                className={`rounded-3xl border p-5 shadow-xs transition-colors ${
+                  needsPreparation
+                    ? selected
+                      ? 'border-[#DC2626] bg-[#FEF2F2] ring-2 ring-[#DC2626]/40'
+                      : 'border-[#FCA5A5] bg-[#FEF2F2]'
+                    : selected
+                      ? 'border-[var(--color-primary)] bg-white ring-1 ring-[var(--color-primary)]'
+                      : 'border-[#12303A]/10 bg-white'
                 }`}
               >
                 <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
@@ -338,6 +358,16 @@ export function AdminOrdersPage() {
                       <span className="font-mono text-sm font-bold text-[#12303A]">
                         {order.code}
                       </span>
+                      {order.status === 'CONFIRMED' && (
+                        <span className="rounded-full bg-[#FEE2E2] px-2.5 py-0.5 text-[11px] font-bold text-[#B91C1C]">
+                          Cần chuẩn bị hàng
+                        </span>
+                      )}
+                      {order.status === 'PROCESSING' && (
+                        <span className="rounded-full bg-[#FFEDD5] px-2.5 py-0.5 text-[11px] font-bold text-[#C2410C]">
+                          Đang chuẩn bị (chưa xong)
+                        </span>
+                      )}
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                           ORDER_STATUS_BADGE_CLASSES[order.status]
@@ -497,6 +527,17 @@ export function AdminOrdersPage() {
                         </span>
                         <span className="font-semibold text-[#0E7C7B]">
                           -{formatVnd(detail.discount)}
+                        </span>
+                      </div>
+                    )}
+                    {(detail.shippingDiscount ?? 0) > 0 && (
+                      <div className="flex justify-between text-[#4A636C]">
+                        <span>
+                          Giảm phí vận chuyển
+                          {detail.shippingVoucherCode ? ` (${detail.shippingVoucherCode})` : ''}
+                        </span>
+                        <span className="font-semibold text-[#0E7C7B]">
+                          -{formatVnd(detail.shippingDiscount ?? 0)}
                         </span>
                       </div>
                     )}

@@ -43,6 +43,10 @@ import com.petcare.user.domain.UserRole;
 import com.petcare.user.domain.UserStatus;
 import com.petcare.user.repository.AddressRepository;
 import com.petcare.user.repository.UserRepository;
+import com.petcare.voucher.domain.Voucher;
+import com.petcare.voucher.domain.VoucherDiscountType;
+import com.petcare.voucher.domain.VoucherScope;
+import com.petcare.voucher.repository.VoucherRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -121,10 +125,14 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
     private NotificationRepository notificationRepository;
 
     @Autowired
+    private VoucherRepository voucherRepository;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     private final List<Long> createdUserIds = new ArrayList<>();
     private final List<Long> createdProductIds = new ArrayList<>();
+    private final List<Long> createdVoucherIds = new ArrayList<>();
 
     @AfterEach
     void cleanUpTestData() {
@@ -164,6 +172,11 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
             String placeholders = placeholders(createdUserIds.size());
             jdbcTemplate.update("DELETE FROM users WHERE id IN (" + placeholders + ")", createdUserIds.toArray());
             createdUserIds.clear();
+        }
+        if (!createdVoucherIds.isEmpty()) {
+            String placeholders = placeholders(createdVoucherIds.size());
+            jdbcTemplate.update("DELETE FROM vouchers WHERE id IN (" + placeholders + ")", createdVoucherIds.toArray());
+            createdVoucherIds.clear();
         }
     }
 
@@ -1247,6 +1260,140 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("CANCELLED"));
         assertThat(productVariantRepository.findById(variant.getId()).orElseThrow().getStockQty()).isEqualTo(6);
+    }
+
+    @Test
+    void checkout_stacksOrderAndShippingVouchersReleasesBothOnCancelAndSavesShipperRoad() throws Exception {
+        TestUser customer = createTestUser("dualv.cust", UserRole.CUSTOMER);
+        TestUser shipper = createTestUser("dualv.shipper", UserRole.SHIPPER);
+        TestUser admin = createTestUser("dualv.admin", UserRole.ADMIN);
+
+        Product product = createTestProduct("Hạt dinh dưỡng Mochi", ProductStatus.ACTIVE, null);
+        ProductVariant variant = createVariant(product, "1.5kg", 300_000L, 5);
+        addCartItem(customer, variant.getId(), 1);
+
+        Instant now = Instant.now();
+        Voucher orderVoucher = new Voucher();
+        orderVoucher.setCode("ORDER50K");
+        orderVoucher.setName("Giảm 50k đơn hàng");
+        orderVoucher.setVoucherScope(VoucherScope.ORDER);
+        orderVoucher.setDiscountType(VoucherDiscountType.FIXED);
+        orderVoucher.setDiscountValue(50_000L);
+        orderVoucher.setMinOrderAmount(200_000L);
+        orderVoucher.setUsageLimit(5);
+        orderVoucher.setUsedCount(0);
+        orderVoucher.setStartsAt(now.minus(1, ChronoUnit.HOURS));
+        orderVoucher.setEndsAt(now.plus(7, ChronoUnit.DAYS));
+        orderVoucher.setActive(true);
+        orderVoucher = voucherRepository.saveAndFlush(orderVoucher);
+        createdVoucherIds.add(orderVoucher.getId());
+
+        Voucher shipVoucher = new Voucher();
+        shipVoucher.setCode("FREESHIPALL");
+        shipVoucher.setName("Miễn phí vận chuyển");
+        shipVoucher.setVoucherScope(VoucherScope.SHIPPING);
+        shipVoucher.setDiscountType(VoucherDiscountType.FREE_SHIP);
+        shipVoucher.setDiscountValue(0L);
+        shipVoucher.setMinOrderAmount(200_000L);
+        shipVoucher.setUsageLimit(5);
+        shipVoucher.setUsedCount(0);
+        shipVoucher.setStartsAt(now.minus(1, ChronoUnit.HOURS));
+        shipVoucher.setEndsAt(now.plus(7, ChronoUnit.DAYS));
+        shipVoucher.setActive(true);
+        shipVoucher = voucherRepository.saveAndFlush(shipVoucher);
+        createdVoucherIds.add(shipVoucher.getId());
+
+        // Passing shipping voucher in order voucherCode slot -> 400 VALIDATION_ERROR
+        mockMvc.perform(post(ORDERS_ENDPOINT + "/checkout")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "receiverName", "Khách Dual",
+                                "receiverPhone", "0905556667",
+                                "shippingAddress", "12 Nguyễn Huệ, Quận 1, TP.HCM",
+                                "paymentMethod", "COD",
+                                "voucherCode", "FREESHIPALL"
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        // Checkout with BOTH ORDER50K + FREESHIPALL (subtotal=300k, shippingFee=30k -> discount=50k, shippingDiscount=30k -> total=250k)
+        MvcResult checkoutResult = mockMvc.perform(post(ORDERS_ENDPOINT + "/checkout")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "receiverName", "Khách Dual",
+                                "receiverPhone", "0905556667",
+                                "shippingAddress", "12 Nguyễn Huệ, Quận 1, TP.HCM",
+                                "paymentMethod", "COD",
+                                "voucherCode", "ORDER50K",
+                                "shippingVoucherCode", "FREESHIPALL"
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.subtotal").value(300_000L))
+                .andExpect(jsonPath("$.data.shippingFee").value(30_000L))
+                .andExpect(jsonPath("$.data.discount").value(50_000L))
+                .andExpect(jsonPath("$.data.shippingDiscount").value(30_000L))
+                .andExpect(jsonPath("$.data.voucherCode").value("ORDER50K"))
+                .andExpect(jsonPath("$.data.shippingVoucherCode").value("FREESHIPALL"))
+                .andExpect(jsonPath("$.data.total").value(250_000L))
+                .andReturn();
+
+        String orderCode = readData(checkoutResult).path("code").asText();
+        assertThat(voucherRepository.findById(orderVoucher.getId()).orElseThrow().getUsedCount()).isEqualTo(1);
+        assertThat(voucherRepository.findById(shipVoucher.getId()).orElseThrow().getUsedCount()).isEqualTo(1);
+
+        // Advance order to READY_FOR_SHIPPING, shipper accepts and updates GPS + currentRoad
+        mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + orderCode + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "PROCESSING"))))
+                .andExpect(status().isOk());
+        mockMvc.perform(put(ADMIN_ORDERS_ENDPOINT + "/" + orderCode + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "READY_FOR_SHIPPING"))))
+                .andExpect(status().isOk());
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + orderCode + "/accept")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post(SHIPPER_ORDERS_ENDPOINT + "/" + orderCode + "/location")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(shipper))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "latitude", 10.776889,
+                                "longitude", 106.700806,
+                                "currentRoad", "Đường Lê Lợi, Phường Bến Nghé, Quận 1"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.shipperCurrentRoad").value("Đường Lê Lợi, Phường Bến Nghé, Quận 1"));
+
+        // Second order using same vouchers then cancelled -> both voucher counts restored
+        addCartItem(customer, variant.getId(), 1);
+        MvcResult cancelCheckout = mockMvc.perform(post(ORDERS_ENDPOINT + "/checkout")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "receiverName", "Khách Hủy",
+                                "receiverPhone", "0905556668",
+                                "shippingAddress", "14 Lê Lợi, Quận 1, TP.HCM",
+                                "paymentMethod", "COD",
+                                "voucherCode", "ORDER50K",
+                                "shippingVoucherCode", "FREESHIPALL"
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String cancelCode = readData(cancelCheckout).path("code").asText();
+        assertThat(voucherRepository.findById(orderVoucher.getId()).orElseThrow().getUsedCount()).isEqualTo(2);
+        assertThat(voucherRepository.findById(shipVoucher.getId()).orElseThrow().getUsedCount()).isEqualTo(2);
+
+        mockMvc.perform(post(ORDERS_ENDPOINT + "/" + cancelCode + "/cancel")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"));
+        assertThat(voucherRepository.findById(orderVoucher.getId()).orElseThrow().getUsedCount()).isEqualTo(1);
+        assertThat(voucherRepository.findById(shipVoucher.getId()).orElseThrow().getUsedCount()).isEqualTo(1);
     }
 
     private Address createAddress(User user, String receiverName, String phone) {

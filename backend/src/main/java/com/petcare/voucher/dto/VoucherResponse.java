@@ -3,16 +3,18 @@ package com.petcare.voucher.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.petcare.voucher.domain.Voucher;
 import com.petcare.voucher.domain.VoucherDiscountType;
+import com.petcare.voucher.domain.VoucherScope;
 import java.time.Instant;
 
 /**
- * Voucher API representation including remaining redemption count.
+ * Voucher API representation including scope, discount rules, and remaining redemption count.
  */
 public record VoucherResponse(
         Long id,
         String code,
         String name,
         String description,
+        VoucherScope voucherScope,
         VoucherDiscountType discountType,
         Long discountValue,
         Long maxDiscountAmount,
@@ -33,6 +35,7 @@ public record VoucherResponse(
                 voucher.getCode(),
                 voucher.getName(),
                 voucher.getDescription(),
+                voucher.getVoucherScope(),
                 voucher.getDiscountType(),
                 voucher.getDiscountValue(),
                 voucher.getMaxDiscountAmount(),

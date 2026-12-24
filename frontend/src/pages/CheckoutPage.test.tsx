@@ -391,4 +391,108 @@ describe('CheckoutPage & PayosReturnPage', () => {
     expect(await screen.findByText(/Hiện chưa có phiếu giảm giá công khai nào đang mở\./i)).toBeTruthy()
     expect(await screen.findByText('282.000 ₫')).toBeTruthy()
   })
+
+  it('stacks 1 ORDER voucher and 1 SHIPPING voucher simultaneously on CheckoutPage', async () => {
+    setCustomerAuth()
+    vi.spyOn(cartApi, 'getCart').mockResolvedValueOnce(SAMPLE_CART_UNDER_500K)
+    vi.spyOn(userApi, 'listAddresses').mockResolvedValueOnce(SAMPLE_ADDRESSES)
+    vi.spyOn(voucherApi, 'listAvailableVouchers').mockResolvedValueOnce([
+      {
+        id: 21,
+        code: 'ORD40K',
+        name: 'Giảm 40k đơn hàng',
+        description: null,
+        voucherScope: 'ORDER',
+        discountType: 'FIXED',
+        discountValue: 40000,
+        maxDiscountAmount: null,
+        minOrderAmount: 100000,
+        usageLimit: 50,
+        usedCount: 0,
+        remainingCount: 50,
+        startsAt: '2026-12-01T00:00:00Z',
+        endsAt: '2026-12-31T23:59:59Z',
+        isActive: true,
+        createdAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      {
+        id: 22,
+        code: 'FREESHIP200',
+        name: 'Miễn phí vận chuyển',
+        description: null,
+        voucherScope: 'SHIPPING',
+        discountType: 'FREE_SHIP',
+        discountValue: 0,
+        maxDiscountAmount: null,
+        minOrderAmount: 200000,
+        usageLimit: 50,
+        usedCount: 0,
+        remainingCount: 50,
+        startsAt: '2026-12-01T00:00:00Z',
+        endsAt: '2026-12-31T23:59:59Z',
+        isActive: true,
+        createdAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+    ])
+
+    const previewSpy = vi
+      .spyOn(voucherApi, 'previewVoucher')
+      .mockResolvedValueOnce({
+        code: 'ORD40K',
+        name: 'Giảm 40k đơn hàng',
+        voucherScope: 'ORDER',
+        discountType: 'FIXED',
+        discountAmount: 40000,
+        remainingCount: 50,
+      })
+      .mockResolvedValueOnce({
+        code: 'FREESHIP200',
+        name: 'Miễn phí vận chuyển',
+        voucherScope: 'SHIPPING',
+        discountType: 'FREE_SHIP',
+        discountAmount: 30000,
+        remainingCount: 50,
+      })
+
+    const checkoutSpy = vi.spyOn(orderApi, 'checkout').mockResolvedValueOnce({
+      ...SAMPLE_ORDER_DETAIL,
+      discount: 40000,
+      voucherCode: 'ORD40K',
+      shippingDiscount: 30000,
+      shippingVoucherCode: 'FREESHIP200',
+      total: 240000,
+    })
+
+    renderCheckout()
+
+    fireEvent.click(await screen.findByRole('button', { name: /ORD40K/i }))
+    await waitFor(() => {
+      expect(previewSpy).toHaveBeenCalledWith({ code: 'ORD40K', subtotal: 280000 })
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /FREESHIP200/i }))
+    await waitFor(() => {
+      expect(previewSpy).toHaveBeenCalledWith({
+        code: 'FREESHIP200',
+        subtotal: 280000,
+        shippingFee: 30000,
+      })
+    })
+
+    expect(await screen.findByText('240.000 ₫')).toBeTruthy()
+    expect(screen.getByText(/Giảm phí vận chuyển \(FREESHIP200\)/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Đặt hàng/i }))
+    await waitFor(() => {
+      expect(checkoutSpy).toHaveBeenCalledWith({
+        addressId: 51,
+        paymentMethod: 'COD',
+        note: undefined,
+        voucherCode: 'ORD40K',
+        shippingVoucherCode: 'FREESHIP200',
+      })
+    })
+  })
 })

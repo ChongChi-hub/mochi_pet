@@ -108,6 +108,7 @@ describe('AdminVouchersPage', () => {
         expect.objectContaining({
           code: 'TET50K',
           name: 'Giảm 50k đón Tết',
+          voucherScope: 'ORDER',
           discountType: 'FIXED',
           discountValue: 50000,
           maxDiscountAmount: null,
@@ -117,5 +118,53 @@ describe('AdminVouchersPage', () => {
       )
     })
     expect(await screen.findByText('Đã tạo voucher "TET50K".')).toBeTruthy()
+  })
+
+  it('creates a SHIPPING FREE_SHIP voucher with minOrderAmount', async () => {
+    vi.spyOn(voucherApi, 'listAdminVouchers').mockResolvedValue([])
+    const createSpy = vi.spyOn(voucherApi, 'createVoucher').mockResolvedValue({
+      ...SAMPLE_VOUCHER,
+      id: 12,
+      code: 'FREESHIP200',
+      name: 'Miễn phí vận chuyển đơn từ 200k',
+      voucherScope: 'SHIPPING',
+      discountType: 'FREE_SHIP',
+      discountValue: 0,
+      maxDiscountAmount: null,
+      minOrderAmount: 200000,
+    })
+
+    renderPage()
+    await screen.findByText('Chưa có phiếu giảm giá nào.')
+
+    fireEvent.change(screen.getByLabelText('Mã giảm giá'), {
+      target: { value: 'freeship200' },
+    })
+    fireEvent.change(screen.getByLabelText('Tên chương trình'), {
+      target: { value: 'Miễn phí vận chuyển đơn từ 200k' },
+    })
+    fireEvent.change(screen.getByLabelText('Nhóm áp dụng'), {
+      target: { value: 'SHIPPING' },
+    })
+    fireEvent.change(screen.getByLabelText('Loại giảm giá'), {
+      target: { value: 'FREE_SHIP' },
+    })
+    fireEvent.change(screen.getByLabelText('Đơn tối thiểu (đ)'), {
+      target: { value: '200000' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo Voucher' }))
+
+    await waitFor(() => {
+      expect(createSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          code: 'FREESHIP200',
+          voucherScope: 'SHIPPING',
+          discountType: 'FREE_SHIP',
+          discountValue: 0,
+          minOrderAmount: 200000,
+        }),
+      )
+    })
+    expect(await screen.findByText('Đã tạo voucher "FREESHIP200".')).toBeTruthy()
   })
 })

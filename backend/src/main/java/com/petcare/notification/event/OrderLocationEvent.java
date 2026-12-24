@@ -10,6 +10,16 @@ public record OrderLocationEvent(
         String orderCode,
         Double latitude,
         Double longitude,
+        String currentRoad,
         Instant updatedAt
 ) {
+    public OrderLocationEvent(
+            Long userId,
+            String orderCode,
+            Double latitude,
+            Double longitude,
+            Instant updatedAt
+    ) {
+        this(userId, orderCode, latitude, longitude, null, updatedAt);
+    }
 }

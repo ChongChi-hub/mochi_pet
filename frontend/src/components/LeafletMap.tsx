@@ -285,11 +285,12 @@ export function LeafletMap({
         if (validPoints.length < 2) {
           continue
         }
+        const isRoadGeometry = validPoints.length > 2
         L.polyline(validPoints, {
           color: '#0e7c7b',
-          weight: 4,
-          opacity: 0.85,
-          dashArray: '6 6',
+          weight: isRoadGeometry ? 5 : 4,
+          opacity: isRoadGeometry ? 0.92 : 0.85,
+          dashArray: isRoadGeometry ? undefined : '6 6',
         }).addTo(layerGroup)
         for (const pt of validPoints) {
           pointsForBounds.push(pt)

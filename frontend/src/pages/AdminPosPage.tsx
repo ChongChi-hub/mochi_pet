@@ -148,7 +148,9 @@ export function AdminPosPage() {
   const products = productsQuery.data?.items ?? []
   const categories = categoriesQuery.data ?? []
   const branches = branchesQuery.data ?? []
-  const availableVouchers = vouchersQuery.data ?? []
+  const availableVouchers = (vouchersQuery.data ?? []).filter(
+    (v) => (v.voucherScope ?? 'ORDER') === 'ORDER',
+  )
 
   const filteredProducts = useMemo(() => {
     const q = searchText.trim().toLowerCase()

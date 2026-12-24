@@ -2,6 +2,7 @@ package com.petcare.voucher.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.petcare.voucher.domain.VoucherDiscountType;
+import com.petcare.voucher.domain.VoucherScope;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -23,11 +24,12 @@ public record AdminVoucherRequest(
         @Size(max = 500, message = "Mô tả không được vượt quá 500 ký tự")
         String description,
 
+        VoucherScope voucherScope,
+
         @NotNull(message = "Vui lòng chọn loại giảm giá")
         VoucherDiscountType discountType,
 
-        @NotNull(message = "Vui lòng nhập giá trị giảm")
-        @Min(value = 1, message = "Giá trị giảm phải lớn hơn 0")
+        @Min(value = 0, message = "Giá trị giảm không được âm")
         Long discountValue,
 
         @Min(value = 1, message = "Mức giảm tối đa phải lớn hơn 0")
@@ -49,4 +51,32 @@ public record AdminVoucherRequest(
         @JsonProperty("isActive")
         Boolean isActive
 ) {
+    public AdminVoucherRequest(
+            String code,
+            String name,
+            String description,
+            VoucherDiscountType discountType,
+            Long discountValue,
+            Long maxDiscountAmount,
+            Long minOrderAmount,
+            Integer usageLimit,
+            Instant startsAt,
+            Instant endsAt,
+            Boolean isActive
+    ) {
+        this(
+                code,
+                name,
+                description,
+                VoucherScope.ORDER,
+                discountType,
+                discountValue,
+                maxDiscountAmount,
+                minOrderAmount,
+                usageLimit,
+                startsAt,
+                endsAt,
+                isActive
+        );
+    }
 }

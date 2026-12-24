@@ -56,9 +56,12 @@ public record OrderDetailResponse(
         Double shipperLng,
         Instant shipperLocationUpdatedAt,
         String voucherCode,
+        String shippingVoucherCode,
+        long shippingDiscount,
         OrderChannel orderChannel,
         long memberDiscount,
-        MembershipTier memberTier
+        MembershipTier memberTier,
+        String shipperCurrentRoad
 ) {
     public OrderDetailResponse(
             Long id,
@@ -122,8 +125,11 @@ public record OrderDetailResponse(
                 null,
                 null,
                 null,
+                null,
+                0L,
                 OrderChannel.ONLINE,
                 0L,
+                null,
                 null
         );
     }
@@ -192,8 +198,11 @@ public record OrderDetailResponse(
                 null,
                 null,
                 null,
+                null,
+                0L,
                 OrderChannel.ONLINE,
                 0L,
+                null,
                 null
         );
     }
@@ -267,8 +276,11 @@ public record OrderDetailResponse(
                 null,
                 null,
                 null,
+                null,
+                0L,
                 OrderChannel.ONLINE,
                 0L,
+                null,
                 null
         );
     }
@@ -345,8 +357,11 @@ public record OrderDetailResponse(
                 null,
                 null,
                 null,
+                null,
+                0L,
                 OrderChannel.ONLINE,
                 0L,
+                null,
                 null
         );
     }
@@ -399,9 +414,12 @@ public record OrderDetailResponse(
                 order.getShipperLng(),
                 order.getShipperLocationUpdatedAt(),
                 order.getVoucherCode(),
+                order.getShippingVoucherCode(),
+                order.getShippingDiscount(),
                 order.getOrderChannel(),
                 order.getMemberDiscount(),
-                order.getMemberTier()
+                order.getMemberTier(),
+                order.getShipperCurrentRoad()
         );
     }
 }

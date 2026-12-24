@@ -203,7 +203,7 @@ export const orderApi = {
 
   async updateShipperLocation(
     code: string,
-    payload: { latitude: number; longitude: number },
+    payload: { latitude: number; longitude: number; currentRoad?: string | null },
   ): Promise<OrderDetailResponse> {
     const res = await api.post<ApiResponse<OrderDetailResponse>>(
       `/shipper/orders/${encodeURIComponent(code)}/location`,

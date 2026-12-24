@@ -33,6 +33,10 @@ public class Voucher {
     private String description;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "voucher_scope", nullable = false, length = 20)
+    private VoucherScope voucherScope = VoucherScope.ORDER;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "discount_type", nullable = false, length = 20)
     private VoucherDiscountType discountType;
 
@@ -69,6 +73,9 @@ public class Voucher {
     @PrePersist
     void prePersist() {
         Instant now = Instant.now();
+        if (voucherScope == null) {
+            voucherScope = VoucherScope.ORDER;
+        }
         if (minOrderAmount == null) {
             minOrderAmount = 0L;
         }
@@ -114,6 +121,14 @@ public class Voucher {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public VoucherScope getVoucherScope() {
+        return voucherScope != null ? voucherScope : VoucherScope.ORDER;
+    }
+
+    public void setVoucherScope(VoucherScope voucherScope) {
+        this.voucherScope = voucherScope != null ? voucherScope : VoucherScope.ORDER;
     }
 
     public VoucherDiscountType getDiscountType() {

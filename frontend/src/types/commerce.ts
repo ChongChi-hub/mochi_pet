@@ -123,6 +123,7 @@ export interface CheckoutRequest {
   shippingLatitude?: number | null
   shippingLongitude?: number | null
   voucherCode?: string | null
+  shippingVoucherCode?: string | null
 }
 
 export interface ShippingQuoteRequest {
@@ -147,6 +148,7 @@ export interface OrderLocationPayload {
   orderCode: string
   latitude: number
   longitude: number
+  currentRoad?: string | null
   updatedAt: string
 }
 
@@ -175,9 +177,12 @@ export interface OrderSummaryResponse {
   shipperLng?: number | null
   shipperLocationUpdatedAt?: string | null
   voucherCode?: string | null
+  shippingVoucherCode?: string | null
+  shippingDiscount?: number
   orderChannel?: OrderChannel
   memberDiscount?: number
   memberTier?: MembershipTier | null
+  shipperCurrentRoad?: string | null
   createdAt: string
 }
 
@@ -244,9 +249,12 @@ export interface OrderDetailResponse {
   shipperLng?: number | null
   shipperLocationUpdatedAt?: string | null
   voucherCode?: string | null
+  shippingVoucherCode?: string | null
+  shippingDiscount?: number
   orderChannel?: OrderChannel
   memberDiscount?: number
   memberTier?: MembershipTier | null
+  shipperCurrentRoad?: string | null
   items: OrderItemResponse[]
   createdAt: string
   updatedAt: string

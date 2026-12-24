@@ -39,9 +39,12 @@ public record OrderSummaryResponse(
         Double shipperLng,
         Instant shipperLocationUpdatedAt,
         String voucherCode,
+        String shippingVoucherCode,
+        long shippingDiscount,
         OrderChannel orderChannel,
         long memberDiscount,
-        MembershipTier memberTier
+        MembershipTier memberTier,
+        String shipperCurrentRoad
 ) {
     public OrderSummaryResponse(
             Long id,
@@ -81,8 +84,11 @@ public record OrderSummaryResponse(
                 null,
                 null,
                 null,
+                null,
+                0L,
                 OrderChannel.ONLINE,
                 0L,
+                null,
                 null
         );
     }
@@ -128,8 +134,11 @@ public record OrderSummaryResponse(
                 null,
                 null,
                 null,
+                null,
+                0L,
                 OrderChannel.ONLINE,
                 0L,
+                null,
                 null
         );
     }
@@ -178,8 +187,11 @@ public record OrderSummaryResponse(
                 null,
                 null,
                 null,
+                null,
+                0L,
                 OrderChannel.ONLINE,
                 0L,
+                null,
                 null
         );
     }
@@ -213,9 +225,12 @@ public record OrderSummaryResponse(
                 order.getShipperLng(),
                 order.getShipperLocationUpdatedAt(),
                 order.getVoucherCode(),
+                order.getShippingVoucherCode(),
+                order.getShippingDiscount(),
                 order.getOrderChannel(),
                 order.getMemberDiscount(),
-                order.getMemberTier()
+                order.getMemberTier(),
+                order.getShipperCurrentRoad()
         );
     }
 }

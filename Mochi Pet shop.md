@@ -22,10 +22,10 @@
 
 ### 2. Đặt hàng Online, Bản đồ giao hàng & Shipper
 - **Chọn chi nhánh & Tính phí giao hàng theo km:** Hỗ trợ quản lý cơ sở chính và các chi nhánh; tích hợp bản đồ **OpenStreetMap / Leaflet** tìm địa chỉ chi tiết trên toàn quốc và tự động tính phí giao hàng theo khoảng cách (km).
-- **Voucher / Phiếu giảm giá số lượng có hạn:** Admin phát hành mã giảm giá giới hạn lượt dùng; khách hàng xem ngay các voucher khả dụng khi thanh toán và số lượng mã được trừ tự động khi áp dụng.
-- **Quy trình xử lý đơn hàng & Giao vận minh bạch:**
-  `PENDING_PAYMENT` → `CONFIRMED` → `PROCESSING` → `READY_FOR_SHIPPING` → `SHIPPING` → `COMPLETED` (hoặc `DELIVERY_FAILED` khi giao không thành công kèm lý do và số lần thử giao).
-- **Theo dõi vị trí Shipper trực tiếp:** Nhân viên giao hàng (`SHIPPER`) nhận đơn sẵn sàng giao, chia sẻ vị trí hiện tại lên bản đồ để khách hàng theo dõi hành trình đơn hàng.
+- **Voucher / Phiếu giảm giá 2 nhóm dùng đồng thời:** Tách biệt **Mã giảm giá đơn hàng** (`FIXED`/`PERCENT`) và **Mã ưu đãi phí vận chuyển** (`FREE_SHIP` miễn phí 100%, `FIXED`, `PERCENT`) kèm điều kiện đơn tối thiểu; cho phép áp dụng đồng thời 2 mã (1 mã đơn + 1 mã ship) khi thanh toán và tự động trừ số lượng giới hạn.
+- **Quy trình xử lý đơn hàng & Cảnh báo chuẩn bị hàng:**
+  `PENDING_PAYMENT` → `CONFIRMED` → `PROCESSING` → `READY_FOR_SHIPPING` → `SHIPPING` → `COMPLETED` (hoặc `DELIVERY_FAILED` khi giao không thành công kèm lý do và số lần thử giao). Các đơn hàng mới (`CONFIRMED`) hoặc đang xử lý chưa chuẩn bị xong (`PROCESSING`) được tô đỏ nhạt nổi bật tại trang quản lý đơn hàng.
+- **Chỉ đường OSRM & Theo dõi Shipper theo tên đường thực tế:** Tích hợp **OSRM + OpenStreetMap** vẽ lộ trình bám sát từng tuyến đường, chỉ dẫn từng ngã rẽ (turn-by-turn), thời gian dự kiến (ETA), mở nhanh Google Maps cho Shipper và hiển thị trực tiếp tên đường tài xế đang đi qua cho khách hàng theo thời gian thực qua WebSocket.
 - **Hủy đơn & Hoàn tiền VietQR:** Khách hàng gửi yêu cầu hoàn tiền kèm thông tin tài khoản ngân hàng; hệ thống hiển thị mã QR hoàn tiền để Admin kiểm tra, quét chuyển khoản và xác nhận hoàn tất, có thông báo nổi bật cho Admin.
 
 ### 3. Bán hàng tại quầy (POS)
@@ -71,7 +71,7 @@
 
 ## Kiến trúc kỹ thuật
 
-- **Backend (`backend/`):** Java 21, Spring Boot 3, Spring Security (JWT + RBAC), Spring Data JPA, Flyway migrations (`V1`–`V23`), WebSocket STOMP (`/ws`), Brevo SMTP bất đồng bộ (`@Async` + `@Scheduled`), Cloudinary signed upload, PayOS (VietQR), Gemini REST client, OpenAPI / Swagger UI.
+- **Backend (`backend/`):** Java 21, Spring Boot 3, Spring Security (JWT + RBAC), Spring Data JPA, Flyway migrations (`V1`–`V24`), WebSocket STOMP (`/ws`), Brevo SMTP bất đồng bộ (`@Async` + `@Scheduled`), Cloudinary signed upload, PayOS (VietQR), Gemini REST client, OpenAPI / Swagger UI.
 - **Frontend (`frontend/`):** React 18, TypeScript, Vite 6, Tailwind CSS v4, Zustand, TanStack Query, React Router v7, `@stomp/stompjs`, Leaflet (OpenStreetMap), Recharts.
 - **Hạ tầng Docker (`docker-compose.yml`):**
   - `petcare-postgres` (`pgvector/pgvector:pg16`, cổng `5432`) với extension `btree_gist` và `vector` trong [docker/postgres/init.sql](docker/postgres/init.sql).
@@ -121,7 +121,7 @@ cd backend
 SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
 ```
 
-Backend chạy tại `http://localhost:8080` (Swagger UI: `http://localhost:8080/swagger-ui.html`). Khi khởi động ở profile `dev`, hệ thống tự động chạy Flyway migrations `V1` → `V23`, tạo tài khoản Admin mặc định và 2 tài khoản Groomer demo kèm ca làm.
+Backend chạy tại `http://localhost:8080` (Swagger UI: `http://localhost:8080/swagger-ui.html`). Khi khởi động ở profile `dev`, hệ thống tự động chạy Flyway migrations `V1` → `V24`, tạo tài khoản Admin mặc định và 2 tài khoản Groomer demo kèm ca làm.
 
 ### Bước 4: Chạy Frontend (React + Vite)
 

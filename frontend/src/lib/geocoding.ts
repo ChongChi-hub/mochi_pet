@@ -84,6 +84,7 @@ export const VIETNAM_BOUNDS_CENTER: [number, number] = [16.0471, 108.2068]
 export const VIETNAM_OVERVIEW_ZOOM = 6
 
 const VIETNAM_PHOTON_BBOX = '102.14,8.17,109.47,23.39'
+const reverseGeocodeCache = new Map<string, string>()
 
 export const PRECISION_LABELS: Record<GeocodePrecision, string> = {
   HOUSE: 'Số nhà chính xác',
@@ -467,6 +468,12 @@ export async function reverseGeocodeVietnam(
   lng: number,
   signal?: AbortSignal,
 ): Promise<string | null> {
+  const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`
+  const cached = reverseGeocodeCache.get(cacheKey)
+  if (cached) {
+    return cached
+  }
+
   try {
     const arcUrl = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${lng},${lat}&langCode=vi&f=json`
     const arcRes = await fetch(arcUrl, { headers: { Accept: 'application/json' }, signal })
@@ -479,6 +486,7 @@ export async function reverseGeocodeVietnam(
         data?.address?.LongLabel?.trim() ||
         data?.address?.ShortLabel?.trim()
       if (label) {
+        reverseGeocodeCache.set(cacheKey, label)
         return label
       }
     }
@@ -492,7 +500,9 @@ export async function reverseGeocodeVietnam(
     if (nomRes.ok) {
       const data = (await nomRes.json()) as { display_name?: string }
       if (data?.display_name?.trim()) {
-        return data.display_name.trim()
+        const label = data.display_name.trim()
+        reverseGeocodeCache.set(cacheKey, label)
+        return label
       }
     }
   } catch {

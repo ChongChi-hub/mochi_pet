@@ -121,6 +121,19 @@ public class Order {
     @Column(name = "voucher_code", length = 40)
     private String voucherCode;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "shipping_voucher_id")
+    private Voucher shippingVoucher;
+
+    @Column(name = "shipping_voucher_code", length = 40)
+    private String shippingVoucherCode;
+
+    @Column(name = "shipping_discount", nullable = false)
+    private Long shippingDiscount = 0L;
+
+    @Column(name = "shipper_current_road", length = 255)
+    private String shipperCurrentRoad;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "order_channel", nullable = false, length = 20)
     private OrderChannel orderChannel = OrderChannel.ONLINE;
@@ -147,6 +160,9 @@ public class Order {
         Instant now = Instant.now();
         if (discount == null) {
             discount = 0L;
+        }
+        if (shippingDiscount == null) {
+            shippingDiscount = 0L;
         }
         if (memberDiscount == null) {
             memberDiscount = 0L;
@@ -396,6 +412,38 @@ public class Order {
 
     public void setVoucherCode(String voucherCode) {
         this.voucherCode = voucherCode;
+    }
+
+    public Voucher getShippingVoucher() {
+        return shippingVoucher;
+    }
+
+    public void setShippingVoucher(Voucher shippingVoucher) {
+        this.shippingVoucher = shippingVoucher;
+    }
+
+    public String getShippingVoucherCode() {
+        return shippingVoucherCode;
+    }
+
+    public void setShippingVoucherCode(String shippingVoucherCode) {
+        this.shippingVoucherCode = shippingVoucherCode;
+    }
+
+    public Long getShippingDiscount() {
+        return shippingDiscount != null ? shippingDiscount : 0L;
+    }
+
+    public void setShippingDiscount(Long shippingDiscount) {
+        this.shippingDiscount = shippingDiscount != null ? Math.max(0L, shippingDiscount) : 0L;
+    }
+
+    public String getShipperCurrentRoad() {
+        return shipperCurrentRoad;
+    }
+
+    public void setShipperCurrentRoad(String shipperCurrentRoad) {
+        this.shipperCurrentRoad = shipperCurrentRoad;
     }
 
     public OrderChannel getOrderChannel() {

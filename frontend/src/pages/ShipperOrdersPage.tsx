@@ -20,6 +20,7 @@ import { DeliveryFailureAlert } from '../components/DeliveryFailureAlert'
 import { OrderTrackingMapSection } from '../components/OrderTrackingMapSection'
 import { useWebSocketSubscription } from '../contexts/WebSocketContext'
 import { orderApi, type ShipperOrderScope } from '../lib/orderApi'
+import { computeHaversineKm, type OsrmRouteResult } from '../lib/routing'
 import { useAuthStore } from '../stores/authStore'
 import { formatVnd } from '../types/catalog'
 import {
@@ -103,6 +104,8 @@ export function ShipperOrdersPage() {
   const [actionMsg, setActionMsg] = useState<string | null>(null)
   const [actionErr, setActionErr] = useState<string | null>(null)
   const [gpsSharing, setGpsSharing] = useState(false)
+  const [activeRoute, setActiveRoute] = useState<OsrmRouteResult | null>(null)
+  const [simStepIndex, setSimStepIndex] = useState(0)
   const gpsWatchIdRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -117,6 +120,8 @@ export function ShipperOrdersPage() {
     setFailureReason('')
     setFailureFormErr(null)
     setGpsSharing(false)
+    setActiveRoute(null)
+    setSimStepIndex(0)
   }, [selectedCode])
 
   useWebSocketSubscription<NotificationItem>('/user/queue/notifications', (notification) => {
@@ -235,16 +240,23 @@ export function ShipperOrdersPage() {
       code,
       latitude,
       longitude,
+      currentRoad,
     }: {
       code: string
       latitude: number
       longitude: number
-    }) => orderApi.updateShipperLocation(code, { latitude, longitude }),
+      currentRoad?: string | null
+    }) =>
+      orderApi.updateShipperLocation(
+        code,
+        currentRoad ? { latitude, longitude, currentRoad } : { latitude, longitude },
+      ),
     onSuccess: (updated) => {
       queryClient.setQueryData(['shipper', 'order', updated.code], updated)
       setActionErr(null)
+      const roadSuffix = updated.shipperCurrentRoad ? ` · ${updated.shipperCurrentRoad}` : ''
       setActionMsg(
-        `Đã cập nhật vị trí giao hàng (${updated.shipperLat?.toFixed(4)}, ${updated.shipperLng?.toFixed(4)}).`,
+        `Đã cập nhật vị trí giao hàng (${updated.shipperLat?.toFixed(4)}, ${updated.shipperLng?.toFixed(4)}${roadSuffix}).`,
       )
     },
     onError: (err) => {
@@ -252,6 +264,38 @@ export function ShipperOrdersPage() {
       setActionErr(getCommerceErrorMessage(err, 'Không thể cập nhật vị trí shipper.'))
     },
   })
+
+  const findNearestRoadName = (lat: number, lng: number): string | null => {
+    if (!activeRoute || activeRoute.steps.length === 0) {
+      return null
+    }
+    let bestRoad: string | null = null
+    let bestDist = 0.25 // 250m max snap
+    for (const step of activeRoute.steps) {
+      if (!step.roadName) continue
+      const km = computeHaversineKm(lat, lng, step.location[0], step.location[1])
+      if (km < bestDist) {
+        bestDist = km
+        bestRoad = step.roadName
+      }
+    }
+    return bestRoad
+  }
+
+  const handleAdvanceRouteStep = (code: string) => {
+    if (!activeRoute || activeRoute.steps.length === 0) {
+      return
+    }
+    const nextIdx = Math.min(activeRoute.steps.length - 1, simStepIndex + 1)
+    const step = activeRoute.steps[nextIdx]
+    setSimStepIndex(nextIdx)
+    locationMutation.mutate({
+      code,
+      latitude: Number(step.location[0].toFixed(6)),
+      longitude: Number(step.location[1].toFixed(6)),
+      currentRoad: step.roadName || null,
+    })
+  }
 
   const detailStatus = detailQuery.data?.status
   const detailCode = detailQuery.data?.code
@@ -712,30 +756,46 @@ export function ShipperOrdersPage() {
                 <OrderTrackingMapSection
                   order={detail}
                   interactiveShipperPick={detail.status === 'SHIPPING'}
+                  showDirectionsPanel={detail.status === 'SHIPPING'}
                   testId="shipper-order-tracking-map"
+                  onRouteResolved={setActiveRoute}
                   onPickShipperLocation={(lat, lng) => {
                     locationMutation.mutate({
                       code: detail.code,
                       latitude: Number(lat.toFixed(6)),
                       longitude: Number(lng.toFixed(6)),
+                      currentRoad: findNearestRoadName(lat, lng),
                     })
                   }}
                   headerActions={
                     detail.status === 'SHIPPING' ? (
-                      <button
-                        type="button"
-                        onClick={() => setGpsSharing((prev) => !prev)}
-                        className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors ${
-                          gpsSharing
-                            ? 'bg-[#ECFDF5] text-[#047857] border border-[#047857]/30'
-                            : 'bg-[#12303A] text-white hover:bg-[#0E7C7B]'
-                        }`}
-                      >
-                        <LocateFixed className="h-3.5 w-3.5" />
-                        <span>
-                          {gpsSharing ? 'Đang chia sẻ GPS (Tắt)' : 'Bật chia sẻ vị trí GPS'}
-                        </span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {activeRoute && activeRoute.steps.length > 1 && (
+                          <button
+                            type="button"
+                            disabled={locationMutation.isPending}
+                            onClick={() => handleAdvanceRouteStep(detail.code)}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)] disabled:opacity-50"
+                          >
+                            <LocateFixed className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                            <span>Đi chặng tiếp theo</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setGpsSharing((prev) => !prev)}
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors ${
+                            gpsSharing
+                              ? 'bg-[#ECFDF5] text-[#047857] border border-[#047857]/30'
+                              : 'bg-[#12303A] text-white hover:bg-[#0E7C7B]'
+                          }`}
+                        >
+                          <LocateFixed className="h-3.5 w-3.5" />
+                          <span>
+                            {gpsSharing ? 'Đang chia sẻ GPS (Tắt)' : 'Bật chia sẻ vị trí GPS'}
+                          </span>
+                        </button>
+                      </div>
                     ) : undefined
                   }
                 />

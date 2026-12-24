@@ -5,6 +5,7 @@ import com.petcare.common.exception.ErrorCode;
 import com.petcare.common.validation.InputValidationSupport;
 import com.petcare.voucher.domain.Voucher;
 import com.petcare.voucher.domain.VoucherDiscountType;
+import com.petcare.voucher.domain.VoucherScope;
 import com.petcare.voucher.dto.AdminVoucherRequest;
 import com.petcare.voucher.dto.VoucherClaimResult;
 import com.petcare.voucher.dto.VoucherPreviewRequest;
@@ -20,7 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Business logic for voucher administration, customer preview, and atomic checkout claim/release.
+ * Business logic for voucher administration, dual-scope preview, and atomic checkout claim/release.
  */
 @Service
 public class VoucherService {
@@ -99,11 +100,13 @@ public class VoucherService {
         Voucher voucher = voucherRepository.findByCodeIgnoreCase(normalizedCode)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy phiếu giảm giá"));
 
-        long discountAmount = validateAndCalculateDiscount(voucher, request.subtotal(), Instant.now());
+        long shippingFee = request.shippingFee() != null ? Math.max(0L, request.shippingFee()) : 0L;
+        long discountAmount = validateAndCalculateDiscount(voucher, request.subtotal(), shippingFee, Instant.now());
         int remaining = Math.max(0, voucher.getUsageLimit() - voucher.getUsedCount());
         return new VoucherPreviewResponse(
                 voucher.getCode(),
                 voucher.getName(),
+                voucher.getVoucherScope(),
                 voucher.getDiscountType(),
                 discountAmount,
                 remaining
@@ -111,16 +114,38 @@ public class VoucherService {
     }
 
     /**
-     * Atomically locks the voucher row, validates eligibility, increments {@code usedCount},
-     * and calculates the VND discount for checkout.
+     * Atomically locks an ORDER-scope voucher row, validates eligibility, increments {@code usedCount},
+     * and calculates the VND discount against order subtotal.
      */
     @Transactional
     public VoucherClaimResult claimVoucherForOrder(String rawCode, long subtotal, Instant now) {
+        return claimVoucherForScope(rawCode, VoucherScope.ORDER, subtotal, 0L, now);
+    }
+
+    /**
+     * Atomically locks a voucher row for the requested {@link VoucherScope}, validates eligibility
+     * and scope compatibility, increments {@code usedCount}, and calculates the VND discount.
+     */
+    @Transactional
+    public VoucherClaimResult claimVoucherForScope(
+            String rawCode,
+            VoucherScope expectedScope,
+            long subtotal,
+            long shippingFee,
+            Instant now
+    ) {
         String normalizedCode = normalizeCode(rawCode);
         Voucher voucher = voucherRepository.findByCodeIgnoreCaseForUpdate(normalizedCode)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy phiếu giảm giá"));
 
-        long discountAmount = validateAndCalculateDiscount(voucher, subtotal, now);
+        if (voucher.getVoucherScope() != expectedScope) {
+            String message = expectedScope == VoucherScope.SHIPPING
+                    ? "Mã " + voucher.getCode() + " là mã giảm giá đơn hàng, không thể áp dụng vào ô mã vận chuyển"
+                    : "Mã " + voucher.getCode() + " là mã giảm phí vận chuyển, vui lòng áp dụng vào ô mã vận chuyển";
+            throw new AppException(ErrorCode.VALIDATION_ERROR, message);
+        }
+
+        long discountAmount = validateAndCalculateDiscount(voucher, subtotal, shippingFee, now);
         voucher.setUsedCount(voucher.getUsedCount() + 1);
         Voucher saved = voucherRepository.saveAndFlush(voucher);
         return new VoucherClaimResult(saved, discountAmount);
@@ -141,7 +166,7 @@ public class VoucherService {
         });
     }
 
-    private long validateAndCalculateDiscount(Voucher voucher, long subtotal, Instant now) {
+    private long validateAndCalculateDiscount(Voucher voucher, long subtotal, long shippingFee, Instant now) {
         if (!voucher.isActive()) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Phiếu giảm giá hiện không hoạt động");
         }
@@ -161,9 +186,18 @@ public class VoucherService {
             );
         }
 
+        long baseAmount = voucher.getVoucherScope() == VoucherScope.SHIPPING
+                ? Math.max(0L, shippingFee)
+                : Math.max(0L, subtotal);
+
         long rawDiscount;
-        if (voucher.getDiscountType() == VoucherDiscountType.PERCENT) {
-            rawDiscount = BigDecimal.valueOf(subtotal)
+        if (voucher.getDiscountType() == VoucherDiscountType.FREE_SHIP) {
+            rawDiscount = baseAmount;
+            if (voucher.getMaxDiscountAmount() != null) {
+                rawDiscount = Math.min(rawDiscount, voucher.getMaxDiscountAmount());
+            }
+        } else if (voucher.getDiscountType() == VoucherDiscountType.PERCENT) {
+            rawDiscount = BigDecimal.valueOf(baseAmount)
                     .multiply(BigDecimal.valueOf(voucher.getDiscountValue()))
                     .divide(BigDecimal.valueOf(100), 0, RoundingMode.FLOOR)
                     .longValue();
@@ -173,15 +207,27 @@ public class VoucherService {
         } else {
             rawDiscount = voucher.getDiscountValue();
         }
-        return Math.max(0L, Math.min(subtotal, rawDiscount));
+        return Math.max(0L, Math.min(baseAmount, rawDiscount));
     }
 
     private void validateVoucherConfiguration(AdminVoucherRequest request) {
-        if (request.discountType() == VoucherDiscountType.PERCENT && request.discountValue() > 100L) {
+        VoucherScope scope = resolveScope(request.voucherScope());
+        if (scope == VoucherScope.ORDER && request.discountType() == VoucherDiscountType.FREE_SHIP) {
             throw new AppException(
                     ErrorCode.VALIDATION_ERROR,
-                    "Phần trăm giảm giá không được vượt quá 100%"
+                    "Mã giảm giá đơn hàng không hỗ trợ loại miễn phí vận chuyển"
             );
+        }
+        if (request.discountType() != VoucherDiscountType.FREE_SHIP) {
+            if (request.discountValue() == null || request.discountValue() <= 0L) {
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Giá trị giảm phải lớn hơn 0");
+            }
+            if (request.discountType() == VoucherDiscountType.PERCENT && request.discountValue() > 100L) {
+                throw new AppException(
+                        ErrorCode.VALIDATION_ERROR,
+                        "Phần trăm giảm giá không được vượt quá 100%"
+                );
+            }
         }
         if (!request.endsAt().isAfter(request.startsAt())) {
             throw new AppException(
@@ -197,19 +243,30 @@ public class VoucherService {
             AdminVoucherRequest request,
             boolean isActive
     ) {
+        VoucherScope scope = resolveScope(request.voucherScope());
         voucher.setCode(normalizedCode);
         voucher.setName(request.name().trim());
         voucher.setDescription(InputValidationSupport.normalizeOptionalText(request.description()));
+        voucher.setVoucherScope(scope);
         voucher.setDiscountType(request.discountType());
-        voucher.setDiscountValue(request.discountValue());
+        voucher.setDiscountValue(
+                request.discountType() == VoucherDiscountType.FREE_SHIP ? 0L : request.discountValue()
+        );
         voucher.setMaxDiscountAmount(
-                request.discountType() == VoucherDiscountType.PERCENT ? request.maxDiscountAmount() : null
+                request.discountType() == VoucherDiscountType.PERCENT
+                        || request.discountType() == VoucherDiscountType.FREE_SHIP
+                        ? request.maxDiscountAmount()
+                        : null
         );
         voucher.setMinOrderAmount(request.minOrderAmount() != null ? request.minOrderAmount() : 0L);
         voucher.setUsageLimit(request.usageLimit());
         voucher.setStartsAt(request.startsAt());
         voucher.setEndsAt(request.endsAt());
         voucher.setActive(isActive);
+    }
+
+    private static VoucherScope resolveScope(VoucherScope scope) {
+        return scope != null ? scope : VoucherScope.ORDER;
     }
 
     private static String normalizeCode(String rawCode) {

@@ -56,6 +56,7 @@ import com.petcare.user.domain.UserStatus;
 import com.petcare.user.repository.AddressRepository;
 import com.petcare.user.repository.UserRepository;
 import com.petcare.user.service.MembershipService;
+import com.petcare.voucher.domain.VoucherScope;
 import com.petcare.voucher.dto.VoucherClaimResult;
 import com.petcare.voucher.service.VoucherService;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -219,10 +220,46 @@ public class OrderService {
             ));
         }
 
-        // Claim voucher before locking variants so lock ordering stays Voucher -> ProductVariant.
-        VoucherClaimResult voucherClaim = null;
-        if (InputValidationSupport.normalizeOptionalText(request.voucherCode()) != null) {
-            voucherClaim = voucherService.claimVoucherForOrder(request.voucherCode(), subtotal, Instant.now());
+        ShippingCalculationResult shippingCalc = calculateShipping(
+                shipping.latitude(),
+                shipping.longitude(),
+                subtotal
+        );
+        long shippingFee = shippingCalc.shippingFee();
+
+        // Claim vouchers before locking variants so lock ordering stays Voucher -> ProductVariant.
+        String normalizedOrderVoucherCode = InputValidationSupport.normalizeOptionalText(request.voucherCode());
+        String normalizedShippingVoucherCode = InputValidationSupport.normalizeOptionalText(request.shippingVoucherCode());
+        if (normalizedOrderVoucherCode != null
+                && normalizedShippingVoucherCode != null
+                && normalizedOrderVoucherCode.equalsIgnoreCase(normalizedShippingVoucherCode)) {
+            throw new AppException(
+                    ErrorCode.VALIDATION_ERROR,
+                    "Không thể sử dụng cùng một mã cho cả giảm giá đơn hàng và giảm phí vận chuyển"
+            );
+        }
+
+        Instant now = Instant.now();
+        VoucherClaimResult orderVoucherClaim = null;
+        if (normalizedOrderVoucherCode != null) {
+            orderVoucherClaim = voucherService.claimVoucherForScope(
+                    normalizedOrderVoucherCode,
+                    VoucherScope.ORDER,
+                    subtotal,
+                    shippingFee,
+                    now
+            );
+        }
+
+        VoucherClaimResult shippingVoucherClaim = null;
+        if (normalizedShippingVoucherCode != null) {
+            shippingVoucherClaim = voucherService.claimVoucherForScope(
+                    normalizedShippingVoucherCode,
+                    VoucherScope.SHIPPING,
+                    subtotal,
+                    shippingFee,
+                    now
+            );
         }
 
         // Lock variants in ascending ID order to prevent cross-item transaction deadlocks.
@@ -234,16 +271,15 @@ public class OrderService {
             }
         }
 
-        ShippingCalculationResult shippingCalc = calculateShipping(
-                shipping.latitude(),
-                shipping.longitude(),
-                subtotal
-        );
-        long shippingFee = shippingCalc.shippingFee();
         MembershipTier customerTier = customer.getMembershipTier();
         long memberDiscount = MembershipTier.computeDiscountAmount(customerTier, subtotal);
-        long voucherDiscount = voucherClaim != null ? voucherClaim.discountAmount() : 0L;
-        long total = Math.addExact(Math.max(0L, subtotal - memberDiscount - voucherDiscount), shippingFee);
+        long voucherDiscount = orderVoucherClaim != null ? orderVoucherClaim.discountAmount() : 0L;
+        long shippingDiscount = shippingVoucherClaim != null ? shippingVoucherClaim.discountAmount() : 0L;
+        long effectiveShippingFee = Math.max(0L, shippingFee - shippingDiscount);
+        long total = Math.addExact(
+                Math.max(0L, subtotal - memberDiscount - voucherDiscount),
+                effectiveShippingFee
+        );
 
         User customerRef = userRepository.getReferenceById(userId);
         Order order = new Order();
@@ -254,6 +290,7 @@ public class OrderService {
                 : OrderStatus.PENDING_PAYMENT);
         order.setSubtotal(subtotal);
         order.setShippingFee(shippingFee);
+        order.setShippingDiscount(shippingDiscount);
         order.setMemberDiscount(memberDiscount);
         order.setMemberTier(customerTier);
         order.setDiscount(voucherDiscount);
@@ -265,9 +302,13 @@ public class OrderService {
         order.setShippingDistanceKm(shippingCalc.distanceKm());
         order.setShippingLat(shipping.latitude());
         order.setShippingLng(shipping.longitude());
-        if (voucherClaim != null) {
-            order.setVoucher(voucherClaim.voucher());
-            order.setVoucherCode(voucherClaim.voucher().getCode());
+        if (orderVoucherClaim != null) {
+            order.setVoucher(orderVoucherClaim.voucher());
+            order.setVoucherCode(orderVoucherClaim.voucher().getCode());
+        }
+        if (shippingVoucherClaim != null) {
+            order.setShippingVoucher(shippingVoucherClaim.voucher());
+            order.setShippingVoucherCode(shippingVoucherClaim.voucher().getCode());
         }
         order.setPaymentMethod(request.paymentMethod());
         order.setPaymentStatus(OrderPaymentStatus.PENDING);
@@ -910,7 +951,8 @@ public class OrderService {
                 || order.getUser() == null) {
             return;
         }
-        long qualifiedAmount = Math.max(0L, order.getTotal() - order.getShippingFee());
+        long effectiveShippingFee = Math.max(0L, order.getShippingFee() - order.getShippingDiscount());
+        long qualifiedAmount = Math.max(0L, order.getTotal() - effectiveShippingFee);
         if (qualifiedAmount <= 0L) {
             return;
         }
@@ -1040,8 +1082,10 @@ public class OrderService {
         );
 
         Instant now = Instant.now();
+        String currentRoad = InputValidationSupport.normalizeOptionalText(request.currentRoad());
         order.setShipperLat(latitude);
         order.setShipperLng(longitude);
+        order.setShipperCurrentRoad(currentRoad);
         order.setShipperLocationUpdatedAt(now);
 
         Order saved = orderRepository.saveAndFlush(order);
@@ -1050,6 +1094,7 @@ public class OrderService {
                 saved.getCode(),
                 saved.getShipperLat(),
                 saved.getShipperLng(),
+                saved.getShipperCurrentRoad(),
                 saved.getShipperLocationUpdatedAt()
         ));
         return buildOrderDetailResponse(saved);
@@ -1060,8 +1105,14 @@ public class OrderService {
      */
     @Transactional
     public void releaseVoucherForOrder(Order order) {
-        if (order != null && order.getVoucher() != null) {
+        if (order == null) {
+            return;
+        }
+        if (order.getVoucher() != null) {
             voucherService.releaseVoucherFromOrder(order.getVoucher());
+        }
+        if (order.getShippingVoucher() != null) {
+            voucherService.releaseVoucherFromOrder(order.getShippingVoucher());
         }
     }
 

@@ -430,4 +430,36 @@ describe('AdminOrdersPage', () => {
       expect(updateStatusSpy).toHaveBeenCalledWith('MP20261219ADM01', 'SHIPPING')
     })
   })
+
+  it('highlights CONFIRMED and PROCESSING unprepared orders with soft-red background and badge', async () => {
+    setStaffRole('SALES')
+    vi.spyOn(orderApi, 'listAdminOrders').mockResolvedValue({
+      items: [
+        SAMPLE_ADMIN_ORDERS[0],
+        {
+          ...SAMPLE_ADMIN_ORDERS[1],
+          id: 303,
+          code: 'MP20261224PROC3',
+          status: 'PROCESSING',
+        },
+        SAMPLE_ADMIN_ORDERS[1],
+      ],
+      meta: { page: 0, size: 20, total: 3 },
+    })
+
+    renderAdminOrdersPage()
+
+    expect(await screen.findByText('MP20261219ADM01')).toBeTruthy()
+    expect(screen.getByText('Cần chuẩn bị hàng')).toBeTruthy()
+    expect(screen.getByText('Đang chuẩn bị (chưa xong)')).toBeTruthy()
+
+    const confirmedArticle = screen.getByText('MP20261219ADM01').closest('article')
+    const processingArticle = screen.getByText('MP20261224PROC3').closest('article')
+    const cancelledArticle = screen.getByText('MP20261219REF02').closest('article')
+
+    expect(confirmedArticle?.className).toContain('bg-[#FEF2F2]')
+    expect(processingArticle?.className).toContain('bg-[#FEF2F2]')
+    expect(cancelledArticle?.className).toContain('bg-white')
+    expect(screen.getByText(/2 đơn trong trang này cần chuẩn bị/i)).toBeTruthy()
+  })
 })

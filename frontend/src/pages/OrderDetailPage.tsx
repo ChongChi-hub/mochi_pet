@@ -69,6 +69,7 @@ export function OrderDetailPage() {
               ...prev,
               shipperLat: payload.latitude,
               shipperLng: payload.longitude,
+              shipperCurrentRoad: payload.currentRoad ?? prev.shipperCurrentRoad,
               shipperLocationUpdatedAt: payload.updatedAt,
             }
           : prev,
@@ -547,6 +548,17 @@ export function OrderDetailPage() {
                 Giảm giá{order.voucherCode ? ` (${order.voucherCode})` : ''}
               </span>
               <span className="font-semibold text-[#0E7C7B]">-{formatVnd(order.discount)}</span>
+            </div>
+          )}
+          {(order.shippingDiscount ?? 0) > 0 && (
+            <div className="flex justify-between text-[#4A636C]">
+              <span>
+                Giảm phí vận chuyển
+                {order.shippingVoucherCode ? ` (${order.shippingVoucherCode})` : ''}
+              </span>
+              <span className="font-semibold text-[#0E7C7B]">
+                -{formatVnd(order.shippingDiscount ?? 0)}
+              </span>
             </div>
           )}
           <div className="flex justify-between border-t border-[#12303A]/10 pt-3 text-base font-bold text-[#12303A]">

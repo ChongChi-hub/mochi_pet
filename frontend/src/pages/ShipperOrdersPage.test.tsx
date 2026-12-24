@@ -453,4 +453,82 @@ describe('ShipperOrdersPage', () => {
     })
     expect(await screen.findByText(/Vị trí Shipper: 10\.77950, 106\.70010/)).toBeTruthy()
   })
+
+  it('displays OSRM turn-by-turn directions, Google Maps link, and advances route step with road name', async () => {
+    setShipperAuth('SHIPPER')
+    vi.spyOn(orderApi, 'listShipperOrders').mockResolvedValue({
+      items: [MINE_ORDERS[0]],
+      meta: { page: 0, size: 20, total: 1 },
+    })
+    vi.spyOn(orderApi, 'getShipperOrder').mockResolvedValueOnce({
+      ...DETAIL_SHIPPING_COD,
+      shippingLat: 10.782,
+      shippingLng: 106.698,
+      shipperLat: 10.7769,
+      shipperLng: 106.7009,
+    })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        code: 'Ok',
+        routes: [
+          {
+            distance: 1200,
+            duration: 240,
+            geometry: {
+              coordinates: [
+                [106.7009, 10.7769],
+                [106.699, 10.7795],
+                [106.698, 10.782],
+              ],
+            },
+            legs: [
+              {
+                steps: [
+                  {
+                    distance: 500,
+                    duration: 90,
+                    name: 'Đường Nguyễn Huệ',
+                    maneuver: { type: 'depart', location: [106.7009, 10.7769] },
+                  },
+                  {
+                    distance: 700,
+                    duration: 150,
+                    name: 'Đường Hai Bà Trưng',
+                    maneuver: { type: 'turn', modifier: 'left', location: [106.699, 10.7795] },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    } as Response)
+
+    const locationSpy = vi.spyOn(orderApi, 'updateShipperLocation').mockResolvedValueOnce({
+      ...DETAIL_SHIPPING_COD,
+      shippingLat: 10.782,
+      shippingLng: 106.698,
+      shipperLat: 10.7795,
+      shipperLng: 106.699,
+      shipperCurrentRoad: 'Đường Hai Bà Trưng',
+      shipperLocationUpdatedAt: '2026-12-23T07:12:00Z',
+    })
+
+    renderShipperOrdersPage('/shipper/orders?code=MP20261223SHP02')
+
+    expect(await screen.findByTestId('osrm-directions-panel')).toBeTruthy()
+    expect(screen.getByText(/Rẽ trái vào Đường Hai Bà Trưng/)).toBeTruthy()
+    const gmapsLink = screen.getByRole('link', { name: /Mở Google Maps/i }) as HTMLAnchorElement
+    expect(gmapsLink.getAttribute('href')).toContain('https://www.google.com/maps/dir/')
+
+    fireEvent.click(screen.getByRole('button', { name: /Đi chặng tiếp theo/i }))
+    await waitFor(() => {
+      expect(locationSpy).toHaveBeenCalledWith('MP20261223SHP02', {
+        latitude: 10.7795,
+        longitude: 106.699,
+        currentRoad: 'Đường Hai Bà Trưng',
+      })
+    })
+  })
 })

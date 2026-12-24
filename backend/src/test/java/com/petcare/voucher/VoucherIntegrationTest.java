@@ -1,5 +1,6 @@
 package com.petcare.voucher;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -16,6 +17,7 @@ import com.petcare.user.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import com.petcare.voucher.domain.Voucher;
 import com.petcare.voucher.domain.VoucherDiscountType;
+import com.petcare.voucher.domain.VoucherScope;
 import com.petcare.voucher.repository.VoucherRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -241,6 +243,120 @@ class VoucherIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.usageLimit").value(15))
                 .andExpect(jsonPath("$.data.remainingCount").value(15));
+    }
+
+    @Test
+    void shippingVouchers_supportFreeShipFixedPercentWithMinOrderAndRejectOrderFreeShip() throws Exception {
+        TestUser admin = createTestUser("shipv.admin", UserRole.ADMIN);
+        TestUser customer = createTestUser("shipv.cust", UserRole.CUSTOMER);
+
+        Instant now = Instant.now();
+        Instant startsAt = now.minus(1, ChronoUnit.HOURS);
+        Instant endsAt = now.plus(7, ChronoUnit.DAYS);
+
+        // ORDER scope cannot use FREE_SHIP -> 400 VALIDATION_ERROR
+        Map<String, Object> badOrderFreeShip = voucherPayload(
+                "BADORDERFREE", "Bad Free Ship", "FREE_SHIP", 0L, null, 100_000L, 10, startsAt, endsAt, true
+        );
+        badOrderFreeShip.put("voucherScope", "ORDER");
+        mockMvc.perform(post(ADMIN_VOUCHERS)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(badOrderFreeShip)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        // SHIPPING FREE_SHIP with minOrderAmount = 200k
+        Map<String, Object> freeShip = voucherPayload(
+                "FREESHIP200", "Miễn phí vận chuyển đơn từ 200k", "FREE_SHIP", 0L, null, 200_000L, 10, startsAt, endsAt, true
+        );
+        freeShip.put("voucherScope", "SHIPPING");
+        mockMvc.perform(post(ADMIN_VOUCHERS)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(freeShip)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.voucherScope").value("SHIPPING"))
+                .andExpect(jsonPath("$.data.discountType").value("FREE_SHIP"))
+                .andExpect(jsonPath("$.data.discountValue").value(0));
+
+        // SHIPPING FIXED 15k with minOrderAmount = 100k
+        Map<String, Object> fixedShip = voucherPayload(
+                "SHIP15K", "Giảm 15k phí vận chuyển", "FIXED", 15_000L, null, 100_000L, 10, startsAt, endsAt, true
+        );
+        fixedShip.put("voucherScope", "SHIPPING");
+        mockMvc.perform(post(ADMIN_VOUCHERS)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(fixedShip)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.voucherScope").value("SHIPPING"));
+
+        // SHIPPING PERCENT 50% with minOrderAmount = 150k
+        Map<String, Object> pctShip = voucherPayload(
+                "SHIP50PCT", "Giảm 50% phí vận chuyển", "PERCENT", 50L, 20_000L, 150_000L, 10, startsAt, endsAt, true
+        );
+        pctShip.put("voucherScope", "SHIPPING");
+        mockMvc.perform(post(ADMIN_VOUCHERS)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(pctShip)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.voucherScope").value("SHIPPING"));
+
+        // Preview FREE_SHIP below minOrderAmount (180k < 200k) -> 400
+        mockMvc.perform(post(PUBLIC_VOUCHERS + "/preview")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "code", "FREESHIP200",
+                                "subtotal", 180_000L,
+                                "shippingFee", 30_000L
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        // Preview FREE_SHIP meeting minOrderAmount -> discounts full 30_000 shipping fee
+        mockMvc.perform(post(PUBLIC_VOUCHERS + "/preview")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "code", "FREESHIP200",
+                                "subtotal", 250_000L,
+                                "shippingFee", 30_000L
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.voucherScope").value("SHIPPING"))
+                .andExpect(jsonPath("$.data.discountType").value("FREE_SHIP"))
+                .andExpect(jsonPath("$.data.discountAmount").value(30_000L));
+
+        // Preview FIXED shipping > shippingFee caps at shippingFee (25_000 -> 15_000, 10_000 -> 10_000)
+        mockMvc.perform(post(PUBLIC_VOUCHERS + "/preview")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "code", "SHIP15K",
+                                "subtotal", 150_000L,
+                                "shippingFee", 10_000L
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.discountAmount").value(10_000L));
+
+        // Preview PERCENT shipping (50% of 30_000 = 15_000)
+        mockMvc.perform(post(PUBLIC_VOUCHERS + "/preview")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "code", "SHIP50PCT",
+                                "subtotal", 150_000L,
+                                "shippingFee", 30_000L
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.discountAmount").value(15_000L));
+
+        // Sanity check persisted scope via repository
+        assertThat(voucherRepository.findByCodeIgnoreCase("FREESHIP200").orElseThrow().getVoucherScope())
+                .isEqualTo(VoucherScope.SHIPPING);
     }
 
     private Map<String, Object> voucherPayload(
