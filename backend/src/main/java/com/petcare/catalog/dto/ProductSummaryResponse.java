@@ -30,6 +30,8 @@ public record ProductSummaryResponse(
         Long minPrice,
         Long maxPrice,
         Integer totalStock,
+        Double averageRating,
+        Long reviewCount,
         String thumbnailUrl,
         List<ProductVariantResponse> variants,
         List<ProductImageResponse> images,
@@ -40,12 +42,24 @@ public record ProductSummaryResponse(
             List<ProductVariant> variants,
             List<ProductImage> images
     ) {
+        return from(product, variants, images, ProductRatingStats.DEFAULT_FIVE_STAR);
+    }
+
+    public static ProductSummaryResponse from(
+            Product product,
+            List<ProductVariant> variants,
+            List<ProductImage> images,
+            ProductRatingStats ratingStats
+    ) {
         Category category = product.getCategory();
         Brand brand = product.getBrand();
         int totalStock = variants.stream()
                 .mapToInt(variant -> variant.getStockQty() != null ? variant.getStockQty() : 0)
                 .sum();
         String thumbnailUrl = images.isEmpty() ? null : images.getFirst().getUrl();
+        ProductRatingStats effectiveStats = ratingStats != null
+                ? ratingStats
+                : ProductRatingStats.DEFAULT_FIVE_STAR;
 
         return new ProductSummaryResponse(
                 product.getId(),
@@ -63,6 +77,8 @@ public record ProductSummaryResponse(
                 ProductVariantResponse.minPrice(variants),
                 ProductVariantResponse.maxPrice(variants),
                 totalStock,
+                effectiveStats.averageRating(),
+                effectiveStats.reviewCount(),
                 thumbnailUrl,
                 ProductVariantResponse.fromList(variants),
                 ProductImageResponse.fromList(images),

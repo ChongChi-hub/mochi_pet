@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Star,
   Store,
   Tag,
   Truck,
@@ -457,14 +458,23 @@ export function HomePage() {
                         </div>
                       )}
 
-                      <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-                        <span className="text-sm font-bold text-[var(--color-primary)]">
-                          {formatPriceRange(product.minPrice, product.maxPrice)}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#4A636C]">
-                          <PackageCheck className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                          {product.totalStock > 0 ? `Còn ${product.totalStock}` : 'Hết hàng'}
-                        </span>
+                      <div className="mt-auto space-y-2 pt-4">
+                        <div className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-bold text-[#92400E]">
+                          <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" />
+                          <span>{(product.averageRating ?? 5.0).toFixed(1)}</span>
+                          <span className="font-medium text-[#78350F]">
+                            ({product.reviewCount ?? 0})
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[var(--color-primary)]">
+                            {formatPriceRange(product.minPrice, product.maxPrice)}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#4A636C]">
+                            <PackageCheck className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                            {product.totalStock > 0 ? `Còn ${product.totalStock}` : 'Hết hàng'}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </article>

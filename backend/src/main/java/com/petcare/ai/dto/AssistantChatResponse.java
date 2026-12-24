@@ -9,6 +9,7 @@ public record AssistantChatResponse(
         String reply,
         String mode,
         String model,
-        List<AssistantActionLink> suggestedLinks
+        List<AssistantActionLink> suggestedLinks,
+        List<AssistantProductCard> suggestedProducts
 ) {
 }

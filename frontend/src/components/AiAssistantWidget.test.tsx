@@ -32,10 +32,40 @@ describe('AiAssistantWidget', () => {
       model: 'gemini-2.5-flash',
     })
     const chatSpy = vi.spyOn(aiApi, 'chat').mockResolvedValueOnce({
-      reply: 'Gợi ý hạt cá hồi không chứa gà cho bé.',
+      reply: 'Dạ, Mochi Pet có 2 loại sữa tắm SOS cho bé.',
       mode: 'GEMINI',
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash-lite',
       suggestedLinks: [{ label: 'Xem hạt cá hồi', path: '/products/hat-ca-hoi' }],
+      suggestedProducts: [
+        {
+          id: 11,
+          slug: 'sua-tam-sos-xanh',
+          name: 'Sữa Tắm SOS Xanh Lá',
+          categoryName: 'Sữa tắm',
+          brandName: 'SOS',
+          thumbnailUrl: null,
+          minPrice: 118000,
+          maxPrice: 118000,
+          totalStock: 25,
+          averageRating: 5.0,
+          reviewCount: 0,
+          allergenTags: [],
+        },
+        {
+          id: 12,
+          slug: 'sua-tam-sos-do',
+          name: 'Sữa Tắm SOS Đỏ',
+          categoryName: 'Sữa tắm',
+          brandName: 'SOS',
+          thumbnailUrl: null,
+          minPrice: 115000,
+          maxPrice: 115000,
+          totalStock: 30,
+          averageRating: 4.3,
+          reviewCount: 3,
+          allergenTags: [],
+        },
+      ],
     })
 
     renderAiWidget('/')
@@ -51,8 +81,11 @@ describe('AiAssistantWidget', () => {
     await waitFor(() => {
       expect(chatSpy).toHaveBeenCalledWith('Bé dị ứng gà ăn gì?', [])
     })
-    expect(await screen.findByText('Gợi ý hạt cá hồi không chứa gà cho bé.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Xem hạt cá hồi/i })).toBeTruthy()
+    expect(await screen.findByText('Dạ, Mochi Pet có 2 loại sữa tắm SOS cho bé.')).toBeTruthy()
+    expect(screen.getByTestId('ai-product-card-sua-tam-sos-xanh')).toBeTruthy()
+    expect(screen.getByTestId('ai-product-card-sua-tam-sos-do')).toBeTruthy()
+    expect(screen.getByText('4.3')).toBeTruthy()
+    expect(screen.getByText('(3 đánh giá)')).toBeTruthy()
   })
 
   it('stacks AI button above CSKH button (bottom-22) for logged-in customers and hides on /admin', () => {

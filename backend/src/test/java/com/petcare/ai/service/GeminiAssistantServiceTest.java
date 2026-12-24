@@ -40,6 +40,7 @@ class GeminiAssistantServiceTest {
         when(grounding.captureSnapshot(any())).thenReturn(snapshot);
         when(grounding.buildSystemInstruction(snapshot)).thenReturn("SYSTEM PROMPT");
         when(grounding.suggestLinks(any(), any())).thenReturn(List.of());
+        when(grounding.suggestProductCards(any(), any(), any())).thenReturn(List.of());
         when(grounding.buildLocalFallbackReply(any(), any())).thenReturn("Fallback reply from DB");
 
         RestClient.Builder builder = RestClient.builder();

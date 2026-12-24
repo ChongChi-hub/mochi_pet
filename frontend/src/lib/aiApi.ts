@@ -1,5 +1,6 @@
 import { api } from './api'
 import type { ApiResponse } from '../types/auth'
+import type { AllergenTag } from '../types/pet'
 
 export interface AssistantTurnPayload {
   role: 'user' | 'assistant'
@@ -11,11 +12,27 @@ export interface AssistantActionLink {
   path: string
 }
 
+export interface AssistantProductCard {
+  id: number
+  slug: string
+  name: string
+  categoryName: string
+  brandName: string | null
+  thumbnailUrl: string | null
+  minPrice: number | null
+  maxPrice: number | null
+  totalStock: number
+  averageRating: number
+  reviewCount: number
+  allergenTags: AllergenTag[]
+}
+
 export interface AssistantChatResponse {
   reply: string
   mode: 'GEMINI' | 'FALLBACK'
   model: string
   suggestedLinks: AssistantActionLink[]
+  suggestedProducts?: AssistantProductCard[]
 }
 
 export interface AssistantStatusResponse {

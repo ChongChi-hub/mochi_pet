@@ -91,6 +91,7 @@ public class SecurityConfig {
                                 "/api/v1/payments/payos/webhook",
                                 "/api/v1/ai/chat"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/products/*/reviews").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.DELETE,
                                 "/api/v1/admin/categories/*",
                                 "/api/v1/admin/products/*"

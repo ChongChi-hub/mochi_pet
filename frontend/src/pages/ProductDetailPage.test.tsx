@@ -192,4 +192,56 @@ describe('ProductDetailPage', () => {
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toMatch(/không đủ|tồn kho|hết hàng/i)
   })
+
+  it('displays default 5.0 stars when unreviewed and submits customer star rating', async () => {
+    setRole('CUSTOMER')
+    vi.spyOn(catalogApi, 'getProductBySlug').mockResolvedValue({
+      ...SAMPLE_DETAIL,
+      averageRating: 5.0,
+      reviewCount: 0,
+    })
+    vi.spyOn(catalogApi, 'getProductReviews').mockResolvedValueOnce({
+      averageRating: 5.0,
+      reviewCount: 0,
+      ratingCounts: { '5': 0, '4': 0, '3': 0, '2': 0, '1': 0 },
+      reviews: [],
+    })
+    const submitSpy = vi.spyOn(catalogApi, 'submitProductReview').mockResolvedValueOnce({
+      averageRating: 1.0,
+      reviewCount: 1,
+      ratingCounts: { '5': 0, '4': 0, '3': 0, '2': 0, '1': 1 },
+      reviews: [
+        {
+          id: 99,
+          customerName: 'Khách hàng',
+          rating: 1,
+          comment: 'Bé không ăn',
+          verifiedPurchase: false,
+          mine: true,
+          createdAt: '2026-12-24T06:15:00Z',
+          updatedAt: '2026-12-24T06:15:00Z',
+        },
+      ],
+    })
+
+    renderProductDetailPage()
+    await screen.findByRole('heading', { name: 'Hạt Royal Canin Puppy' })
+    expect(screen.getByText('Mặc định 5.0 sao · Chưa có đánh giá')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn 1 sao' }))
+    fireEvent.change(
+      screen.getByPlaceholderText(/Chia sẻ trải nghiệm thực tế của bé cưng/i),
+      { target: { value: 'Bé không ăn' } },
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đánh giá' }))
+
+    await waitFor(() => {
+      expect(submitSpy).toHaveBeenCalledWith('hat-royal-canin-puppy', {
+        rating: 1,
+        comment: 'Bé không ăn',
+      })
+    })
+    expect(await screen.findByText('Đã lưu đánh giá của bạn cho sản phẩm.')).toBeTruthy()
+    expect(screen.getAllByText('1.0').length).toBeGreaterThanOrEqual(1)
+  })
 })

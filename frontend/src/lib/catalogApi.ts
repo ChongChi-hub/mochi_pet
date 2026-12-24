@@ -3,8 +3,10 @@ import type { ApiMeta, ApiResponse } from '../types/auth'
 import type {
   BrandResponse,
   CategoryResponse,
+  CreateProductReviewRequest,
   ListProductsParams,
   ProductDetailResponse,
+  ProductReviewSummaryResponse,
   ProductSummaryResponse,
 } from '../types/catalog'
 
@@ -56,6 +58,24 @@ export const catalogApi = {
   async getProductBySlug(slug: string): Promise<ProductDetailResponse> {
     const res = await api.get<ApiResponse<ProductDetailResponse>>(
       `/products/${encodeURIComponent(slug)}`,
+    )
+    return res.data.data
+  },
+
+  async getProductReviews(slug: string): Promise<ProductReviewSummaryResponse> {
+    const res = await api.get<ApiResponse<ProductReviewSummaryResponse>>(
+      `/products/${encodeURIComponent(slug)}/reviews`,
+    )
+    return res.data.data
+  },
+
+  async submitProductReview(
+    slug: string,
+    payload: CreateProductReviewRequest,
+  ): Promise<ProductReviewSummaryResponse> {
+    const res = await api.post<ApiResponse<ProductReviewSummaryResponse>>(
+      `/products/${encodeURIComponent(slug)}/reviews`,
+      payload,
     )
     return res.data.data
   },

@@ -6,6 +6,7 @@ import com.petcare.ai.config.GeminiProperties;
 import com.petcare.ai.dto.AssistantActionLink;
 import com.petcare.ai.dto.AssistantChatRequest;
 import com.petcare.ai.dto.AssistantChatResponse;
+import com.petcare.ai.dto.AssistantProductCard;
 import com.petcare.ai.dto.AssistantStatusResponse;
 import com.petcare.ai.dto.AssistantTurnRequest;
 import com.petcare.ai.service.AiGroundingService.GroundingSnapshot;
@@ -56,13 +57,16 @@ public class GeminiAssistantService {
 
         if (!properties.isConfigured()) {
             String fallback = groundingService.buildLocalFallbackReply(request.message(), snapshot);
-            return new AssistantChatResponse(fallback, "FALLBACK", "local-catalog-rag", links);
+            List<AssistantProductCard> cards = groundingService.suggestProductCards(request.message(), fallback, snapshot);
+            return new AssistantChatResponse(fallback, "FALLBACK", "local-catalog-rag", links, cards);
         }
 
         try {
             String geminiReply = invokeGemini(request, groundingService.buildSystemInstruction(snapshot));
             if (geminiReply != null && !geminiReply.isBlank()) {
-                return new AssistantChatResponse(geminiReply.trim(), "GEMINI", properties.getModel(), links);
+                String trimmed = geminiReply.trim();
+                List<AssistantProductCard> cards = groundingService.suggestProductCards(request.message(), trimmed, snapshot);
+                return new AssistantChatResponse(trimmed, "GEMINI", properties.getModel(), links, cards);
             }
         } catch (RestClientException ex) {
             log.warn("Gemini API call failed ({}); falling back to local grounded responder", ex.getMessage());
@@ -71,7 +75,8 @@ public class GeminiAssistantService {
         }
 
         String fallback = groundingService.buildLocalFallbackReply(request.message(), snapshot);
-        return new AssistantChatResponse(fallback, "FALLBACK", "local-catalog-rag", links);
+        List<AssistantProductCard> cards = groundingService.suggestProductCards(request.message(), fallback, snapshot);
+        return new AssistantChatResponse(fallback, "FALLBACK", "local-catalog-rag", links, cards);
     }
 
     private String invokeGemini(AssistantChatRequest request, String systemInstruction) {

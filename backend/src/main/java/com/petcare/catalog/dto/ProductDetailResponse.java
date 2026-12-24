@@ -32,6 +32,8 @@ public record ProductDetailResponse(
         String ingredients,
         Long minPrice,
         Long maxPrice,
+        Double averageRating,
+        Long reviewCount,
         List<ProductVariantResponse> variants,
         List<ProductImageResponse> images,
         Instant createdAt
@@ -41,8 +43,20 @@ public record ProductDetailResponse(
             List<ProductVariant> variants,
             List<ProductImage> images
     ) {
+        return from(product, variants, images, ProductRatingStats.DEFAULT_FIVE_STAR);
+    }
+
+    public static ProductDetailResponse from(
+            Product product,
+            List<ProductVariant> variants,
+            List<ProductImage> images,
+            ProductRatingStats ratingStats
+    ) {
         Category category = product.getCategory();
         Brand brand = product.getBrand();
+        ProductRatingStats effectiveStats = ratingStats != null
+                ? ratingStats
+                : ProductRatingStats.DEFAULT_FIVE_STAR;
         return new ProductDetailResponse(
                 product.getId(),
                 product.getName(),
@@ -61,6 +75,8 @@ public record ProductDetailResponse(
                 product.getIngredients(),
                 ProductVariantResponse.minPrice(variants),
                 ProductVariantResponse.maxPrice(variants),
+                effectiveStats.averageRating(),
+                effectiveStats.reviewCount(),
                 ProductVariantResponse.fromList(variants),
                 ProductImageResponse.fromList(images),
                 product.getCreatedAt()

@@ -10,6 +10,7 @@ import com.petcare.catalog.domain.TargetSpecies;
 import com.petcare.catalog.dto.BrandResponse;
 import com.petcare.catalog.dto.CategoryResponse;
 import com.petcare.catalog.dto.ProductDetailResponse;
+import com.petcare.catalog.dto.ProductRatingStats;
 import com.petcare.catalog.dto.ProductSummaryResponse;
 import com.petcare.catalog.repository.BrandRepository;
 import com.petcare.catalog.repository.CategoryRepository;
@@ -53,6 +54,7 @@ public class PublicCatalogService {
     private final ProductVariantRepository productVariantRepository;
     private final ProductImageRepository productImageRepository;
     private final PublicProductSearchRepository publicProductSearchRepository;
+    private final ProductReviewService productReviewService;
 
     public PublicCatalogService(
             CategoryRepository categoryRepository,
@@ -60,7 +62,8 @@ public class PublicCatalogService {
             ProductRepository productRepository,
             ProductVariantRepository productVariantRepository,
             ProductImageRepository productImageRepository,
-            PublicProductSearchRepository publicProductSearchRepository
+            PublicProductSearchRepository publicProductSearchRepository,
+            ProductReviewService productReviewService
     ) {
         this.categoryRepository = categoryRepository;
         this.brandRepository = brandRepository;
@@ -68,6 +71,7 @@ public class PublicCatalogService {
         this.productVariantRepository = productVariantRepository;
         this.productImageRepository = productImageRepository;
         this.publicProductSearchRepository = publicProductSearchRepository;
+        this.productReviewService = productReviewService;
     }
 
     @Transactional(readOnly = true)
@@ -138,6 +142,7 @@ public class PublicCatalogService {
         Map<Long, List<ProductImage>> imagesByProductId = productImageRepository
                 .findByProductIdInOrderBySortOrderAscIdAsc(productIds).stream()
                 .collect(Collectors.groupingBy(image -> image.getProduct().getId()));
+        Map<Long, ProductRatingStats> ratingsByProductId = productReviewService.getRatingStatsByProductIds(productIds);
 
         List<ProductSummaryResponse> items = new ArrayList<>(productIds.size());
         for (Long productId : productIds) {
@@ -146,7 +151,8 @@ public class PublicCatalogService {
                 items.add(ProductSummaryResponse.from(
                         product,
                         variantsByProductId.getOrDefault(productId, List.of()),
-                        imagesByProductId.getOrDefault(productId, List.of())
+                        imagesByProductId.getOrDefault(productId, List.of()),
+                        ratingsByProductId.getOrDefault(productId, ProductRatingStats.DEFAULT_FIVE_STAR)
                 ));
             }
         }
@@ -164,7 +170,10 @@ public class PublicCatalogService {
 
         List<ProductVariant> variants = productVariantRepository.findByProductIdOrderByIdAsc(product.getId());
         List<ProductImage> images = productImageRepository.findByProductIdOrderBySortOrderAscIdAsc(product.getId());
-        return ProductDetailResponse.from(product, variants, images);
+        ProductRatingStats ratingStats = productReviewService
+                .getRatingStatsByProductIds(List.of(product.getId()))
+                .getOrDefault(product.getId(), ProductRatingStats.DEFAULT_FIVE_STAR);
+        return ProductDetailResponse.from(product, variants, images, ratingStats);
     }
 
     private List<CategoryResponse> buildCategoryTree(

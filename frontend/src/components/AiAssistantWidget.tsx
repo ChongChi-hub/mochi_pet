@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
@@ -7,16 +7,20 @@ import {
   Headset,
   RotateCcw,
   Send,
+  ShoppingBag,
   Sparkles,
+  Star,
   X,
 } from 'lucide-react'
 import {
   aiApi,
   type AssistantActionLink,
+  type AssistantProductCard,
   type AssistantTurnPayload,
 } from '../lib/aiApi'
 import { getApiErrorMessage } from '../lib/api'
 import { useAuthStore } from '../stores/authStore'
+import { formatPriceRange } from '../types/catalog'
 
 interface ChatMessageItem {
   id: string
@@ -24,6 +28,21 @@ interface ChatMessageItem {
   content: string
   mode?: 'GEMINI' | 'FALLBACK'
   links?: AssistantActionLink[]
+  products?: AssistantProductCard[]
+}
+
+function renderFormattedText(text: string) {
+  const segments = text.split(/(\*\*[^*]+\*\*)/g)
+  return segments.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-bold text-[#12303A]">
+          {part.slice(2, -2)}
+        </strong>
+      )
+    }
+    return <Fragment key={idx}>{part}</Fragment>
+  })
 }
 
 const QUICK_PROMPTS_GUEST = [
@@ -115,6 +134,7 @@ export function AiAssistantWidget() {
           content: res.reply,
           mode: res.mode,
           links: res.suggestedLinks,
+          products: res.suggestedProducts ?? [],
         },
       ])
     },
@@ -295,10 +315,80 @@ export function AiAssistantWidget() {
                         : 'border border-[#12303A]/10 bg-white text-[#12303A]'
                     }`}
                   >
-                    {msg.content}
+                    {msg.role === 'assistant' ? renderFormattedText(msg.content) : msg.content}
                   </div>
 
-                  {msg.role === 'assistant' && msg.links && msg.links.length > 0 && (
+                  {msg.role === 'assistant' && msg.products && msg.products.length > 0 && (
+                    <div className="mt-2 w-full max-w-[92%] space-y-2">
+                      {msg.products.map((product) => {
+                        const ratingValue = product.averageRating ?? 5.0
+                        const reviewsCount = product.reviewCount ?? 0
+                        return (
+                          <button
+                            key={product.id}
+                            type="button"
+                            data-testid={`ai-product-card-${product.slug}`}
+                            onClick={() => {
+                              setOpen(false)
+                              navigate(`/products/${product.slug}`)
+                            }}
+                            className="flex w-full items-center gap-2.5 rounded-2xl border border-[#12303A]/12 bg-white p-2.5 text-left shadow-2xs transition-colors hover:border-[var(--color-primary)] hover:bg-[var(--color-surface-alt)]"
+                          >
+                            {product.thumbnailUrl ? (
+                              <img
+                                src={product.thumbnailUrl}
+                                alt={product.name}
+                                className="h-14 w-14 shrink-0 rounded-xl object-cover bg-[#F8FBFA]"
+                              />
+                            ) : (
+                              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[var(--color-surface)] text-[var(--color-primary)]">
+                                <ShoppingBag className="h-5 w-5" />
+                              </span>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="line-clamp-1 text-xs font-bold text-[#12303A]">
+                                {product.name}
+                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                <span className="inline-flex items-center gap-0.5 font-bold text-[#B45309]">
+                                  <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" />
+                                  <span>{ratingValue.toFixed(1)}</span>
+                                </span>
+                                <span className="text-[#4A636C]">
+                                  {reviewsCount > 0
+                                    ? `(${reviewsCount} đánh giá)`
+                                    : '(Mặc định 5★)'}
+                                </span>
+                                {product.brandName && (
+                                  <span className="truncate text-[#4A636C]">
+                                    · {product.brandName}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-1 flex items-center justify-between gap-2">
+                                <span className="text-xs font-extrabold text-[var(--color-primary)]">
+                                  {formatPriceRange(product.minPrice, product.maxPrice)}
+                                </span>
+                                <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#4A636C]">
+                                  <span>
+                                    {product.totalStock > 0
+                                      ? `Còn ${product.totalStock}`
+                                      : 'Hết hàng'}
+                                  </span>
+                                  <ArrowUpRight className="h-3 w-3 text-[var(--color-primary)]" />
+                                </span>
+                              </div>
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {msg.role === 'assistant' &&
+                    (!msg.products || msg.products.length === 0) &&
+                    msg.links &&
+                    msg.links.length > 0 && (
                     <div className="mt-1.5 flex max-w-[90%] flex-wrap gap-1.5">
                       {msg.links.map((link) => (
                         <button

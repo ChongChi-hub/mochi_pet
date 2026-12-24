@@ -90,6 +90,8 @@ export interface ProductSummaryResponse {
   minPrice: number | null
   maxPrice: number | null
   totalStock: number
+  averageRating?: number
+  reviewCount?: number
   thumbnailUrl: string | null
   variants: ProductVariantResponse[]
   images: ProductImageResponse[]
@@ -114,9 +116,34 @@ export interface ProductDetailResponse {
   ingredients: string | null
   minPrice: number | null
   maxPrice: number | null
+  averageRating?: number
+  reviewCount?: number
   variants: ProductVariantResponse[]
   images: ProductImageResponse[]
   createdAt: string
+}
+
+export interface ProductReviewItemResponse {
+  id: number
+  customerName: string
+  rating: number
+  comment: string | null
+  verifiedPurchase: boolean
+  mine: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ProductReviewSummaryResponse {
+  averageRating: number
+  reviewCount: number
+  ratingCounts: Record<string, number>
+  reviews: ProductReviewItemResponse[]
+}
+
+export interface CreateProductReviewRequest {
+  rating: number
+  comment?: string
 }
 
 export interface AdminProductResponse extends ProductDetailResponse {

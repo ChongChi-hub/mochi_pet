@@ -126,11 +126,13 @@ class AiAssistantIntegrationTest extends AbstractIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "message", "Gợi ý thức ăn cho bé Bông tránh dị ứng",
+                                "message", "Gợi ý sữa tắm hoặc đồ ăn cho bé Bông tránh dị ứng",
                                 "history", List.of(Map.of("role", "user", "content", "Xin chào"))
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.reply").isNotEmpty())
-                .andExpect(jsonPath("$.data.suggestedLinks", hasSize(greaterThanOrEqualTo(1))));
+                .andExpect(jsonPath("$.data.suggestedLinks", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$.data.suggestedProducts", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$.data.suggestedProducts[0].averageRating").value(5.0));
     }
 }

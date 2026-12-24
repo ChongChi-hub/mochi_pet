@@ -1,6 +1,7 @@
 package com.petcare.ai.service;
 
 import com.petcare.ai.dto.AssistantActionLink;
+import com.petcare.ai.dto.AssistantProductCard;
 import com.petcare.booking.domain.Booking;
 import com.petcare.booking.dto.ServiceSummaryResponse;
 import com.petcare.booking.repository.BookingRepository;
@@ -129,8 +130,9 @@ public class AiGroundingService {
                 Quy tắc bắt buộc:
                 1. Chỉ dùng giá, tồn kho, mã giảm giá, chi nhánh và trạng thái đơn/lịch có trong DỮ LIỆU THỰC TẾ bên dưới; tuyệt đối không tự bịa số liệu hoặc sản phẩm không tồn tại.
                 2. Nếu khách hỏi về dị ứng hoặc bé cưng có thẻ dị ứng, hãy ưu tiên gợi ý sản phẩm KHÔNG chứa thành phần dị ứng đó và còn tồn kho.
-                3. Với yêu cầu hoàn tiền thủ công, khiếu nại giao hàng hoặc vấn đề cần nhân viên can thiệp, hướng dẫn khách bấm nút Hỗ trợ CSKH Admin ở góc dưới màn hình.
-                4. Trình bày súc tích (khoảng 3-7 dòng hoặc gạch đầu dòng ngắn), dễ đọc trên cửa sổ chat nhỏ.
+                3. Khi tư vấn sản phẩm, hãy ghi rõ ĐÚNG TÊN sản phẩm trong danh sách để hệ thống tự tạo thẻ sản phẩm trực quan cho khách.
+                4. Với yêu cầu hoàn tiền thủ công, khiếu nại giao hàng hoặc vấn đề cần nhân viên can thiệp, hướng dẫn khách bấm nút CSKH ở góc dưới màn hình.
+                5. Trình bày súc tích (khoảng 3-6 dòng hoặc gạch đầu dòng ngắn), dễ đọc trên cửa sổ chat nhỏ.
 
                 === DỮ LIỆU THỰC TẾ MOCHI PET ===
                 """);
@@ -140,11 +142,14 @@ public class AiGroundingService {
             sb.append("- Hiện chưa có sản phẩm nào đang mở bán.\n");
         } else {
             for (ProductSummaryResponse p : snapshot.products()) {
+                double rating = p.averageRating() != null ? p.averageRating() : 5.0d;
+                long reviews = p.reviewCount() != null ? p.reviewCount() : 0L;
                 sb.append("- ").append(p.name())
                         .append(" (slug: ").append(p.slug())
                         .append(", loại: ").append(p.categoryName())
                         .append(", đối tượng: ").append(p.targetSpecies()).append('/').append(p.targetAgeGroup())
                         .append(", giá: ").append(formatPriceRange(p.minPrice(), p.maxPrice()))
+                        .append(", đánh giá: ").append(String.format(Locale.US, "%.1f★ (%d lượt)", rating, reviews))
                         .append(", tồn kho: ").append(p.totalStock() != null ? p.totalStock() : 0);
                 if (p.allergenTags() != null && !p.allergenTags().isEmpty()) {
                     sb.append(", chứa dị ứng: ").append(String.join(", ", p.allergenTags()));
@@ -258,6 +263,67 @@ public class AiGroundingService {
         }
 
         return links.values().stream().limit(3).toList();
+    }
+
+    /**
+     * Builds visual product cards for products explicitly mentioned in the AI reply
+     * (preserving mention order) or matched against the user's product query.
+     */
+    public List<AssistantProductCard> suggestProductCards(
+            String userQuery,
+            String replyText,
+            GroundingSnapshot snapshot
+    ) {
+        if (snapshot.products().isEmpty()) {
+            return List.of();
+        }
+
+        String lowerReply = replyText == null ? "" : replyText.toLowerCase(Locale.ROOT);
+        String lowerQuery = userQuery == null ? "" : userQuery.toLowerCase(Locale.ROOT);
+
+        List<AssistantProductCard> mentionedCards = new ArrayList<>();
+        Map<Long, Integer> mentionOffsets = new LinkedHashMap<>();
+
+        for (ProductSummaryResponse p : snapshot.products()) {
+            String lowerName = p.name().toLowerCase(Locale.ROOT);
+            int idx = lowerReply.indexOf(lowerName);
+            if (idx < 0 && p.slug() != null) {
+                idx = lowerReply.indexOf(p.slug().toLowerCase(Locale.ROOT));
+            }
+            if (idx >= 0) {
+                mentionOffsets.put(p.id(), idx);
+            }
+        }
+
+        if (!mentionOffsets.isEmpty()) {
+            snapshot.products().stream()
+                    .filter(p -> mentionOffsets.containsKey(p.id()))
+                    .sorted(Comparator.comparingInt(p -> mentionOffsets.get(p.id())))
+                    .limit(4)
+                    .map(AssistantProductCard::from)
+                    .forEach(mentionedCards::add);
+            return mentionedCards;
+        }
+
+        boolean looksNonProductQuery = lowerQuery.contains("đơn hàng")
+                || lowerQuery.contains("lịch spa")
+                || lowerQuery.contains("đặt lịch")
+                || lowerQuery.contains("bảng giá dịch vụ")
+                || lowerQuery.contains("chi nhánh")
+                || lowerQuery.contains("mã giảm giá")
+                || lowerQuery.contains("voucher")
+                || lowerQuery.contains("coupon");
+        if (looksNonProductQuery) {
+            return List.of();
+        }
+
+        return snapshot.products().stream()
+                .filter(p -> p.totalStock() != null && p.totalStock() > 0)
+                .filter(p -> scoreProductMatch(p, lowerQuery) > 0)
+                .sorted(Comparator.comparingInt((ProductSummaryResponse p) -> scoreProductMatch(p, lowerQuery)).reversed())
+                .limit(4)
+                .map(AssistantProductCard::from)
+                .toList();
     }
 
     public String buildLocalFallbackReply(String userMessage, GroundingSnapshot snapshot) {

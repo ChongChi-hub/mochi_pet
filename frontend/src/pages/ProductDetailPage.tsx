@@ -11,6 +11,7 @@ import {
   ShieldAlert,
   ShoppingBag,
   ShoppingCart,
+  Star,
 } from 'lucide-react'
 import { getApiErrorMessage } from '../lib/api'
 import { cartApi } from '../lib/cartApi'
@@ -22,7 +23,7 @@ import {
   TARGET_AGE_LABELS,
   TARGET_SPECIES_LABELS,
 } from '../types/catalog'
-import { getCommerceErrorMessage } from '../types/commerce'
+import { formatDateTimeVi, getCommerceErrorMessage } from '../types/commerce'
 import { ALLERGEN_LABELS } from '../types/pet'
 
 export function ProductDetailPage() {
@@ -38,11 +39,22 @@ export function ProductDetailPage() {
   const [quantity, setQuantity] = useState(1)
   const [cartSuccess, setCartSuccess] = useState<string | null>(null)
   const [cartError, setCartError] = useState<string | null>(null)
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewComment, setReviewComment] = useState('')
+  const [reviewMsg, setReviewMsg] = useState<string | null>(null)
+  const [reviewErr, setReviewErr] = useState<string | null>(null)
 
   const productQuery = useQuery({
     queryKey: ['catalog', 'product', slug],
     queryFn: () => catalogApi.getProductBySlug(slug),
     enabled: Boolean(slug),
+  })
+
+  const reviewsQuery = useQuery({
+    queryKey: ['catalog', 'product', slug, 'reviews'],
+    queryFn: () => catalogApi.getProductReviews(slug),
+    enabled: Boolean(slug),
+    retry: false,
   })
 
   const product = productQuery.data
@@ -71,6 +83,25 @@ export function ProductDetailPage() {
     onError: (err) => {
       setCartSuccess(null)
       setCartError(getCommerceErrorMessage(err, 'Không thể thêm sản phẩm vào giỏ hàng.'))
+    },
+  })
+
+  const reviewMutation = useMutation({
+    mutationFn: () =>
+      catalogApi.submitProductReview(slug, {
+        rating: reviewRating,
+        comment: reviewComment.trim() || undefined,
+      }),
+    onSuccess: (updatedSummary) => {
+      queryClient.setQueryData(['catalog', 'product', slug, 'reviews'], updatedSummary)
+      void queryClient.invalidateQueries({ queryKey: ['catalog', 'product', slug] })
+      void queryClient.invalidateQueries({ queryKey: ['catalog', 'products'] })
+      setReviewErr(null)
+      setReviewMsg('Đã lưu đánh giá của bạn cho sản phẩm.')
+    },
+    onError: (err) => {
+      setReviewMsg(null)
+      setReviewErr(getApiErrorMessage(err, 'Không thể gửi đánh giá lúc này.'))
     },
   })
 
@@ -112,6 +143,10 @@ export function ProductDetailPage() {
   const activeImage =
     product.images.find((img) => img.id === activeImageId) ?? product.images[0] ?? null
   const displayImage = activeImage?.url ?? null
+  const averageRating = reviewsQuery.data?.averageRating ?? product.averageRating ?? 5.0
+  const reviewCount = reviewsQuery.data?.reviewCount ?? product.reviewCount ?? 0
+  const reviewsList = reviewsQuery.data?.reviews ?? []
+  const ratingCounts = reviewsQuery.data?.ratingCounts ?? {}
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
@@ -188,6 +223,18 @@ export function ProductDetailPage() {
             <h1 className="mt-3 text-2xl font-bold text-[#12303A] sm:text-3xl">
               {product.name}
             </h1>
+
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-3 py-1 font-bold text-[#92400E]">
+                <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                <span>{averageRating.toFixed(1)}</span>
+              </span>
+              <span className="font-medium text-[#4A636C]">
+                {reviewCount > 0
+                  ? `${reviewCount} đánh giá thực tế`
+                  : 'Mặc định 5.0 sao · Chưa có đánh giá'}
+              </span>
+            </div>
 
             <p className="mt-3 text-2xl font-bold text-[var(--color-primary)]">
               {activeVariant
@@ -421,6 +468,184 @@ export function ProductDetailPage() {
           )}
         </div>
       </div>
+
+      {/* Customer Product Ratings & Reviews */}
+      <section className="rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-xs">
+        <div className="grid gap-8 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-5">
+            <div>
+              <h2 className="text-lg font-bold text-[#12303A]">Đánh giá sản phẩm</h2>
+              <p className="mt-1 text-xs text-[#4A636C]">
+                Điểm mặc định là 5.0 sao khi chưa có đánh giá, và tự động cập nhật theo trung bình cộng khi có đánh giá mới.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-4 rounded-2xl bg-[#FFFBEB] p-4 ring-1 ring-[#F59E0B]/25">
+              <div className="text-center">
+                <p className="text-3xl font-extrabold text-[#B45309]">
+                  {averageRating.toFixed(1)}
+                </p>
+                <div className="mt-1 flex items-center justify-center gap-0.5">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Star
+                      key={star}
+                      className={`h-3.5 w-3.5 ${
+                        star <= Math.round(averageRating)
+                          ? 'fill-[#F59E0B] text-[#F59E0B]'
+                          : 'text-[#CBD5E1]'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <p className="mt-1 text-[11px] font-semibold text-[#78350F]">
+                  {reviewCount > 0 ? `${reviewCount} lượt đánh giá` : 'Mặc định 5 sao'}
+                </p>
+              </div>
+
+              <div className="flex-1 space-y-1.5">
+                {[5, 4, 3, 2, 1].map((star) => {
+                  const cnt = Number(ratingCounts[String(star)] ?? 0)
+                  const pct = reviewCount > 0 ? Math.round((cnt / reviewCount) * 100) : 0
+                  return (
+                    <div key={star} className="flex items-center gap-2 text-[11px]">
+                      <span className="w-7 font-bold text-[#12303A]">{star}★</span>
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#FDE68A]/45">
+                        <div
+                          className="h-full rounded-full bg-[#F59E0B]"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="w-6 text-right text-[#4A636C]">{cnt}</span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
+            {isCustomer ? (
+              <div className="rounded-2xl border border-[#12303A]/10 bg-[#FAFCFC] p-4 space-y-3">
+                <p className="text-xs font-bold text-[#12303A]">Gửi đánh giá của bạn</p>
+                <div className="flex items-center gap-1.5" role="group" aria-label="Chọn số sao">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      aria-label={`Chọn ${star} sao`}
+                      onClick={() => setReviewRating(star)}
+                      className="rounded-lg p-1 transition-transform hover:scale-110"
+                    >
+                      <Star
+                        className={`h-6 w-6 ${
+                          star <= reviewRating
+                            ? 'fill-[#F59E0B] text-[#F59E0B]'
+                            : 'text-[#CBD5E1]'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                  <span className="ml-2 text-xs font-bold text-[#12303A]">
+                    {reviewRating} sao
+                  </span>
+                </div>
+
+                <textarea
+                  rows={2}
+                  maxLength={1000}
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder="Chia sẻ trải nghiệm thực tế của bé cưng (tùy chọn)..."
+                  className="w-full rounded-xl border border-[#12303A]/15 bg-white px-3 py-2 text-xs text-[#12303A] outline-none focus:border-[var(--color-primary)]"
+                />
+
+                {reviewMsg && (
+                  <p role="status" className="text-xs font-semibold text-emerald-700">
+                    {reviewMsg}
+                  </p>
+                )}
+                {reviewErr && (
+                  <p role="alert" className="text-xs font-semibold text-[#9A3412]">
+                    {reviewErr}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  disabled={reviewMutation.isPending}
+                  onClick={() => reviewMutation.mutate()}
+                  className="btn-press inline-flex h-10 w-full items-center justify-center rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60"
+                >
+                  {reviewMutation.isPending ? 'Đang lưu đánh giá...' : 'Gửi đánh giá'}
+                </button>
+              </div>
+            ) : (
+              <p className="rounded-2xl border border-dashed border-[#12303A]/15 bg-[#FAFCFC] p-3.5 text-xs text-[#4A636C]">
+                {isAuthenticated
+                  ? 'Chỉ tài khoản Khách hàng mới có thể gửi đánh giá sản phẩm.'
+                  : 'Đăng nhập bằng tài khoản Khách hàng để để lại đánh giá sao cho sản phẩm này.'}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-3 lg:col-span-7">
+            <h3 className="text-sm font-bold text-[#12303A]">
+              Nhận xét từ khách hàng ({reviewCount})
+            </h3>
+
+            {reviewsList.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#12303A]/15 bg-[#FAFCFC] p-6 text-center text-xs text-[#4A636C]">
+                Sản phẩm hiện đạt điểm mặc định 5.0 sao và chưa có nhận xét chi tiết nào.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {reviewsList.map((rev) => (
+                  <article
+                    key={rev.id}
+                    className="rounded-2xl border border-[#12303A]/10 bg-[#FAFCFC] p-4 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold text-[#12303A]">
+                          {rev.customerName}
+                        </span>
+                        {rev.verifiedPurchase && (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                            Đã mua tại Mochi Pet
+                          </span>
+                        )}
+                        {rev.mine && (
+                          <span className="rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-primary)]">
+                            Đánh giá của bạn
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-[#4A636C]">
+                        {formatDateTimeVi(rev.updatedAt)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star
+                          key={star}
+                          className={`h-3.5 w-3.5 ${
+                            star <= rev.rating
+                              ? 'fill-[#F59E0B] text-[#F59E0B]'
+                              : 'text-[#CBD5E1]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+
+                    {rev.comment && (
+                      <p className="text-xs leading-relaxed text-[#46616A]">{rev.comment}</p>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
     </div>
   )
 }
