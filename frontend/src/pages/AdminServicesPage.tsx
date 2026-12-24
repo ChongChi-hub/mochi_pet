@@ -50,6 +50,7 @@ export function AdminServicesPage() {
   const [actionErr, setActionErr] = useState<string | null>(null)
 
   const [editingServiceId, setEditingServiceId] = useState<number | null>(null)
+  const [confirmDeleteServiceId, setConfirmDeleteServiceId] = useState<number | null>(null)
   const [serviceForm, setServiceForm] = useState<AdminServiceRequest>(EMPTY_SERVICE_FORM)
   const [ruleForm, setRuleForm] = useState<RuleFormState | null>(null)
 
@@ -130,6 +131,46 @@ export function AdminServicesPage() {
     onError: (err) => {
       setActionMsg(null)
       setActionErr(getBookingErrorMessage(err, 'Không thể lưu quy tắc giá.'))
+    },
+  })
+
+  const deleteServiceMutation = useMutation({
+    mutationFn: (id: number) => bookingApi.deleteAdminService(id),
+    onSuccess: (_res, deletedId) => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'services'] })
+      queryClient.invalidateQueries({ queryKey: ['services'] })
+      setConfirmDeleteServiceId(null)
+      if (editingServiceId === deletedId) {
+        setEditingServiceId(null)
+        setServiceForm(EMPTY_SERVICE_FORM)
+      }
+      if (ruleForm?.serviceId === deletedId) {
+        setRuleForm(null)
+      }
+      setActionErr(null)
+      setActionMsg('Đã xóa dịch vụ Spa thành công.')
+    },
+    onError: (err) => {
+      setConfirmDeleteServiceId(null)
+      setActionMsg(null)
+      setActionErr(getBookingErrorMessage(err, 'Không thể xóa dịch vụ này.'))
+    },
+  })
+
+  const deleteRuleMutation = useMutation({
+    mutationFn: (id: number) => bookingApi.deletePriceRule(id),
+    onSuccess: (_res, deletedId) => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'services'] })
+      queryClient.invalidateQueries({ queryKey: ['services'] })
+      if (ruleForm?.id === deletedId) {
+        setRuleForm(null)
+      }
+      setActionErr(null)
+      setActionMsg('Đã xóa bậc giá dịch vụ.')
+    },
+    onError: (err) => {
+      setActionMsg(null)
+      setActionErr(getBookingErrorMessage(err, 'Không thể xóa bậc giá dịch vụ.'))
     },
   })
 
@@ -529,7 +570,7 @@ export function AdminServicesPage() {
                       )}
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => startEditService(svc)}
@@ -546,6 +587,35 @@ export function AdminServicesPage() {
                         <Plus className="h-3.5 w-3.5" />
                         <span>Thêm bậc giá</span>
                       </button>
+                      {confirmDeleteServiceId === svc.id ? (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={deleteServiceMutation.isPending}
+                            onClick={() => deleteServiceMutation.mutate(svc.id)}
+                            className="inline-flex h-8 items-center rounded-lg bg-[#DC2626] px-2.5 text-xs font-semibold text-white hover:bg-[#B91C1C] disabled:opacity-50"
+                          >
+                            Xác nhận xóa
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteServiceId(null)}
+                            className="inline-flex h-8 items-center rounded-lg border border-[#12303A]/15 px-2 text-xs font-semibold text-[#4A636C]"
+                          >
+                            Hủy
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteServiceId(svc.id)}
+                          aria-label={`Xóa dịch vụ ${svc.name}`}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#FF7A59]/35 bg-[#FFF0EB] px-2.5 text-xs font-semibold text-[#9A3412] hover:bg-[#FFE3DA]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Xóa</span>
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -573,6 +643,15 @@ export function AdminServicesPage() {
                               className="font-semibold text-[#4A636C] hover:text-[#12303A]"
                             >
                               Sửa giá
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deleteRuleMutation.isPending}
+                              onClick={() => deleteRuleMutation.mutate(rule.id)}
+                              aria-label={`Xóa bậc giá ${rule.id}`}
+                              className="font-semibold text-[#B91C1C] hover:underline disabled:opacity-50"
+                            >
+                              Xóa bậc giá
                             </button>
                           </div>
                         </div>

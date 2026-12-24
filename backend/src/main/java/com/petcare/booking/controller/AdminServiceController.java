@@ -14,6 +14,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -57,6 +58,12 @@ public class AdminServiceController {
         return ResponseEntity.ok(ApiResponse.ok(adminServiceCatalogService.updateService(id, request)));
     }
 
+    @DeleteMapping("/services/{id}")
+    public ResponseEntity<ApiResponse<Void>> deleteService(@PathVariable Long id) {
+        adminServiceCatalogService.deleteService(id);
+        return ResponseEntity.ok(ApiResponse.ok(null));
+    }
+
     @PostMapping("/price-rules")
     public ResponseEntity<ApiResponse<ServicePriceRuleResponse>> createPriceRule(
             @Valid @RequestBody AdminPriceRuleRequest request
@@ -71,6 +78,12 @@ public class AdminServiceController {
             @Valid @RequestBody AdminPriceRuleRequest request
     ) {
         return ResponseEntity.ok(ApiResponse.ok(adminServiceCatalogService.updatePriceRule(id, request)));
+    }
+
+    @DeleteMapping("/price-rules/{id}")
+    public ResponseEntity<ApiResponse<Void>> deletePriceRule(@PathVariable Long id) {
+        adminServiceCatalogService.deletePriceRule(id);
+        return ResponseEntity.ok(ApiResponse.ok(null));
     }
 
     @GetMapping("/shifts/groomers")

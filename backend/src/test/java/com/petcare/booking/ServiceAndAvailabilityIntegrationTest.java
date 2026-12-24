@@ -1,6 +1,7 @@
 package com.petcare.booking;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -679,6 +680,27 @@ class ServiceAndAvailabilityIntegrationTest extends AbstractIntegrationTest {
         assertThat(offDayResponse.groomers())
                 .extracting(g -> g.id())
                 .contains(groomer1.user().getId());
+
+        // Admin deleteService rejects when bookings exist (409 CONFLICT), deletes price rule and unused service cleanly
+        TestUser delAdmin = createTestUser("del.admin@mochipet.local", "Del Admin", UserRole.ADMIN, UserStatus.ACTIVE);
+        mockMvc.perform(delete("/api/v1/admin/services/{id}", spaService.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + delAdmin.accessToken()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("CONFLICT"));
+
+        ServiceItem disposable = createCustomService("Dịch vụ xóa thử", ServiceType.SPA, true);
+        ServicePriceRule disposableRule = createPriceRule(disposable, PriceRuleSpecies.DOG, "0.00", "10.00", 50_000L, 30);
+
+        mockMvc.perform(delete("/api/v1/admin/price-rules/{id}", disposableRule.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + delAdmin.accessToken()))
+                .andExpect(status().isOk());
+        assertThat(servicePriceRuleRepository.findById(disposableRule.getId())).isEmpty();
+
+        mockMvc.perform(delete("/api/v1/admin/services/{id}", disposable.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + delAdmin.accessToken()))
+                .andExpect(status().isOk());
+        assertThat(serviceItemRepository.findById(disposable.getId())).isEmpty();
+        createdServiceIds.remove(disposable.getId());
     }
 
     private List<Long> clockedOrDefaultAvailableIds(

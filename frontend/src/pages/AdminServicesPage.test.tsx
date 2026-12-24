@@ -94,4 +94,29 @@ describe('AdminServicesPage', () => {
     })
     expect(await screen.findByText('Đã lưu quy tắc giá theo loài & cân nặng.')).toBeTruthy()
   })
+
+  it('deletes a price rule and deletes a service after inline confirmation', async () => {
+    vi.spyOn(bookingApi, 'listAdminServices').mockResolvedValue([SEEDED_SERVICE])
+    vi.spyOn(bookingApi, 'listGroomers').mockResolvedValue([])
+    const deleteRuleSpy = vi.spyOn(bookingApi, 'deletePriceRule').mockResolvedValue()
+    const deleteServiceSpy = vi.spyOn(bookingApi, 'deleteAdminService').mockResolvedValue()
+
+    renderAdminServicesPage()
+
+    const deleteRuleBtn = await screen.findByRole('button', { name: 'Xóa bậc giá 101' })
+    fireEvent.click(deleteRuleBtn)
+    await waitFor(() => {
+      expect(deleteRuleSpy).toHaveBeenCalledWith(101)
+    })
+    expect(await screen.findByText('Đã xóa bậc giá dịch vụ.')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa dịch vụ Tắm Vệ Sinh Giáng Sinh' }))
+    expect(deleteServiceSpy).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa' }))
+    await waitFor(() => {
+      expect(deleteServiceSpy).toHaveBeenCalledWith(1)
+    })
+    expect(await screen.findByText('Đã xóa dịch vụ Spa thành công.')).toBeTruthy()
+  })
 })

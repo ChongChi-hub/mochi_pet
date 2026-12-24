@@ -131,6 +131,10 @@ export const bookingApi = {
     return res.data.data
   },
 
+  async deleteAdminService(id: number): Promise<void> {
+    await api.delete(`/admin/services/${id}`)
+  },
+
   async createPriceRule(payload: AdminPriceRuleRequest): Promise<ServicePriceRule> {
     const res = await api.post<ApiResponse<ServicePriceRule>>('/admin/price-rules', payload)
     return res.data.data
@@ -142,6 +146,10 @@ export const bookingApi = {
       payload,
     )
     return res.data.data
+  },
+
+  async deletePriceRule(id: number): Promise<void> {
+    await api.delete(`/admin/price-rules/${id}`)
   },
 
   async listGroomers(): Promise<GroomerOption[]> {

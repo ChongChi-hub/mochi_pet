@@ -84,6 +84,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
 
     boolean existsByPetId(Long petId);
 
+    boolean existsByServiceId(Long serviceId);
+
     List<Booking> findByGroomerIdAndStartTimeBetweenOrderByStartTimeAsc(Long groomerId, Instant start, Instant end);
 
     long countByStatusIn(Collection<BookingStatus> statuses);

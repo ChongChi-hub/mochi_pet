@@ -11,6 +11,7 @@ import com.petcare.booking.dto.ServicePriceRuleResponse;
 import com.petcare.booking.dto.StaffShiftItemRequest;
 import com.petcare.booking.dto.StaffShiftResponse;
 import com.petcare.booking.dto.UpdateStaffShiftsRequest;
+import com.petcare.booking.repository.BookingRepository;
 import com.petcare.booking.repository.ServiceItemRepository;
 import com.petcare.booking.repository.ServicePriceRuleRepository;
 import com.petcare.booking.repository.StaffShiftRepository;
@@ -44,17 +45,20 @@ public class AdminServiceCatalogService {
     private final ServicePriceRuleRepository servicePriceRuleRepository;
     private final StaffShiftRepository staffShiftRepository;
     private final UserRepository userRepository;
+    private final BookingRepository bookingRepository;
 
     public AdminServiceCatalogService(
             ServiceItemRepository serviceItemRepository,
             ServicePriceRuleRepository servicePriceRuleRepository,
             StaffShiftRepository staffShiftRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            BookingRepository bookingRepository
     ) {
         this.serviceItemRepository = serviceItemRepository;
         this.servicePriceRuleRepository = servicePriceRuleRepository;
         this.staffShiftRepository = staffShiftRepository;
         this.userRepository = userRepository;
+        this.bookingRepository = bookingRepository;
     }
 
     /**
@@ -106,6 +110,21 @@ public class AdminServiceCatalogService {
     }
 
     /**
+     * Deletes an unused service and its pricing rules; rejects deletion when historical bookings exist.
+     */
+    @Transactional
+    public void deleteService(Long id) {
+        ServiceItem service = findServiceOrThrow(id);
+        if (bookingRepository.existsByServiceId(id)) {
+            throw new AppException(
+                    ErrorCode.CONFLICT,
+                    "Dịch vụ đã phát sinh lịch đặt, không thể xóa vĩnh viễn. Vui lòng chuyển trạng thái sang Tạm ẩn."
+            );
+        }
+        serviceItemRepository.delete(service);
+    }
+
+    /**
      * Adds a weight/species pricing rule to an existing service.
      */
     @Transactional
@@ -132,6 +151,16 @@ public class AdminServiceCatalogService {
         applyPriceRuleFields(rule, service, request);
         ServicePriceRule saved = servicePriceRuleRepository.save(rule);
         return ServicePriceRuleResponse.from(saved);
+    }
+
+    /**
+     * Deletes a pricing rule by ID.
+     */
+    @Transactional
+    public void deletePriceRule(Long id) {
+        ServicePriceRule rule = servicePriceRuleRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy quy tắc giá dịch vụ"));
+        servicePriceRuleRepository.delete(rule);
     }
 
     /**
