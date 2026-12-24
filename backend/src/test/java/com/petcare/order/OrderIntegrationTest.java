@@ -519,6 +519,12 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo(PaymentStatus.REFUND_PENDING);
         assertThat(productVariantRepository.findById(variant.getId()).orElseThrow().getStockQty()).isEqualTo(10);
 
+        mockMvc.perform(get(ORDERS_ENDPOINT)
+                        .param("q", payosCode)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customerA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.code == '" + payosCode + "')].refundPending").value(true));
+
         // SHIPPING order cannot be cancelled -> 409 CONFLICT
         addCartItem(customerA, variant.getId(), 1);
         String shippingCode = checkoutAndReturnCode(customerA, "COD");

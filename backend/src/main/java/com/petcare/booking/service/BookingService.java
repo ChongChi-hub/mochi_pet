@@ -1123,12 +1123,13 @@ public class BookingService {
 
     private Page<BookingSummaryResponse> toSummaryPage(Page<Booking> bookingPage) {
         if (bookingPage.isEmpty()) {
-            return bookingPage.map(booking -> BookingSummaryResponse.from(booking, 0L));
+            return bookingPage.map(booking -> BookingSummaryResponse.from(booking, 0L, false));
         }
-        Map<Long, Long> paidByBookingId = computePaidAmountMap(bookingPage.getContent());
+        BookingPaymentBatchSummary paymentSummary = computePaymentBatchSummary(bookingPage.getContent());
         return bookingPage.map(booking -> BookingSummaryResponse.from(
                 booking,
-                paidByBookingId.getOrDefault(booking.getId(), 0L)
+                paymentSummary.paidByBookingId().getOrDefault(booking.getId(), 0L),
+                paymentSummary.refundPendingBookingIds().contains(booking.getId())
         ));
     }
 
@@ -1136,24 +1137,38 @@ public class BookingService {
         if (bookings.isEmpty()) {
             return List.of();
         }
-        Map<Long, Long> paidByBookingId = computePaidAmountMap(bookings);
+        BookingPaymentBatchSummary paymentSummary = computePaymentBatchSummary(bookings);
         return bookings.stream()
                 .map(booking -> BookingSummaryResponse.from(
                         booking,
-                        paidByBookingId.getOrDefault(booking.getId(), 0L)
+                        paymentSummary.paidByBookingId().getOrDefault(booking.getId(), 0L),
+                        paymentSummary.refundPendingBookingIds().contains(booking.getId())
                 ))
                 .toList();
     }
 
-    private Map<Long, Long> computePaidAmountMap(List<Booking> bookings) {
+    private BookingPaymentBatchSummary computePaymentBatchSummary(List<Booking> bookings) {
         List<Long> bookingIds = bookings.stream().map(Booking::getId).toList();
         Map<Long, Long> paidByBookingId = new HashMap<>();
+        Set<Long> refundPendingBookingIds = new java.util.HashSet<>();
         for (Payment payment : paymentRepository.findByBookingIdInOrderByCreatedAtDesc(bookingIds)) {
-            if (payment.getStatus() == PaymentStatus.SUCCESS && payment.getBooking() != null) {
-                paidByBookingId.merge(payment.getBooking().getId(), payment.getAmount(), Long::sum);
+            if (payment.getBooking() == null) {
+                continue;
+            }
+            Long bookingId = payment.getBooking().getId();
+            if (payment.getStatus() == PaymentStatus.SUCCESS) {
+                paidByBookingId.merge(bookingId, payment.getAmount(), Long::sum);
+            } else if (payment.getStatus() == PaymentStatus.REFUND_PENDING) {
+                refundPendingBookingIds.add(bookingId);
             }
         }
-        return paidByBookingId;
+        return new BookingPaymentBatchSummary(paidByBookingId, refundPendingBookingIds);
+    }
+
+    private record BookingPaymentBatchSummary(
+            Map<Long, Long> paidByBookingId,
+            Set<Long> refundPendingBookingIds
+    ) {
     }
 
     private BookingDetailResponse buildBookingDetailResponse(Booking booking) {

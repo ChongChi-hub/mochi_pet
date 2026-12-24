@@ -440,4 +440,27 @@ describe('AdminBookingsPage', () => {
     expect(warning.textContent).toMatch(/chưa cung cấp thông tin tài khoản ngân hàng/i)
     expect(screen.queryByAltText(/Mã VietQR hoàn tiền/i)).toBeNull()
   })
+
+  it('highlights bookings with refundPending in soft-red and displays Cần hoàn tiền cọc badge', async () => {
+    setRole('ADMIN')
+    vi.spyOn(bookingApi, 'listAdminBookings').mockResolvedValue({
+      items: [
+        { ...SAMPLE_ADMIN_BOOKINGS[0], refundPending: false },
+        { ...SAMPLE_ADMIN_BOOKINGS[1], refundPending: true },
+      ],
+      meta: { page: 0, size: 20, total: 2 },
+    })
+    vi.spyOn(bookingApi, 'listGroomers').mockResolvedValue(SAMPLE_GROOMERS)
+
+    renderAdminBookingsPage()
+
+    expect(await screen.findByText('BK-20261220-REF')).toBeTruthy()
+    expect(screen.getByText('Cần hoàn tiền cọc')).toBeTruthy()
+    expect(screen.getByText(/1 lịch hẹn cần hoàn tiền cọc/i)).toBeTruthy()
+
+    const normalArticle = screen.getByText('BK-20261220-001').closest('article')
+    const refundArticle = screen.getByText('BK-20261220-REF').closest('article')
+    expect(normalArticle?.className).toContain('bg-white')
+    expect(refundArticle?.className).toContain('bg-[#FEF2F2]')
+  })
 })

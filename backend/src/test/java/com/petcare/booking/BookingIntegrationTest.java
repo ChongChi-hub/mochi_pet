@@ -291,6 +291,11 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
 
         assertThat(paymentRepository.findById(farDeposit.getId()).orElseThrow().getStatus()).isEqualTo(PaymentStatus.REFUND_PENDING);
 
+        mockMvc.perform(get("/api/v1/bookings")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.code == '" + confirmedFarCode + "')].refundPending").value(true));
+
         // Cannot cancel twice -> 409 CONFLICT
         mockMvc.perform(post("/api/v1/bookings/" + confirmedFarCode + "/cancel")
                         .header(HttpHeaders.AUTHORIZATION, bearer(customer)))

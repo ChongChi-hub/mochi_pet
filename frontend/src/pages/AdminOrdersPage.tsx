@@ -305,15 +305,22 @@ export function AdminOrdersPage() {
         </select>
       </section>
 
-      {/* Preparation Highlight Legend */}
+      {/* Preparation & Refund Highlight Legend */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FCA5A5]/60 bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#991B1B]">
         <span className="font-semibold">
-          Các đơn hàng tô nền đỏ nhạt là đơn mới / đang xử lý chưa chuẩn bị hàng xong.
+          Các đơn hàng tô nền đỏ nhạt là đơn mới / đang chuẩn bị chưa xong hoặc giao dịch cần hoàn tiền.
         </span>
-        <span className="font-bold">
-          {orders.filter((o) => o.status === 'CONFIRMED' || o.status === 'PROCESSING').length} đơn
-          trong trang này cần chuẩn bị
-        </span>
+        <div className="flex flex-wrap items-center gap-3 font-bold">
+          <span>
+            {orders.filter((o) => o.status === 'CONFIRMED' || o.status === 'PROCESSING').length} đơn
+            trong trang này cần chuẩn bị
+          </span>
+          {orders.some((o) => o.refundPending) && (
+            <span className="rounded-full bg-[#FEE2E2] px-2.5 py-0.5 text-[#B91C1C]">
+              {orders.filter((o) => o.refundPending).length} đơn cần hoàn tiền
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Order List */}
@@ -338,12 +345,15 @@ export function AdminOrdersPage() {
             const selected = selectedCode === order.code
             const needsPreparation =
               order.status === 'CONFIRMED' || order.status === 'PROCESSING'
+            const needsRefund = Boolean(order.refundPending)
+            const highlighted = needsPreparation || needsRefund
             return (
               <article
                 key={order.id}
                 data-needs-preparation={needsPreparation ? 'true' : 'false'}
+                data-needs-refund={needsRefund ? 'true' : 'false'}
                 className={`rounded-3xl border p-5 shadow-xs transition-colors ${
-                  needsPreparation
+                  highlighted
                     ? selected
                       ? 'border-[#DC2626] bg-[#FEF2F2] ring-2 ring-[#DC2626]/40'
                       : 'border-[#FCA5A5] bg-[#FEF2F2]'
@@ -366,6 +376,11 @@ export function AdminOrdersPage() {
                       {order.status === 'PROCESSING' && (
                         <span className="rounded-full bg-[#FFEDD5] px-2.5 py-0.5 text-[11px] font-bold text-[#C2410C]">
                           Đang chuẩn bị (chưa xong)
+                        </span>
+                      )}
+                      {needsRefund && (
+                        <span className="rounded-full bg-[#FEE2E2] px-2.5 py-0.5 text-[11px] font-bold text-[#B91C1C]">
+                          Cần hoàn tiền
                         </span>
                       )}
                       <span

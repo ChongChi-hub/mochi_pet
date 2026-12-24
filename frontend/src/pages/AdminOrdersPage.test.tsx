@@ -462,4 +462,33 @@ describe('AdminOrdersPage', () => {
     expect(cancelledArticle?.className).toContain('bg-white')
     expect(screen.getByText(/2 đơn trong trang này cần chuẩn bị/i)).toBeTruthy()
   })
+
+  it('highlights CANCELLED orders with refundPending in soft-red and displays Cần hoàn tiền badge', async () => {
+    setStaffRole('ADMIN')
+    vi.spyOn(orderApi, 'listAdminOrders').mockResolvedValue({
+      items: [
+        {
+          ...SAMPLE_ADMIN_ORDERS[1],
+          refundPending: true,
+        },
+        {
+          ...SAMPLE_ADMIN_ORDERS[0],
+          status: 'COMPLETED',
+          refundPending: false,
+        },
+      ],
+      meta: { page: 0, size: 20, total: 2 },
+    })
+
+    renderAdminOrdersPage()
+
+    expect(await screen.findByText('MP20261219REF02')).toBeTruthy()
+    expect(screen.getByText('Cần hoàn tiền')).toBeTruthy()
+    expect(screen.getByText(/1 đơn cần hoàn tiền/i)).toBeTruthy()
+
+    const refundArticle = screen.getByText('MP20261219REF02').closest('article')
+    const completedArticle = screen.getByText('MP20261219ADM01').closest('article')
+    expect(refundArticle?.className).toContain('bg-[#FEF2F2]')
+    expect(completedArticle?.className).toContain('bg-white')
+  })
 })

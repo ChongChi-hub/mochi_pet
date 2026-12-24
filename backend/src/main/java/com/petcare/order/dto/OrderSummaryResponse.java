@@ -44,7 +44,8 @@ public record OrderSummaryResponse(
         OrderChannel orderChannel,
         long memberDiscount,
         MembershipTier memberTier,
-        String shipperCurrentRoad
+        String shipperCurrentRoad,
+        boolean refundPending
 ) {
     public OrderSummaryResponse(
             Long id,
@@ -89,7 +90,8 @@ public record OrderSummaryResponse(
                 OrderChannel.ONLINE,
                 0L,
                 null,
-                null
+                null,
+                false
         );
     }
 
@@ -139,7 +141,8 @@ public record OrderSummaryResponse(
                 OrderChannel.ONLINE,
                 0L,
                 null,
-                null
+                null,
+                false
         );
     }
 
@@ -192,11 +195,16 @@ public record OrderSummaryResponse(
                 OrderChannel.ONLINE,
                 0L,
                 null,
-                null
+                null,
+                false
         );
     }
 
     public static OrderSummaryResponse from(Order order, int itemCount) {
+        return from(order, itemCount, false);
+    }
+
+    public static OrderSummaryResponse from(Order order, int itemCount, boolean refundPending) {
         User shipper = order.getShipper();
         StoreBranch branch = order.getBranch();
         return new OrderSummaryResponse(
@@ -230,7 +238,8 @@ public record OrderSummaryResponse(
                 order.getOrderChannel(),
                 order.getMemberDiscount(),
                 order.getMemberTier(),
-                order.getShipperCurrentRoad()
+                order.getShipperCurrentRoad(),
+                refundPending
         );
     }
 }

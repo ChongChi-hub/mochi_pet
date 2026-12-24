@@ -209,6 +209,7 @@ export interface BookingSummary {
   paidAmount: number
   holdExpiresAt: string | null
   createdAt: string
+  refundPending?: boolean
 }
 
 export interface BookingProgress {

@@ -183,6 +183,7 @@ export interface OrderSummaryResponse {
   memberDiscount?: number
   memberTier?: MembershipTier | null
   shipperCurrentRoad?: string | null
+  refundPending?: boolean
   createdAt: string
 }
 

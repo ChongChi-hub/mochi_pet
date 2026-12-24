@@ -329,6 +329,17 @@ export function AdminBookingsPage() {
         )}
       </section>
 
+      {bookings.some((bk) => bk.refundPending) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FCA5A5]/60 bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#991B1B]">
+          <span className="font-semibold">
+            Các lịch hẹn tô nền đỏ nhạt là giao dịch cần hoàn tiền cọc cho khách hàng.
+          </span>
+          <span className="rounded-full bg-[#FEE2E2] px-2.5 py-0.5 font-bold text-[#B91C1C]">
+            {bookings.filter((bk) => bk.refundPending).length} lịch hẹn cần hoàn tiền cọc
+          </span>
+        </div>
+      )}
+
       {/* Bookings List */}
       {bookingsQuery.isLoading ? (
         <div className="rounded-3xl border border-[#12303A]/10 bg-[var(--color-surface-alt)] p-10 text-center text-sm font-semibold text-[#4A636C]">
@@ -349,13 +360,19 @@ export function AdminBookingsPage() {
         <div className="space-y-3">
           {bookings.map((bk) => {
             const selected = selectedCode === bk.code
+            const needsRefund = Boolean(bk.refundPending)
             return (
               <article
                 key={bk.id}
-                className={`rounded-3xl border bg-white p-5 shadow-xs transition-colors ${
-                  selected
-                    ? 'border-[var(--color-primary)] ring-1 ring-[var(--color-primary)]'
-                    : 'border-[#12303A]/10'
+                data-needs-refund={needsRefund ? 'true' : 'false'}
+                className={`rounded-3xl border p-5 shadow-xs transition-colors ${
+                  needsRefund
+                    ? selected
+                      ? 'border-[#DC2626] bg-[#FEF2F2] ring-2 ring-[#DC2626]/40'
+                      : 'border-[#FCA5A5] bg-[#FEF2F2]'
+                    : selected
+                      ? 'border-[var(--color-primary)] bg-white ring-1 ring-[var(--color-primary)]'
+                      : 'border-[#12303A]/10 bg-white'
                 }`}
               >
                 <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
@@ -369,6 +386,11 @@ export function AdminBookingsPage() {
                       >
                         {BOOKING_STATUS_LABELS[bk.status]}
                       </span>
+                      {needsRefund && (
+                        <span className="rounded-full bg-[#FEE2E2] px-2.5 py-0.5 text-[11px] font-bold text-[#B91C1C]">
+                          Cần hoàn tiền cọc
+                        </span>
+                      )}
                       {BALANCE_ELIGIBLE_STATUSES.has(bk.status) && bk.totalAmount > bk.paidAmount && (
                         <span className="rounded-full bg-[#FFF7E0] px-2.5 py-0.5 text-[11px] font-bold text-[#9A6B00]">
                           Chờ thu tại quầy: {formatVnd(bk.totalAmount - bk.paidAmount)}

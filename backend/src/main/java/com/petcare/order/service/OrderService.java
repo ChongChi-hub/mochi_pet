@@ -1336,9 +1336,17 @@ public class OrderService {
             itemCountByOrderId.merge(item.getOrder().getId(), item.getQuantity(), Integer::sum);
         }
 
+        Set<Long> refundPendingOrderIds = new java.util.HashSet<>();
+        for (Payment payment : paymentRepository.findByOrderIdInOrderByCreatedAtDesc(orderIds)) {
+            if (payment.getStatus() == PaymentStatus.REFUND_PENDING && payment.getOrder() != null) {
+                refundPendingOrderIds.add(payment.getOrder().getId());
+            }
+        }
+
         return orderPage.map(order -> OrderSummaryResponse.from(
                 order,
-                itemCountByOrderId.getOrDefault(order.getId(), 0)
+                itemCountByOrderId.getOrDefault(order.getId(), 0),
+                refundPendingOrderIds.contains(order.getId())
         ));
     }
 
