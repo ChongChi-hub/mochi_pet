@@ -5,7 +5,7 @@ export const defaultTheme: SeasonalThemeConfig = {
   label: 'Mặc Định Quanh Năm',
   shortLabel: 'Mặc định',
   description:
-    'Giao diện tiêu chuẩn thanh lịch của Mochi Pet với tông xanh ngọc dịu mắt, không hiệu ứng rơi và không dải đèn trang trí.',
+    'Giao diện tiêu chuẩn thanh lịch của Mochi Pet với tông xanh ngọc – san hô dịu mắt, không hiệu ứng rơi và thanh điều hướng gọn nhẹ.',
   effect: 'none',
   decorationStyle: 'none',
   logoAccessory: 'none',
@@ -30,6 +30,7 @@ export const defaultTheme: SeasonalThemeConfig = {
     badge: '#FFC857',
     surface: '#DDF1EE',
     surfaceAlt: '#EEF8F6',
+    darkSurface: '#12303A',
     ink: '#12303A',
     inkMuted: '#46616A',
     heroBg: '#F4FAF9',

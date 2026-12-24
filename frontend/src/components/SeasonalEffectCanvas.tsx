@@ -11,7 +11,65 @@ interface Particle {
   alpha: number
   rotation: number
   vr: number
-  tint: 'white' | 'mint' | 'gold' | 'apricot' | 'peach'
+  kind: 'crystal' | 'frost' | 'mai' | 'dao' | 'gold-spark'
+}
+
+function drawCrystalSnowflake(
+  ctx: CanvasRenderingContext2D,
+  radius: number,
+  alpha: number,
+) {
+  ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`
+  ctx.lineWidth = Math.max(1, radius * 0.16)
+  ctx.lineCap = 'round'
+  ctx.shadowColor = 'rgba(22, 101, 52, 0.28)'
+  ctx.shadowBlur = 4
+
+  for (let i = 0; i < 6; i++) {
+    ctx.save()
+    ctx.rotate((i * Math.PI) / 3)
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(0, -radius)
+    // Side crystal branches
+    ctx.moveTo(0, -radius * 0.55)
+    ctx.lineTo(-radius * 0.25, -radius * 0.78)
+    ctx.moveTo(0, -radius * 0.55)
+    ctx.lineTo(radius * 0.25, -radius * 0.78)
+    ctx.stroke()
+    ctx.restore()
+  }
+}
+
+function drawFivePetalBlossom(
+  ctx: CanvasRenderingContext2D,
+  radius: number,
+  alpha: number,
+  variant: 'mai' | 'dao',
+) {
+  const petalColor =
+    variant === 'mai'
+      ? `rgba(250, 204, 21, ${alpha})`
+      : `rgba(251, 113, 133, ${alpha})`
+  const centerColor =
+    variant === 'mai'
+      ? `rgba(180, 83, 9, ${alpha})`
+      : `rgba(253, 224, 71, ${alpha})`
+
+  ctx.fillStyle = petalColor
+  for (let i = 0; i < 5; i++) {
+    const angle = (i * Math.PI * 2) / 5
+    const px = Math.cos(angle) * radius * 0.55
+    const py = Math.sin(angle) * radius * 0.55
+    ctx.beginPath()
+    ctx.ellipse(px, py, radius * 0.45, radius * 0.3, angle, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  ctx.beginPath()
+  ctx.arc(0, 0, radius * 0.22, 0, Math.PI * 2)
+  ctx.fillStyle = centerColor
+  ctx.fill()
 }
 
 export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean }) {
@@ -47,35 +105,38 @@ export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean 
 
     const isPetals = activeEffect === 'petals'
     const count = isPetals
-      ? Math.min(44, Math.max(20, Math.floor(width / 34)))
-      : Math.min(68, Math.max(28, Math.floor(width / 22)))
+      ? Math.min(36, Math.max(18, Math.floor(width / 38)))
+      : Math.min(54, Math.max(24, Math.floor(width / 26)))
 
     const particles: Particle[] = Array.from({ length: count }, (_, idx) => {
       if (isPetals) {
+        const kind: Particle['kind'] =
+          idx % 7 === 0 ? 'gold-spark' : idx % 2 === 0 ? 'mai' : 'dao'
         return {
           x: Math.random() * width,
           y: Math.random() * height,
-          r: 4 + Math.random() * 4.5,
-          vy: 0.75 + Math.random() * 1.15,
+          r: kind === 'gold-spark' ? 2.5 + Math.random() * 2 : 5.5 + Math.random() * 4.5,
+          vy: 0.7 + Math.random() * 1.1,
           vx: (Math.random() - 0.35) * 0.65,
           phase: Math.random() * Math.PI * 2,
-          alpha: 0.62 + Math.random() * 0.32,
+          alpha: 0.72 + Math.random() * 0.25,
           rotation: Math.random() * Math.PI * 2,
-          vr: (Math.random() - 0.5) * 0.035,
-          tint: idx % 2 === 0 ? 'apricot' : 'peach',
+          vr: (Math.random() - 0.5) * 0.032,
+          kind,
         }
       }
+      const isCrystal = idx % 3 === 0
       return {
         x: Math.random() * width,
         y: Math.random() * height,
-        r: 1.8 + Math.random() * 3.4,
-        vy: 0.55 + Math.random() * 1.15,
+        r: isCrystal ? 5.5 + Math.random() * 4 : 2 + Math.random() * 2.8,
+        vy: 0.55 + Math.random() * 1.05,
         vx: (Math.random() - 0.5) * 0.35,
         phase: Math.random() * Math.PI * 2,
-        alpha: 0.48 + Math.random() * 0.42,
-        rotation: 0,
-        vr: 0,
-        tint: idx % 11 === 0 ? 'gold' : idx % 3 === 0 ? 'mint' : 'white',
+        alpha: isCrystal ? 0.75 + Math.random() * 0.2 : 0.52 + Math.random() * 0.38,
+        rotation: Math.random() * Math.PI * 2,
+        vr: isCrystal ? (Math.random() - 0.5) * 0.02 : 0,
+        kind: isCrystal ? 'crystal' : 'frost',
       }
     })
 
@@ -85,41 +146,40 @@ export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean 
 
       for (const p of particles) {
         p.y += p.vy
-        p.x += p.vx + Math.sin(t + p.phase) * (isPetals ? 0.55 : 0.35)
+        p.x += p.vx + Math.sin(t + p.phase) * (isPetals ? 0.6 : 0.38)
         p.rotation += p.vr
 
-        if (p.y > height + 12) {
-          p.y = -12
+        if (p.y > height + 14) {
+          p.y = -14
           p.x = Math.random() * width
         }
-        if (p.x > width + 12) p.x = -12
-        if (p.x < -12) p.x = width + 12
+        if (p.x > width + 14) p.x = -14
+        if (p.x < -14) p.x = width + 14
 
         ctx.save()
-        if (isPetals) {
-          ctx.translate(p.x, p.y)
-          ctx.rotate(p.rotation)
+        ctx.translate(p.x, p.y)
+        ctx.rotate(p.rotation)
+
+        if (p.kind === 'mai' || p.kind === 'dao') {
+          drawFivePetalBlossom(ctx, p.r, p.alpha, p.kind)
+        } else if (p.kind === 'gold-spark') {
           ctx.beginPath()
-          ctx.ellipse(0, 0, p.r, p.r * 0.58, 0, 0, Math.PI * 2)
-          ctx.fillStyle =
-            p.tint === 'apricot'
-              ? `rgba(245, 158, 11, ${p.alpha})`
-              : `rgba(244, 63, 94, ${p.alpha * 0.85})`
+          ctx.arc(0, 0, p.r, 0, Math.PI * 2)
+          ctx.fillStyle = `rgba(245, 158, 11, ${p.alpha})`
+          ctx.shadowColor = 'rgba(253, 224, 71, 0.8)'
+          ctx.shadowBlur = 6
           ctx.fill()
+        } else if (p.kind === 'crystal') {
+          drawCrystalSnowflake(ctx, p.r, p.alpha)
         } else {
           ctx.beginPath()
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-          if (p.tint === 'gold') {
-            ctx.fillStyle = `rgba(255, 200, 87, ${p.alpha * 0.72})`
-          } else if (p.tint === 'mint') {
-            ctx.fillStyle = `rgba(14, 124, 123, ${p.alpha * 0.24})`
-          } else {
-            ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`
-            ctx.shadowColor = 'rgba(14, 124, 123, 0.24)'
-            ctx.shadowBlur = 4
-          }
+          ctx.arc(0, 0, p.r, 0, Math.PI * 2)
+          ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`
+          ctx.shadowColor = 'rgba(22, 101, 52, 0.22)'
+          ctx.shadowBlur = 4
           ctx.fill()
         }
+
         ctx.restore()
       }
 

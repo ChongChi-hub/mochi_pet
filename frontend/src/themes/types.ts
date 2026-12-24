@@ -14,6 +14,7 @@ export interface SeasonalTokens {
   badge: string
   surface: string
   surfaceAlt: string
+  darkSurface: string
   ink: string
   inkMuted: string
   heroBg: string
@@ -34,6 +35,7 @@ export interface SeasonalThemeConfig {
     message: string
     ctaLabel: string
     targetSection: string
+    gradient: string
   } | null
   hero: {
     badge: string

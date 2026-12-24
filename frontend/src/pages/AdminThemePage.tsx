@@ -16,14 +16,18 @@ import { useSeasonalTheme } from '../themes/SeasonalContext'
 import type { SeasonId, SeasonalThemeConfig } from '../themes/types'
 
 function getEffectLabel(theme: SeasonalThemeConfig): string {
-  if (theme.effect === 'snow') return 'Tuyết rơi nhẹ'
-  if (theme.effect === 'petals') return 'Hoa mai & hoa đào rơi'
+  if (theme.effect === 'snow') return 'Bông tuyết pha lê rơi'
+  if (theme.effect === 'petals') return 'Hoa mai & hoa đào 5 cánh'
   return 'Không hiệu ứng rơi'
 }
 
 function getDecorLabel(theme: SeasonalThemeConfig): string {
-  if (theme.decorationStyle === 'garland-lights') return 'Dải đèn Giáng Sinh'
-  if (theme.decorationStyle === 'lanterns') return 'Đèn lồng Năm Mới'
+  if (theme.decorationStyle === 'garland-lights') {
+    return 'Trái châu, sao vàng & cây thông Noel'
+  }
+  if (theme.decorationStyle === 'lanterns') {
+    return 'Đèn lồng Tết, bao lì xì & pháo hoa'
+  }
   return 'Thanh điều hướng gọn nhẹ'
 }
 
@@ -84,7 +88,7 @@ export function AdminThemePage() {
             Chủ đề &amp; Không khí lễ hội
           </h1>
           <p className="mt-1 text-sm text-[#46616A]">
-            Chọn chủ đề đang hiển thị cho toàn bộ trang chủ, bảng màu, biểu tượng logo và hiệu ứng mùa lễ hội.
+            Chọn chủ đề đang hiển thị cho toàn bộ trang chủ, bảng màu, họa tiết trang trí, biểu tượng logo và hiệu ứng mùa lễ hội.
           </p>
         </div>
 
@@ -135,25 +139,28 @@ export function AdminThemePage() {
               <div>
                 {/* Live mini storefront preview */}
                 <div
-                  className="mb-5 overflow-hidden rounded-2xl border p-4"
+                  className="mb-5 overflow-hidden rounded-2xl border"
                   style={{
                     backgroundColor: option.tokens.heroBg,
                     borderColor: option.tokens.headerAccentBorder,
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold"
-                      style={{
-                        backgroundColor: option.tokens.surface,
-                        color: option.tokens.primary,
-                      }}
-                    >
-                      <ThemeIcon seasonId={option.id} />
-                      <span>{option.shortLabel}</span>
+                  {/* Top announcement strip preview */}
+                  <div
+                    className="flex items-center justify-between px-3 py-1.5 text-[10px] font-bold text-white"
+                    style={{
+                      background: option.announcement?.gradient ?? option.tokens.darkSurface,
+                    }}
+                  >
+                    <span>
+                      {option.id === 'christmas'
+                        ? '🎄 Giáng Sinh An Lành'
+                        : option.id === 'new_year'
+                          ? '🏮 Chúc Mừng Năm Mới'
+                          : '🐾 Mochi Pet Tiêu Chuẩn'}
                     </span>
                     <span
-                      className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                      className="rounded-full px-2 py-0.5 text-[9px]"
                       style={{
                         backgroundColor: option.tokens.badge,
                         color: option.tokens.ink,
@@ -163,26 +170,54 @@ export function AdminThemePage() {
                     </span>
                   </div>
 
-                  <p
-                    className="mt-3 line-clamp-2 font-serif text-sm font-bold leading-snug"
-                    style={{ color: option.tokens.ink }}
-                  >
-                    {option.hero.headline}
-                  </p>
+                  <div className="p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold"
+                        style={{
+                          backgroundColor: option.tokens.surface,
+                          color: option.tokens.primary,
+                        }}
+                      >
+                        <ThemeIcon seasonId={option.id} />
+                        <span>{option.shortLabel}</span>
+                      </span>
+                      <span className="text-base" aria-hidden="true">
+                        {option.id === 'christmas'
+                          ? '❄️🎁'
+                          : option.id === 'new_year'
+                            ? '🧧🎆'
+                            : '☀️🐾'}
+                      </span>
+                    </div>
 
-                  <div className="mt-3 flex items-center gap-2">
-                    <span
-                      className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white"
-                      style={{ backgroundColor: option.tokens.primary }}
+                    <p
+                      className="mt-3 line-clamp-2 font-serif text-sm font-bold leading-snug"
+                      style={{ color: option.tokens.ink }}
                     >
-                      Màu chính
-                    </span>
-                    <span
-                      className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white"
-                      style={{ backgroundColor: option.tokens.accent }}
-                    >
-                      Điểm nhấn
-                    </span>
+                      {option.hero.headline}
+                    </p>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      <span
+                        className="rounded-lg px-2 py-1 text-[10px] font-semibold text-white"
+                        style={{ backgroundColor: option.tokens.primary }}
+                      >
+                        Màu chính
+                      </span>
+                      <span
+                        className="rounded-lg px-2 py-1 text-[10px] font-semibold text-white"
+                        style={{ backgroundColor: option.tokens.accent }}
+                      >
+                        Điểm nhấn
+                      </span>
+                      <span
+                        className="rounded-lg px-2 py-1 text-[10px] font-semibold text-white"
+                        style={{ backgroundColor: option.tokens.darkSurface }}
+                      >
+                        Footer tối
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -208,8 +243,10 @@ export function AdminThemePage() {
                     <dd className="font-semibold text-[#12303A]">{getEffectLabel(option)}</dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="font-medium">Trang trí đầu trang</dt>
-                    <dd className="font-semibold text-[#12303A]">{getDecorLabel(option)}</dd>
+                    <dt className="font-medium">Trang trí lễ hội</dt>
+                    <dd className="text-right font-semibold text-[#12303A]">
+                      {getDecorLabel(option)}
+                    </dd>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <dt className="font-medium">Banner thông báo</dt>

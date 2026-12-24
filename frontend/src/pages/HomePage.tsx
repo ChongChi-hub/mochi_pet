@@ -19,6 +19,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { getApiErrorMessage, userApi } from '../lib/api'
+import { SeasonalHeroBackdrop, SeasonalPhotoBadge } from '../components/SeasonalHeroArt'
 import { branchApi } from '../lib/branchApi'
 import { catalogApi } from '../lib/catalogApi'
 import { voucherApi } from '../lib/voucherApi'
@@ -182,12 +183,15 @@ export function HomePage() {
   return (
     <div id="top" className="bg-white text-[var(--color-ink)]">
       {theme.announcement && (
-        <div className="relative z-20 bg-[#12303A] px-4 py-2.5 text-white">
+        <div
+          className="relative z-20 px-4 py-2.5 text-white shadow-xs"
+          style={{ background: theme.announcement.gradient }}
+        >
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-center text-sm">
             <span className="inline-flex items-center rounded-full bg-[var(--color-badge)] px-2.5 py-0.5 text-xs font-bold text-[#12303A]">
               {theme.announcement.pill}
             </span>
-            <p className="text-white/95">{theme.announcement.message}</p>
+            <p className="font-medium text-white/95">{theme.announcement.message}</p>
             <a
               href={theme.announcement.targetSection}
               className="font-semibold text-[var(--color-badge)] underline decoration-2 underline-offset-4 hover:text-white"
@@ -203,7 +207,8 @@ export function HomePage() {
         className="relative overflow-hidden border-b border-[#12303A]/8 py-12 sm:py-16 lg:py-20"
         style={{ backgroundColor: 'var(--color-hero-bg)' }}
       >
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+        <SeasonalHeroBackdrop seasonId={theme.id} />
+        <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
           <div className="lg:col-span-7">
             <div className="inline-flex items-center gap-2 rounded-full bg-[var(--color-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/20">
               <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
@@ -254,11 +259,11 @@ export function HomePage() {
                 <p className="mt-0.5 text-xs text-[#46616A]">Minh bạch nhãn dị ứng thú cưng</p>
               </div>
               <div>
-                <p className="text-lg font-bold text-[#0E7C7B] sm:text-xl">5 bước</p>
+                <p className="text-lg font-bold text-[var(--color-primary)] sm:text-xl">5 bước</p>
                 <p className="mt-0.5 text-xs text-[#46616A]">Theo dõi Spa &amp; giao hàng trực tiếp</p>
               </div>
               <div>
-                <p className="text-lg font-bold text-[#FF7A59] sm:text-xl">09:00–20:00</p>
+                <p className="text-lg font-bold text-[var(--color-accent)] sm:text-xl">09:00–20:00</p>
                 <p className="mt-0.5 text-xs text-[#46616A]">Phục vụ xuyên suốt T2 – Chủ nhật</p>
               </div>
             </div>
@@ -266,6 +271,7 @@ export function HomePage() {
 
           <div className="lg:col-span-5">
             <div className="group relative overflow-hidden rounded-3xl bg-[var(--color-surface)] p-3 ring-1 ring-[#12303A]/10">
+              <SeasonalPhotoBadge seasonId={theme.id} />
               <div className="overflow-hidden rounded-2xl">
                 <img
                   src="/images/photo-f59315584-1280.jpg"
@@ -647,7 +653,10 @@ export function HomePage() {
           )}
 
           {/* CLOSING CTA BAND */}
-          <div className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-[#12303A] p-8 text-white sm:flex-row sm:items-center sm:p-10">
+          <div
+            className="flex flex-col items-start justify-between gap-6 rounded-3xl p-8 text-white sm:flex-row sm:items-center sm:p-10"
+            style={{ backgroundColor: 'var(--color-dark-surface)' }}
+          >
             <div className="max-w-xl">
               <h2 className="text-2xl font-bold sm:text-3xl">
                 Sẵn sàng dành điều tốt nhất cho bé cưng hôm nay?
@@ -675,7 +684,10 @@ export function HomePage() {
       </section>
 
       {/* FOOTER */}
-      <footer className="bg-[#12303A] py-12 text-white border-t border-white/10">
+      <footer
+        className="border-t border-white/10 py-12 text-white"
+        style={{ backgroundColor: 'var(--color-dark-surface)' }}
+      >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 md:grid-cols-12">
             <div className="md:col-span-5">
@@ -695,12 +707,12 @@ export function HomePage() {
             <div className="space-y-2.5 text-sm text-white/80 md:col-span-3">
               <p className="font-bold text-white">Khám phá nhanh</p>
               <p>
-                <Link to="/products" className="hover:text-[#FFC857]">
+                <Link to="/products" className="hover:text-[var(--color-badge)]">
                   Cửa hàng sản phẩm
                 </Link>
               </p>
               <p>
-                <Link to="/services" className="hover:text-[#FFC857]">
+                <Link to="/services" className="hover:text-[var(--color-badge)]">
                   Dịch vụ Spa &amp; Grooming
                 </Link>
               </p>
@@ -709,24 +721,24 @@ export function HomePage() {
                   {liveUser?.role === 'CUSTOMER' && (
                     <>
                       <p>
-                        <Link to="/pets" className="hover:text-[#FFC857]">
+                        <Link to="/pets" className="hover:text-[var(--color-badge)]">
                           Thú cưng của tôi
                         </Link>
                       </p>
                       <p>
-                        <Link to="/orders" className="hover:text-[#FFC857]">
+                        <Link to="/orders" className="hover:text-[var(--color-badge)]">
                           Đơn hàng của tôi
                         </Link>
                       </p>
                       <p>
-                        <Link to="/bookings" className="hover:text-[#FFC857]">
+                        <Link to="/bookings" className="hover:text-[var(--color-badge)]">
                           Lịch đặt Spa
                         </Link>
                       </p>
                     </>
                   )}
                   <p>
-                    <Link to="/profile" className="hover:text-[#FFC857]">
+                    <Link to="/profile" className="hover:text-[var(--color-badge)]">
                       Hồ sơ cá nhân
                     </Link>
                   </p>
@@ -734,12 +746,12 @@ export function HomePage() {
               ) : (
                 <>
                   <p>
-                    <Link to="/login" className="hover:text-[#FFC857]">
+                    <Link to="/login" className="hover:text-[var(--color-badge)]">
                       Đăng nhập
                     </Link>
                   </p>
                   <p>
-                    <Link to="/register" className="hover:text-[#FFC857]">
+                    <Link to="/register" className="hover:text-[var(--color-badge)]">
                       Đăng ký tài khoản
                     </Link>
                   </p>

@@ -117,14 +117,14 @@ export function Navbar() {
     `inline-flex shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold transition-colors ${
       isActive
         ? 'bg-[var(--color-surface)] text-[var(--color-primary)]'
-        : 'text-[#12303A] hover:bg-[#F4FAF9] hover:text-[var(--color-primary)]'
+        : 'text-[#12303A] hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-primary)]'
     }`
 
   const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
     `rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
       isActive
         ? 'bg-[var(--color-surface)] text-[var(--color-primary)]'
-        : 'text-[#12303A] hover:bg-[#F4FAF9] hover:text-[var(--color-primary)]'
+        : 'text-[#12303A] hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-primary)]'
     }`
 
   return (
@@ -214,7 +214,7 @@ export function Navbar() {
                 type="button"
                 aria-expanded={adminMenuOpen}
                 onClick={() => setAdminMenuOpen((prev) => !prev)}
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold text-[#12303A] transition-colors hover:bg-[#F4FAF9] hover:text-[var(--color-primary)]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold text-[#12303A] transition-colors hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-primary)]"
               >
                 <span>Quản trị</span>
                 <NavCountBadge count={badges?.adminSupport} label="Quản trị CSKH" />

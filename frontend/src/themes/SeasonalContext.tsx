@@ -51,6 +51,7 @@ function SeasonalStateProvider({
     root.style.setProperty('--color-badge', theme.tokens.badge)
     root.style.setProperty('--color-surface', theme.tokens.surface)
     root.style.setProperty('--color-surface-alt', theme.tokens.surfaceAlt)
+    root.style.setProperty('--color-dark-surface', theme.tokens.darkSurface)
     root.style.setProperty('--color-ink', theme.tokens.ink)
     root.style.setProperty('--color-ink-muted', theme.tokens.inkMuted)
     root.style.setProperty('--color-hero-bg', theme.tokens.heroBg)
