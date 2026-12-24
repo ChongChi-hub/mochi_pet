@@ -226,6 +226,9 @@ export function Navbar() {
                     <span>CSKH &amp; Phản ánh</span>
                     <NavCountBadge count={badges?.adminSupport} label="CSKH chưa đọc" />
                   </NavLink>
+                  <NavLink to="/admin/reviews" className={mobileLinkClass + ' block'}>
+                    Đánh giá sản phẩm
+                  </NavLink>
                   <NavLink to="/admin/branches" className={mobileLinkClass + ' block'}>
                     Chi nhánh &amp; Cơ sở
                   </NavLink>
@@ -452,6 +455,13 @@ export function Navbar() {
                 >
                   <span>CSKH &amp; Phản ánh</span>
                   <NavCountBadge count={badges?.adminSupport} label="CSKH chưa đọc" />
+                </NavLink>
+                <NavLink
+                  to="/admin/reviews"
+                  className={mobileLinkClass}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Đánh giá sản phẩm
                 </NavLink>
                 <NavLink
                   to="/admin/branches"

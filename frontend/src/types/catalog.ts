@@ -130,6 +130,9 @@ export interface ProductReviewItemResponse {
   comment: string | null
   verifiedPurchase: boolean
   mine: boolean
+  adminReply?: string | null
+  adminReplyAuthorName?: string | null
+  adminRepliedAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -144,6 +147,26 @@ export interface ProductReviewSummaryResponse {
 export interface CreateProductReviewRequest {
   rating: number
   comment?: string
+}
+
+export interface AdminProductReviewResponse {
+  id: number
+  productId: number
+  productName: string
+  productSlug: string
+  customerName: string
+  rating: number
+  comment: string | null
+  verifiedPurchase: boolean
+  adminReply: string | null
+  adminReplyAuthorName: string | null
+  adminRepliedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ReplyProductReviewRequest {
+  reply: string
 }
 
 export interface AdminProductResponse extends ProductDetailResponse {

@@ -33,6 +33,7 @@ export function ProductDetailPage() {
   const accessToken = useAuthStore((state) => state.accessToken)
   const isAuthenticated = Boolean(accessToken && user)
   const isCustomer = isAuthenticated && user?.role === 'CUSTOMER'
+  const isAdmin = isAuthenticated && user?.role === 'ADMIN'
 
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null)
   const [activeImageId, setActiveImageId] = useState<number | null>(null)
@@ -43,6 +44,9 @@ export function ProductDetailPage() {
   const [reviewComment, setReviewComment] = useState('')
   const [reviewMsg, setReviewMsg] = useState<string | null>(null)
   const [reviewErr, setReviewErr] = useState<string | null>(null)
+  const [replyingReviewId, setReplyingReviewId] = useState<number | null>(null)
+  const [adminReplyText, setAdminReplyText] = useState('')
+  const [adminReplyErr, setAdminReplyErr] = useState<string | null>(null)
 
   const productQuery = useQuery({
     queryKey: ['catalog', 'product', slug],
@@ -102,6 +106,21 @@ export function ProductDetailPage() {
     onError: (err) => {
       setReviewMsg(null)
       setReviewErr(getApiErrorMessage(err, 'Không thể gửi đánh giá lúc này.'))
+    },
+  })
+
+  const adminReplyMutation = useMutation({
+    mutationFn: ({ reviewId, reply }: { reviewId: number; reply: string }) =>
+      catalogApi.replyToProductReview(reviewId, { reply }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['catalog', 'product', slug, 'reviews'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'reviews'] })
+      setReplyingReviewId(null)
+      setAdminReplyText('')
+      setAdminReplyErr(null)
+    },
+    onError: (err) => {
+      setAdminReplyErr(getApiErrorMessage(err, 'Không thể gửi phản hồi đánh giá.'))
     },
   })
 
@@ -638,6 +657,86 @@ export function ProductDetailPage() {
 
                     {rev.comment && (
                       <p className="text-xs leading-relaxed text-[#46616A]">{rev.comment}</p>
+                    )}
+
+                    {rev.adminReply && (
+                      <div className="rounded-xl border border-[var(--color-primary)]/20 bg-white p-3 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-[var(--color-primary)]">
+                            Phản hồi từ Mochi Pet ({rev.adminReplyAuthorName ?? 'Quản trị viên'})
+                          </span>
+                          {rev.adminRepliedAt && (
+                            <span className="text-[11px] text-[#4A636C]">
+                              {formatDateTimeVi(rev.adminRepliedAt)}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 leading-relaxed text-[#12303A]">{rev.adminReply}</p>
+                      </div>
+                    )}
+
+                    {isAdmin && (
+                      <div className="pt-1">
+                        {replyingReviewId === rev.id ? (
+                          <div className="space-y-2 rounded-xl border border-[#12303A]/15 bg-white p-3">
+                            <textarea
+                              rows={2}
+                              maxLength={1000}
+                              value={adminReplyText}
+                              onChange={(e) => setAdminReplyText(e.target.value)}
+                              placeholder="Nhập nội dung phản hồi tới khách hàng..."
+                              className="w-full rounded-lg border border-[#12303A]/15 px-3 py-2 text-xs text-[#12303A] outline-none focus:border-[var(--color-primary)]"
+                            />
+                            {adminReplyErr && (
+                              <p role="alert" className="text-xs font-semibold text-[#9A3412]">
+                                {adminReplyErr}
+                              </p>
+                            )}
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={adminReplyMutation.isPending}
+                                onClick={() => {
+                                  if (!adminReplyText.trim()) {
+                                    setAdminReplyErr('Vui lòng nhập nội dung phản hồi.')
+                                    return
+                                  }
+                                  adminReplyMutation.mutate({
+                                    reviewId: rev.id,
+                                    reply: adminReplyText.trim(),
+                                  })
+                                }}
+                                className="inline-flex h-8 items-center rounded-lg bg-[var(--color-primary)] px-3 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60"
+                              >
+                                {adminReplyMutation.isPending ? 'Đang gửi...' : 'Gửi phản hồi'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplyingReviewId(null)
+                                  setAdminReplyText('')
+                                  setAdminReplyErr(null)
+                                }}
+                                className="inline-flex h-8 items-center rounded-lg border border-[#12303A]/15 px-3 text-xs font-semibold text-[#4A636C] hover:bg-[#F3F6F7]"
+                              >
+                                Hủy
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReplyingReviewId(rev.id)
+                              setAdminReplyText(rev.adminReply ?? '')
+                              setAdminReplyErr(null)
+                            }}
+                            className="inline-flex items-center rounded-lg border border-[var(--color-primary)]/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-[var(--color-primary)] hover:bg-[var(--color-surface-alt)]"
+                          >
+                            {rev.adminReply ? 'Sửa phản hồi' : 'Phản hồi đánh giá'}
+                          </button>
+                        )}
+                      </div>
                     )}
                   </article>
                 ))}

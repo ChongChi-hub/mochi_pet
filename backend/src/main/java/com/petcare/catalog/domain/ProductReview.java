@@ -42,6 +42,16 @@ public class ProductReview {
     @Column(name = "verified_purchase", nullable = false)
     private boolean verifiedPurchase = false;
 
+    @Column(name = "admin_reply", columnDefinition = "TEXT")
+    private String adminReply;
+
+    @Column(name = "admin_replied_at")
+    private Instant adminRepliedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "admin_replied_by")
+    private User adminRepliedBy;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -104,6 +114,30 @@ public class ProductReview {
 
     public void setVerifiedPurchase(boolean verifiedPurchase) {
         this.verifiedPurchase = verifiedPurchase;
+    }
+
+    public String getAdminReply() {
+        return adminReply;
+    }
+
+    public void setAdminReply(String adminReply) {
+        this.adminReply = adminReply;
+    }
+
+    public Instant getAdminRepliedAt() {
+        return adminRepliedAt;
+    }
+
+    public void setAdminRepliedAt(Instant adminRepliedAt) {
+        this.adminRepliedAt = adminRepliedAt;
+    }
+
+    public User getAdminRepliedBy() {
+        return adminRepliedBy;
+    }
+
+    public void setAdminRepliedBy(User adminRepliedBy) {
+        this.adminRepliedBy = adminRepliedBy;
     }
 
     public Instant getCreatedAt() {

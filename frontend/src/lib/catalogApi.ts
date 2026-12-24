@@ -1,6 +1,7 @@
 import { api } from './api'
 import type { ApiMeta, ApiResponse } from '../types/auth'
 import type {
+  AdminProductReviewResponse,
   BrandResponse,
   CategoryResponse,
   CreateProductReviewRequest,
@@ -8,6 +9,7 @@ import type {
   ProductDetailResponse,
   ProductReviewSummaryResponse,
   ProductSummaryResponse,
+  ReplyProductReviewRequest,
 } from '../types/catalog'
 
 /**
@@ -75,6 +77,24 @@ export const catalogApi = {
   ): Promise<ProductReviewSummaryResponse> {
     const res = await api.post<ApiResponse<ProductReviewSummaryResponse>>(
       `/products/${encodeURIComponent(slug)}/reviews`,
+      payload,
+    )
+    return res.data.data
+  },
+
+  async listAdminReviews(unrepliedOnly = false): Promise<AdminProductReviewResponse[]> {
+    const res = await api.get<ApiResponse<AdminProductReviewResponse[]>>('/admin/reviews', {
+      params: { unrepliedOnly },
+    })
+    return res.data.data
+  },
+
+  async replyToProductReview(
+    reviewId: number,
+    payload: ReplyProductReviewRequest,
+  ): Promise<AdminProductReviewResponse> {
+    const res = await api.put<ApiResponse<AdminProductReviewResponse>>(
+      `/admin/reviews/${reviewId}/reply`,
       payload,
     )
     return res.data.data

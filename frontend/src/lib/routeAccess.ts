@@ -21,6 +21,7 @@ const ADMIN_ONLY_PREFIXES = [
   '/admin/branches',
   '/admin/vouchers',
   '/admin/support',
+  '/admin/reviews',
   '/admin/theme',
 ]
 

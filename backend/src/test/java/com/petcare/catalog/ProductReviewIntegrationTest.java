@@ -3,8 +3,11 @@ package com.petcare.catalog;
 import static org.hamcrest.Matchers.closeTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petcare.catalog.domain.Product;
@@ -146,6 +149,40 @@ class ProductReviewIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.averageRating").value(closeTo(4.5, 0.01)))
                 .andExpect(jsonPath("$.data.reviewCount").value(2));
+
+        // Fetch review id from admin list & test RBAC + Admin reply
+        mockMvc.perform(get("/api/v1/admin/reviews")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer1)))
+                .andExpect(status().isForbidden());
+
+        var adminListResult = mockMvc.perform(get("/api/v1/admin/reviews?unrepliedOnly=true")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode dataNode = objectMapper.readTree(adminListResult.getResponse().getContentAsString()).path("data");
+        long reviewId = dataNode.get(0).path("id").asLong();
+
+        mockMvc.perform(put("/api/v1/admin/reviews/" + reviewId + "/reply")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer1))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("reply", "Fake reply"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/v1/admin/reviews/" + reviewId + "/reply")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "reply", "Cảm ơn bạn đã góp ý, Mochi Pet đã ghi nhận và cải thiện ngay ạ."
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.adminReply").value("Cảm ơn bạn đã góp ý, Mochi Pet đã ghi nhận và cải thiện ngay ạ."))
+                .andExpect(jsonPath("$.data.adminReplyAuthorName").value(admin.user().getFullName()));
+
+        // Public product reviews show Admin reply
+        mockMvc.perform(get("/api/v1/products/" + slug + "/reviews"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviews[0].adminReply").value("Cảm ơn bạn đã góp ý, Mochi Pet đã ghi nhận và cải thiện ngay ạ."));
     }
 
     private TestUser createTestUser(String prefix, UserRole role) {

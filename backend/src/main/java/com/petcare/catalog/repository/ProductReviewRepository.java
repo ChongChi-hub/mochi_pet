@@ -16,10 +16,30 @@ public interface ProductReviewRepository extends JpaRepository<ProductReview, Lo
     @Query("""
             SELECT r FROM ProductReview r
             JOIN FETCH r.customer
+            LEFT JOIN FETCH r.adminRepliedBy
             WHERE r.product.id = :productId
             ORDER BY r.updatedAt DESC, r.id DESC
             """)
     List<ProductReview> findWithCustomerByProductIdOrderByUpdatedAtDescIdDesc(@Param("productId") Long productId);
+
+    @Query("""
+            SELECT r FROM ProductReview r
+            JOIN FETCH r.product
+            JOIN FETCH r.customer
+            LEFT JOIN FETCH r.adminRepliedBy
+            WHERE (:unrepliedOnly = false OR r.adminReply IS NULL)
+            ORDER BY r.updatedAt DESC, r.id DESC
+            """)
+    List<ProductReview> findAllForAdminOrderByUpdatedAtDescIdDesc(@Param("unrepliedOnly") boolean unrepliedOnly);
+
+    @Query("""
+            SELECT r FROM ProductReview r
+            JOIN FETCH r.product
+            JOIN FETCH r.customer
+            LEFT JOIN FETCH r.adminRepliedBy
+            WHERE r.id = :id
+            """)
+    Optional<ProductReview> findDetailedById(@Param("id") Long id);
 
     Optional<ProductReview> findByProductIdAndCustomerId(Long productId, Long customerId);
 

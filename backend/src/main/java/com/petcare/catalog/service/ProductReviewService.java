@@ -3,6 +3,8 @@ package com.petcare.catalog.service;
 import com.petcare.catalog.domain.Product;
 import com.petcare.catalog.domain.ProductReview;
 import com.petcare.catalog.domain.ProductStatus;
+import com.petcare.catalog.dto.AdminProductReviewResponse;
+import com.petcare.catalog.dto.AdminReplyReviewRequest;
 import com.petcare.catalog.dto.CreateProductReviewRequest;
 import com.petcare.catalog.dto.ProductRatingStats;
 import com.petcare.catalog.dto.ProductReviewItemResponse;
@@ -17,6 +19,7 @@ import com.petcare.common.validation.InputValidationSupport;
 import com.petcare.order.repository.OrderItemRepository;
 import com.petcare.user.domain.User;
 import com.petcare.user.repository.UserRepository;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -97,6 +100,36 @@ public class ProductReviewService {
         productReviewRepository.saveAndFlush(review);
 
         return buildSummary(product.getId(), customer.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminProductReviewResponse> listAdminReviews(boolean unrepliedOnly) {
+        return productReviewRepository.findAllForAdminOrderByUpdatedAtDescIdDesc(unrepliedOnly).stream()
+                .map(AdminProductReviewResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public AdminProductReviewResponse replyToReview(
+            Long reviewId,
+            AdminReplyReviewRequest request,
+            AuthPrincipal adminPrincipal
+    ) {
+        ProductReview review = productReviewRepository.findDetailedById(reviewId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đánh giá sản phẩm"));
+        User admin = userRepository.findById(adminPrincipal.userId())
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy tài khoản quản trị"));
+
+        String normalizedReply = InputValidationSupport.normalizeOptionalText(request.reply());
+        if (normalizedReply == null) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Vui lòng nhập nội dung phản hồi.");
+        }
+
+        review.setAdminReply(normalizedReply);
+        review.setAdminRepliedAt(Instant.now());
+        review.setAdminRepliedBy(admin);
+        ProductReview saved = productReviewRepository.saveAndFlush(review);
+        return AdminProductReviewResponse.from(saved);
     }
 
     private ProductReviewSummaryResponse buildSummary(Long productId, Long viewerUserId) {

@@ -11,6 +11,7 @@ import { AdminCatalogPage } from './pages/AdminCatalogPage'
 import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { AdminInventoryPage } from './pages/AdminInventoryPage'
 import { AdminOrdersPage } from './pages/AdminOrdersPage'
+import { AdminReviewsPage } from './pages/AdminReviewsPage'
 import { AdminServicesPage } from './pages/AdminServicesPage'
 import { AdminSupportPage } from './pages/AdminSupportPage'
 import { AdminThemePage } from './pages/AdminThemePage'
@@ -193,6 +194,14 @@ export function AppShell() {
             element={
               <ProtectedRoute allowedRoles={['ADMIN']}>
                 <AdminSupportPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/reviews"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminReviewsPage />
               </ProtectedRoute>
             }
           />

@@ -245,4 +245,64 @@ describe('ProductDetailPage', () => {
     expect(await screen.findByText('Đã lưu đánh giá của bạn cho sản phẩm.')).toBeTruthy()
     expect(screen.getAllByText('1.0').length).toBeGreaterThanOrEqual(1)
   })
+
+  it('allows ADMIN to reply directly to a customer review on ProductDetailPage', async () => {
+    setRole('ADMIN')
+    vi.spyOn(catalogApi, 'getProductBySlug').mockResolvedValue({
+      ...SAMPLE_DETAIL,
+      averageRating: 1.0,
+      reviewCount: 1,
+    })
+    vi.spyOn(catalogApi, 'getProductReviews').mockResolvedValue({
+      averageRating: 1.0,
+      reviewCount: 1,
+      ratingCounts: { '5': 0, '4': 0, '3': 0, '2': 0, '1': 1 },
+      reviews: [
+        {
+          id: 55,
+          customerName: 'Đào Trọng Trí',
+          rating: 1,
+          comment: 'Tệ',
+          verifiedPurchase: false,
+          mine: false,
+          adminReply: null,
+          adminReplyAuthorName: null,
+          adminRepliedAt: null,
+          createdAt: '2026-12-24T06:26:00Z',
+          updatedAt: '2026-12-24T06:26:00Z',
+        },
+      ],
+    })
+    const replySpy = vi.spyOn(catalogApi, 'replyToProductReview').mockResolvedValueOnce({
+      id: 55,
+      productId: 101,
+      productName: 'Hạt Royal Canin Puppy',
+      productSlug: 'hat-royal-canin-puppy',
+      customerName: 'Đào Trọng Trí',
+      rating: 1,
+      comment: 'Tệ',
+      verifiedPurchase: false,
+      adminReply: 'Mochi Pet xin lỗi và sẽ đổi mới sản phẩm cho bạn ạ.',
+      adminReplyAuthorName: 'System Admin',
+      adminRepliedAt: '2026-12-24T06:30:00Z',
+      createdAt: '2026-12-24T06:26:00Z',
+      updatedAt: '2026-12-24T06:26:00Z',
+    })
+
+    renderProductDetailPage()
+    await screen.findByText('Đào Trọng Trí')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Phản hồi đánh giá' }))
+    fireEvent.change(
+      screen.getByPlaceholderText(/Nhập nội dung phản hồi tới khách hàng/i),
+      { target: { value: 'Mochi Pet xin lỗi và sẽ đổi mới sản phẩm cho bạn ạ.' } },
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi phản hồi' }))
+
+    await waitFor(() => {
+      expect(replySpy).toHaveBeenCalledWith(55, {
+        reply: 'Mochi Pet xin lỗi và sẽ đổi mới sản phẩm cho bạn ạ.',
+      })
+    })
+  })
 })
