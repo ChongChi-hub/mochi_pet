@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useSeasonalTheme } from '../themes/SeasonalContext'
 
-interface Snowflake {
+interface Particle {
   x: number
   y: number
   r: number
@@ -9,7 +9,9 @@ interface Snowflake {
   vx: number
   phase: number
   alpha: number
-  tint: 'white' | 'mint' | 'gold'
+  rotation: number
+  vr: number
+  tint: 'white' | 'mint' | 'gold' | 'apricot' | 'peach'
 }
 
 export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean }) {
@@ -20,7 +22,7 @@ export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean 
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || activeEffect !== 'snow') return
+    if (!canvas || activeEffect === 'none') return
 
     const ctx = canvas.getContext('2d')
     if (!ctx) return
@@ -43,46 +45,81 @@ export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean 
     resize()
     window.addEventListener('resize', resize)
 
-    const count = Math.min(68, Math.max(28, Math.floor(width / 22)))
-    const flakes: Snowflake[] = Array.from({ length: count }, (_, idx) => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      r: 1.8 + Math.random() * 3.4,
-      vy: 0.55 + Math.random() * 1.15,
-      vx: (Math.random() - 0.5) * 0.35,
-      phase: Math.random() * Math.PI * 2,
-      alpha: 0.48 + Math.random() * 0.42,
-      tint: idx % 11 === 0 ? 'gold' : idx % 3 === 0 ? 'mint' : 'white',
-    }))
+    const isPetals = activeEffect === 'petals'
+    const count = isPetals
+      ? Math.min(44, Math.max(20, Math.floor(width / 34)))
+      : Math.min(68, Math.max(28, Math.floor(width / 22)))
+
+    const particles: Particle[] = Array.from({ length: count }, (_, idx) => {
+      if (isPetals) {
+        return {
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: 4 + Math.random() * 4.5,
+          vy: 0.75 + Math.random() * 1.15,
+          vx: (Math.random() - 0.35) * 0.65,
+          phase: Math.random() * Math.PI * 2,
+          alpha: 0.62 + Math.random() * 0.32,
+          rotation: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 0.035,
+          tint: idx % 2 === 0 ? 'apricot' : 'peach',
+        }
+      }
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: 1.8 + Math.random() * 3.4,
+        vy: 0.55 + Math.random() * 1.15,
+        vx: (Math.random() - 0.5) * 0.35,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.48 + Math.random() * 0.42,
+        rotation: 0,
+        vr: 0,
+        tint: idx % 11 === 0 ? 'gold' : idx % 3 === 0 ? 'mint' : 'white',
+      }
+    })
 
     const tick = (now: number) => {
       ctx.clearRect(0, 0, width, height)
       const t = now * 0.001
 
-      for (const f of flakes) {
-        f.y += f.vy
-        f.x += f.vx + Math.sin(t + f.phase) * 0.35
+      for (const p of particles) {
+        p.y += p.vy
+        p.x += p.vx + Math.sin(t + p.phase) * (isPetals ? 0.55 : 0.35)
+        p.rotation += p.vr
 
-        if (f.y > height + 8) {
-          f.y = -8
-          f.x = Math.random() * width
+        if (p.y > height + 12) {
+          p.y = -12
+          p.x = Math.random() * width
         }
-        if (f.x > width + 8) f.x = -8
-        if (f.x < -8) f.x = width + 8
+        if (p.x > width + 12) p.x = -12
+        if (p.x < -12) p.x = width + 12
 
         ctx.save()
-        ctx.beginPath()
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2)
-        if (f.tint === 'gold') {
-          ctx.fillStyle = `rgba(255, 200, 87, ${f.alpha * 0.72})`
-        } else if (f.tint === 'mint') {
-          ctx.fillStyle = `rgba(14, 124, 123, ${f.alpha * 0.24})`
+        if (isPetals) {
+          ctx.translate(p.x, p.y)
+          ctx.rotate(p.rotation)
+          ctx.beginPath()
+          ctx.ellipse(0, 0, p.r, p.r * 0.58, 0, 0, Math.PI * 2)
+          ctx.fillStyle =
+            p.tint === 'apricot'
+              ? `rgba(245, 158, 11, ${p.alpha})`
+              : `rgba(244, 63, 94, ${p.alpha * 0.85})`
+          ctx.fill()
         } else {
-          ctx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`
-          ctx.shadowColor = 'rgba(14, 124, 123, 0.24)'
-          ctx.shadowBlur = 4
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
+          if (p.tint === 'gold') {
+            ctx.fillStyle = `rgba(255, 200, 87, ${p.alpha * 0.72})`
+          } else if (p.tint === 'mint') {
+            ctx.fillStyle = `rgba(14, 124, 123, ${p.alpha * 0.24})`
+          } else {
+            ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`
+            ctx.shadowColor = 'rgba(14, 124, 123, 0.24)'
+            ctx.shadowBlur = 4
+          }
+          ctx.fill()
         }
-        ctx.fill()
         ctx.restore()
       }
 

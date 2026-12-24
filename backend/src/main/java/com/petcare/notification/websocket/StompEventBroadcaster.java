@@ -6,7 +6,9 @@ import com.petcare.notification.event.NotificationPushEvent;
 import com.petcare.notification.event.OrderLocationEvent;
 import com.petcare.notification.event.StaffScheduleEvent;
 import com.petcare.notification.event.SupportPushEvent;
+import com.petcare.notification.event.ThemePushEvent;
 import com.petcare.order.dto.OrderLocationPayload;
+import com.petcare.theme.dto.ThemeResponse;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -85,5 +87,16 @@ public class StompEventBroadcaster {
                 event.message()
         );
         messagingTemplate.convertAndSend("/topic/staff/support", event.message());
+    }
+
+    /**
+     * Broadcasts an updated storefront visual theme to all connected clients after commit.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onThemeChange(ThemePushEvent event) {
+        messagingTemplate.convertAndSend(
+                "/topic/theme",
+                new ThemeResponse(event.activeTheme(), event.updatedAt())
+        );
     }
 }

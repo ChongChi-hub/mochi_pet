@@ -1,5 +1,17 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { ACTIVE_THEME } from './registry'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
+import { QueryClientContext, useQuery } from '@tanstack/react-query'
+import { themeApi } from '../lib/themeApi'
+import {
+  ACTIVE_THEME,
+  DEFAULT_ACTIVE_SEASON,
+  resolveSeasonTheme,
+} from './registry'
 import type { SeasonalThemeConfig } from './types'
 
 interface SeasonalContextValue {
@@ -11,7 +23,13 @@ interface SeasonalContextValue {
 
 const SeasonalContext = createContext<SeasonalContextValue | null>(null)
 
-export function SeasonalProvider({ children }: { children: ReactNode }) {
+function SeasonalStateProvider({
+  theme,
+  children,
+}: {
+  theme: SeasonalThemeConfig
+  children: ReactNode
+}) {
   const [effectsEnabled, setEffectsEnabled] = useState(true)
   const [reducedMotion, setReducedMotion] = useState(false)
 
@@ -22,8 +40,6 @@ export function SeasonalProvider({ children }: { children: ReactNode }) {
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
-
-  const theme = ACTIVE_THEME
 
   useEffect(() => {
     const root = document.documentElement
@@ -53,6 +69,33 @@ export function SeasonalProvider({ children }: { children: ReactNode }) {
       {children}
     </SeasonalContext.Provider>
   )
+}
+
+function SeasonalQueryBridge({ children }: { children: ReactNode }) {
+  const themeQuery = useQuery({
+    queryKey: ['site-theme'],
+    queryFn: async () => {
+      try {
+        return await themeApi.getActiveTheme()
+      } catch {
+        return { activeTheme: DEFAULT_ACTIVE_SEASON, updatedAt: null }
+      }
+    },
+    retry: false,
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+  })
+
+  const theme = resolveSeasonTheme(themeQuery.data?.activeTheme)
+  return <SeasonalStateProvider theme={theme}>{children}</SeasonalStateProvider>
+}
+
+export function SeasonalProvider({ children }: { children: ReactNode }) {
+  const queryClient = useContext(QueryClientContext)
+  if (!queryClient) {
+    return <SeasonalStateProvider theme={ACTIVE_THEME}>{children}</SeasonalStateProvider>
+  }
+  return <SeasonalQueryBridge>{children}</SeasonalQueryBridge>
 }
 
 export function useSeasonalTheme() {

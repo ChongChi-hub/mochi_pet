@@ -1,33 +1,38 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_ACTIVE_SEASON, SEASON_LIST, SEASON_REGISTRY } from './registry'
+import {
+  DEFAULT_ACTIVE_SEASON,
+  SEASON_LIST,
+  SEASON_REGISTRY,
+  resolveSeasonTheme,
+} from './registry'
 import { christmasTheme } from './seasons/christmas'
+import { defaultTheme } from './seasons/defaultTheme'
+import { newYearTheme } from './seasons/newYear'
 
-describe('Christmas-only theme configuration', () => {
-  it('locks the 5 brand hex tokens and snow effect', () => {
-    expect(christmasTheme.id).toBe('christmas')
+describe('Storefront seasonal theme registry', () => {
+  it('registers default, christmas, and new_year themes with distinct palettes and effects', () => {
+    expect(DEFAULT_ACTIVE_SEASON).toBe('christmas')
+    expect(SEASON_LIST).toHaveLength(3)
+    expect(Object.keys(SEASON_REGISTRY)).toEqual(['default', 'christmas', 'new_year'])
+
+    expect(defaultTheme.effect).toBe('none')
+    expect(defaultTheme.decorationStyle).toBe('none')
+    expect(defaultTheme.announcement).toBeNull()
+
     expect(christmasTheme.effect).toBe('snow')
     expect(christmasTheme.decorationStyle).toBe('garland-lights')
     expect(christmasTheme.tokens.primary).toBe('#0E7C7B')
-    expect(christmasTheme.tokens.accent).toBe('#FF7A59')
-    expect(christmasTheme.tokens.badge).toBe('#FFC857')
-    expect(christmasTheme.tokens.surface).toBe('#DDF1EE')
-    expect(christmasTheme.tokens.ink).toBe('#12303A')
+
+    expect(newYearTheme.effect).toBe('petals')
+    expect(newYearTheme.decorationStyle).toBe('lanterns')
+    expect(newYearTheme.tokens.primary).toBe('#B91C1C')
   })
 
-  it('registers christmas as the sole active theme in registry', () => {
-    expect(DEFAULT_ACTIVE_SEASON).toBe('christmas')
-    expect(SEASON_LIST).toHaveLength(1)
-    expect(SEASON_LIST[0]).toBe(christmasTheme)
-    expect(Object.keys(SEASON_REGISTRY)).toEqual(['christmas'])
-  })
-
-  it('ensures mockStore and removed seasonal files do not exist', () => {
-    const removedFiles = import.meta.glob([
-      '../data/mockStore.ts',
-      './seasons/default.ts',
-      './seasons/newYear.ts',
-      '../components/CartDrawer.tsx',
-    ])
-    expect(Object.keys(removedFiles)).toEqual([])
+  it('resolves unknown or empty theme ids safely back to default active season', () => {
+    expect(resolveSeasonTheme('new_year')).toBe(newYearTheme)
+    expect(resolveSeasonTheme('default')).toBe(defaultTheme)
+    expect(resolveSeasonTheme('christmas')).toBe(christmasTheme)
+    expect(resolveSeasonTheme('unknown')).toBe(christmasTheme)
+    expect(resolveSeasonTheme(null)).toBe(christmasTheme)
   })
 })

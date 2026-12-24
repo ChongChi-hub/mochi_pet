@@ -46,6 +46,7 @@ const RECONNECT_INVALIDATION_KEYS: ReadonlyArray<readonly string[]> = [
   ['customer', 'support'],
   ['admin', 'support'],
   ['admin', 'inventory'],
+  ['site-theme'],
 ]
 
 /**
@@ -207,6 +208,23 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'support'] })
     })
   }, [isAuthenticated, queryClient, subscribe, user?.role])
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      return
+    }
+    return subscribe('/topic/theme', (rawPayload) => {
+      try {
+        const parsed = JSON.parse(rawPayload) as { activeTheme?: string; updatedAt?: string | null }
+        if (parsed?.activeTheme) {
+          queryClient.setQueryData(['site-theme'], parsed)
+        }
+      } catch {
+        // Ignore malformed payloads
+      }
+      void queryClient.invalidateQueries({ queryKey: ['site-theme'] })
+    })
+  }, [isAuthenticated, queryClient, subscribe])
 
   const value = useMemo<WebSocketContextValue>(
     () => ({

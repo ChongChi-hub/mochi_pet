@@ -277,9 +277,11 @@ export function HomePage() {
                 <span className="text-sm font-semibold text-[#12303A]">
                   {theme.hero.frameTag}
                 </span>
-                <span className="rounded-full bg-[var(--color-badge)] px-3 py-1 text-xs font-bold text-[#12303A]">
-                  Mùa Giáng Sinh 2026
-                </span>
+                {theme.hero.seasonPill && (
+                  <span className="rounded-full bg-[var(--color-badge)] px-3 py-1 text-xs font-bold text-[#12303A]">
+                    {theme.hero.seasonPill}
+                  </span>
+                )}
               </div>
             </div>
           </div>

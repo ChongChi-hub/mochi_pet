@@ -246,6 +246,9 @@ export function Navbar() {
                   <NavLink to="/admin/users" className={mobileLinkClass + ' block'}>
                     Quản trị người dùng
                   </NavLink>
+                  <NavLink to="/admin/theme" className={mobileLinkClass + ' block'}>
+                    Giao diện &amp; Chủ đề
+                  </NavLink>
                   <div className="my-1 border-t border-[#12303A]/10" />
                   <NavLink to="/" end className={mobileLinkClass + ' block'}>
                     Trang chủ
@@ -477,6 +480,13 @@ export function Navbar() {
                   onClick={() => setMobileOpen(false)}
                 >
                   Quản trị người dùng
+                </NavLink>
+                <NavLink
+                  to="/admin/theme"
+                  className={mobileLinkClass}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Giao diện &amp; Chủ đề
                 </NavLink>
               </>
             )}

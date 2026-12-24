@@ -36,6 +36,7 @@ public class StompJwtChannelInterceptor implements ChannelInterceptor {
     private static final String BEARER_PREFIX = "Bearer ";
     private static final String STAFF_TOPIC_PREFIX = "/topic/staff";
     private static final String ADMIN_SUPPORT_TOPIC = "/topic/staff/support";
+    private static final String SITE_THEME_TOPIC = "/topic/theme";
     private static final String USER_BOOKINGS_QUEUE_PREFIX = "/user/queue/bookings/";
     private static final String USER_ORDERS_QUEUE_PREFIX = "/user/queue/orders/";
     private static final String USER_SUPPORT_QUEUE = "/user/queue/support";
@@ -123,6 +124,10 @@ public class StompJwtChannelInterceptor implements ChannelInterceptor {
         String destination = accessor.getDestination();
         if (destination == null || destination.isBlank()) {
             throw new MessageDeliveryException(message, "Subscription destination is required");
+        }
+
+        if (destination.equals(SITE_THEME_TOPIC)) {
+            return;
         }
 
         if (destination.equals(ADMIN_SUPPORT_TOPIC) || destination.startsWith(ADMIN_SUPPORT_TOPIC + "/")) {

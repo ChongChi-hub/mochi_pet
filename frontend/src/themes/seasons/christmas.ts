@@ -4,13 +4,16 @@ export const christmasTheme: SeasonalThemeConfig = {
   id: 'christmas',
   label: 'Giáng Sinh An Lành',
   shortLabel: 'Giáng Sinh',
+  description:
+    'Không khí Giáng Sinh ấm áp với hiệu ứng tuyết rơi nhẹ, dải đèn trang trí đầu trang và thông điệp ưu đãi mùa lễ hội.',
   dateWindow: { start: '12-10', end: '12-27' },
   effect: 'snow',
   decorationStyle: 'garland-lights',
   logoAccessory: 'santa-hat',
   announcement: {
     pill: 'Giáng Sinh 2026',
-    message: 'Ưu đãi mùa Giáng Sinh tại Mochi Pet — Săn coupon giảm giá, đặt lịch Spa giữ chỗ và theo dõi giao hàng tận nơi.',
+    message:
+      'Ưu đãi mùa Giáng Sinh tại Mochi Pet — Săn coupon giảm giá, đặt lịch Spa giữ chỗ và theo dõi giao hàng tận nơi.',
     ctaLabel: 'Khám phá ngay',
     targetSection: '#experience',
   },
@@ -23,6 +26,7 @@ export const christmasTheme: SeasonalThemeConfig = {
     primaryCta: 'Đăng ký nhận ưu đãi',
     secondaryCta: 'Khám phá toàn bộ tiện ích',
     frameTag: 'Gói Spa Giáng Sinh ấm áp',
+    seasonPill: 'Mùa Giáng Sinh 2026',
   },
   promoTag: 'Quà Giáng Sinh',
   tokens: {

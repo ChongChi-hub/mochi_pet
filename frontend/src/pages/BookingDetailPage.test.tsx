@@ -118,14 +118,16 @@ const SAMPLE_BOOKING_CONFIRMED: BookingDetail = {
   ],
 }
 
+const FUTURE_RESCHEDULE_DATE = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10)
+
 const SAMPLE_AVAILABILITY: AvailabilityResponse = {
-  date: '2026-12-23',
+  date: FUTURE_RESCHEDULE_DATE,
   serviceId: 10,
   durationMinutes: 60,
   slots: [
     {
-      startTime: '2026-12-23T07:00:00Z',
-      endTime: '2026-12-23T08:00:00Z',
+      startTime: `${FUTURE_RESCHEDULE_DATE}T07:00:00Z`,
+      endTime: `${FUTURE_RESCHEDULE_DATE}T08:00:00Z`,
       label: '14:00 - 15:00',
       availableGroomers: [
         { id: 32, fullName: 'Quốc Bảo', email: 'quocbao@petcare.local' },
@@ -209,8 +211,8 @@ describe('BookingDetailPage', () => {
         ...SAMPLE_BOOKING_CONFIRMED,
         groomerId: 32,
         groomerName: 'Quốc Bảo',
-        startTime: '2026-12-23T07:00:00Z',
-        endTime: '2026-12-23T08:00:00Z',
+        startTime: `${FUTURE_RESCHEDULE_DATE}T07:00:00Z`,
+        endTime: `${FUTURE_RESCHEDULE_DATE}T08:00:00Z`,
       })
 
     renderBookingDetail()
@@ -219,7 +221,7 @@ describe('BookingDetailPage', () => {
     fireEvent.click(toggleBtn)
 
     const dateInput = screen.getByLabelText(/Ngày hẹn mới/i)
-    fireEvent.change(dateInput, { target: { value: '2026-12-23' } })
+    fireEvent.change(dateInput, { target: { value: FUTURE_RESCHEDULE_DATE } })
 
     const slotBtn = await screen.findByRole('button', { name: /14:00 - 15:00/i })
     fireEvent.click(slotBtn)
@@ -235,7 +237,7 @@ describe('BookingDetailPage', () => {
 
     await waitFor(() => {
       expect(rescheduleSpy).toHaveBeenLastCalledWith('BK-20261220-001', {
-        startTime: '2026-12-23T07:00:00Z',
+        startTime: `${FUTURE_RESCHEDULE_DATE}T07:00:00Z`,
         groomerId: undefined,
       })
     })

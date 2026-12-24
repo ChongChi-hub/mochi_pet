@@ -1,6 +1,10 @@
-export type SeasonId = 'christmas'
+export type SeasonId = 'default' | 'christmas' | 'new_year'
 
-export type SeasonalEffectType = 'none' | 'snow'
+export type SeasonalEffectType = 'none' | 'snow' | 'petals'
+
+export type SeasonalDecorationStyle = 'none' | 'garland-lights' | 'lanterns'
+
+export type SeasonalLogoAccessory = 'none' | 'santa-hat' | 'new-year'
 
 export interface SeasonalTokens {
   primary: string
@@ -20,10 +24,11 @@ export interface SeasonalThemeConfig {
   id: SeasonId
   label: string
   shortLabel: string
+  description: string
   dateWindow?: { start: string; end: string }
   effect: SeasonalEffectType
-  decorationStyle: 'garland-lights'
-  logoAccessory: 'santa-hat'
+  decorationStyle: SeasonalDecorationStyle
+  logoAccessory: SeasonalLogoAccessory
   announcement: {
     pill: string
     message: string
@@ -38,6 +43,7 @@ export interface SeasonalThemeConfig {
     primaryCta: string
     secondaryCta: string
     frameTag: string
+    seasonPill?: string
   }
   promoTag: string
   tokens: SeasonalTokens

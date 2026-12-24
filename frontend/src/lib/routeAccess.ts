@@ -21,6 +21,7 @@ const ADMIN_ONLY_PREFIXES = [
   '/admin/branches',
   '/admin/vouchers',
   '/admin/support',
+  '/admin/theme',
 ]
 
 function matchesPrefix(pathname: string, prefix: string): boolean {

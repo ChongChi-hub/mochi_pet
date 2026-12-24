@@ -83,6 +83,7 @@ public class SecurityConfig {
                                 "/api/v1/services/*",
                                 "/api/v1/branches",
                                 "/api/v1/vouchers/available",
+                                "/api/v1/theme",
                                 "/api/v1/payments/payos/return"
                         ).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/payments/payos/webhook").permitAll()
