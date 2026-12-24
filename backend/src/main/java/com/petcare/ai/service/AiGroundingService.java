@@ -1,0 +1,443 @@
+package com.petcare.ai.service;
+
+import com.petcare.ai.dto.AssistantActionLink;
+import com.petcare.booking.domain.Booking;
+import com.petcare.booking.dto.ServiceSummaryResponse;
+import com.petcare.booking.repository.BookingRepository;
+import com.petcare.booking.service.ServiceCatalogService;
+import com.petcare.branch.dto.BranchResponse;
+import com.petcare.branch.service.StoreBranchService;
+import com.petcare.catalog.dto.ProductSummaryResponse;
+import com.petcare.catalog.service.PublicCatalogService;
+import com.petcare.common.security.AuthPrincipal;
+import com.petcare.order.domain.Order;
+import com.petcare.order.repository.OrderRepository;
+import com.petcare.pet.domain.Pet;
+import com.petcare.pet.repository.PetRepository;
+import com.petcare.user.domain.UserRole;
+import com.petcare.voucher.dto.VoucherResponse;
+import com.petcare.voucher.service.VoucherService;
+import java.text.NumberFormat;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Retrieves real-time PostgreSQL storefront and customer context to ground AI Assistant responses.
+ */
+@Service
+public class AiGroundingService {
+
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter VN_TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(VN_ZONE);
+
+    private static final Map<String, String> ALLERGEN_ALIASES = Map.ofEntries(
+            Map.entry("chicken", "thịt gà"),
+            Map.entry("gà", "thịt gà"),
+            Map.entry("beef", "thịt bò"),
+            Map.entry("bò", "thịt bò"),
+            Map.entry("fish", "cá"),
+            Map.entry("cá", "cá"),
+            Map.entry("seafood", "hải sản"),
+            Map.entry("dairy", "sữa"),
+            Map.entry("sữa", "sữa"),
+            Map.entry("grain", "ngũ cốc"),
+            Map.entry("soy", "đậu nành"),
+            Map.entry("egg", "trứng")
+    );
+
+    private final PublicCatalogService publicCatalogService;
+    private final ServiceCatalogService serviceCatalogService;
+    private final StoreBranchService storeBranchService;
+    private final VoucherService voucherService;
+    private final PetRepository petRepository;
+    private final OrderRepository orderRepository;
+    private final BookingRepository bookingRepository;
+
+    public AiGroundingService(
+            PublicCatalogService publicCatalogService,
+            ServiceCatalogService serviceCatalogService,
+            StoreBranchService storeBranchService,
+            VoucherService voucherService,
+            PetRepository petRepository,
+            OrderRepository orderRepository,
+            BookingRepository bookingRepository
+    ) {
+        this.publicCatalogService = publicCatalogService;
+        this.serviceCatalogService = serviceCatalogService;
+        this.storeBranchService = storeBranchService;
+        this.voucherService = voucherService;
+        this.petRepository = petRepository;
+        this.orderRepository = orderRepository;
+        this.bookingRepository = bookingRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public GroundingSnapshot captureSnapshot(AuthPrincipal principal) {
+        List<ProductSummaryResponse> products = publicCatalogService
+                .listProducts(null, null, null, null, null, null, null, null, "newest", 0, 25)
+                .getContent();
+        List<ServiceSummaryResponse> services = serviceCatalogService.listPublicServices(null);
+        List<BranchResponse> branches = storeBranchService.listActiveBranches();
+        List<VoucherResponse> vouchers = voucherService.listAvailableVouchers();
+
+        boolean isCustomer = principal != null && principal.role() == UserRole.CUSTOMER;
+        List<PetSnapshot> pets = List.of();
+        List<OrderSnapshot> orders = List.of();
+        List<BookingSnapshot> bookings = List.of();
+
+        if (isCustomer) {
+            Long userId = principal.userId();
+            pets = petRepository.findByOwnerIdAndDeletedAtIsNullOrderByCreatedAtDesc(userId).stream()
+                    .limit(6)
+                    .map(AiGroundingService::toPetSnapshot)
+                    .toList();
+            orders = orderRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId, PageRequest.of(0, 5))
+                    .getContent().stream()
+                    .map(o -> new OrderSnapshot(o.getCode(), o.getStatus().name(), o.getTotal()))
+                    .toList();
+            bookings = bookingRepository.findByCustomerIdOrderByStartTimeDescIdDesc(userId, PageRequest.of(0, 5))
+                    .getContent().stream()
+                    .map(b -> new BookingSnapshot(
+                            b.getCode(),
+                            b.getService().getName(),
+                            b.getPet().getName(),
+                            b.getStatus().name(),
+                            VN_TIME_FORMATTER.format(b.getStartTime())
+                    ))
+                    .toList();
+        }
+
+        return new GroundingSnapshot(products, services, branches, vouchers, isCustomer, pets, orders, bookings);
+    }
+
+    public String buildSystemInstruction(GroundingSnapshot snapshot) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("""
+                Bạn là Trợ lý AI chính thức của cửa hàng thú cưng & Spa Mochi Pet.
+                Nhiệm vụ: tư vấn sản phẩm dinh dưỡng/phụ kiện, cảnh báo dị ứng, tư vấn dịch vụ Spa, mã giảm giá, chi nhánh và hỗ trợ tra cứu thông tin thú cưng/đơn hàng/lịch hẹn cho khách hàng bằng tiếng Việt có dấu, thân thiện, ngắn gọn và chính xác.
+                Quy tắc bắt buộc:
+                1. Chỉ dùng giá, tồn kho, mã giảm giá, chi nhánh và trạng thái đơn/lịch có trong DỮ LIỆU THỰC TẾ bên dưới; tuyệt đối không tự bịa số liệu hoặc sản phẩm không tồn tại.
+                2. Nếu khách hỏi về dị ứng hoặc bé cưng có thẻ dị ứng, hãy ưu tiên gợi ý sản phẩm KHÔNG chứa thành phần dị ứng đó và còn tồn kho.
+                3. Với yêu cầu hoàn tiền thủ công, khiếu nại giao hàng hoặc vấn đề cần nhân viên can thiệp, hướng dẫn khách bấm nút Hỗ trợ CSKH Admin ở góc dưới màn hình.
+                4. Trình bày súc tích (khoảng 3-7 dòng hoặc gạch đầu dòng ngắn), dễ đọc trên cửa sổ chat nhỏ.
+
+                === DỮ LIỆU THỰC TẾ MOCHI PET ===
+                """);
+
+        sb.append("\n[Sản phẩm đang mở bán]\n");
+        if (snapshot.products().isEmpty()) {
+            sb.append("- Hiện chưa có sản phẩm nào đang mở bán.\n");
+        } else {
+            for (ProductSummaryResponse p : snapshot.products()) {
+                sb.append("- ").append(p.name())
+                        .append(" (slug: ").append(p.slug())
+                        .append(", loại: ").append(p.categoryName())
+                        .append(", đối tượng: ").append(p.targetSpecies()).append('/').append(p.targetAgeGroup())
+                        .append(", giá: ").append(formatPriceRange(p.minPrice(), p.maxPrice()))
+                        .append(", tồn kho: ").append(p.totalStock() != null ? p.totalStock() : 0);
+                if (p.allergenTags() != null && !p.allergenTags().isEmpty()) {
+                    sb.append(", chứa dị ứng: ").append(String.join(", ", p.allergenTags()));
+                } else {
+                    sb.append(", không gắn cảnh báo dị ứng");
+                }
+                sb.append(")\n");
+            }
+        }
+
+        sb.append("\n[Dịch vụ Spa & Lưu trú]\n");
+        if (snapshot.services().isEmpty()) {
+            sb.append("- Hiện chưa có dịch vụ đang mở.\n");
+        } else {
+            for (ServiceSummaryResponse s : snapshot.services()) {
+                sb.append("- ").append(s.name())
+                        .append(" (").append(s.type())
+                        .append(", giá: ").append(formatPriceRange(s.minPrice(), s.maxPrice()))
+                        .append(", từ ").append(s.minDurationMinutes() != null ? s.minDurationMinutes() : 30)
+                        .append(" phút)\n");
+            }
+        }
+
+        sb.append("\n[Mã giảm giá đang khả dụng]\n");
+        if (snapshot.vouchers().isEmpty()) {
+            sb.append("- Hiện chưa có mã giảm giá đang mở.\n");
+        } else {
+            for (VoucherResponse v : snapshot.vouchers()) {
+                sb.append("- ").append(v.code()).append(": ").append(v.name())
+                        .append(" (còn ").append(v.remainingCount()).append(" lượt)\n");
+            }
+        }
+
+        sb.append("\n[Hệ thống chi nhánh]\n");
+        for (BranchResponse b : snapshot.branches()) {
+            sb.append("- ").append(b.name());
+            if (b.isHeadquarters()) sb.append(" [Cơ sở chính]");
+            sb.append(": ").append(b.address()).append(" · ĐT: ").append(b.phone()).append("\n");
+        }
+
+        if (snapshot.isCustomer()) {
+            sb.append("\n[Hồ sơ khách hàng đang đăng nhập]\n");
+            if (!snapshot.pets().isEmpty()) {
+                sb.append("Thú cưng:\n");
+                for (PetSnapshot pet : snapshot.pets()) {
+                    sb.append("- ").append(pet.name()).append(" (").append(pet.species());
+                    if (pet.breed() != null && !pet.breed().isBlank()) sb.append(", ").append(pet.breed());
+                    if (pet.weightKg() != null) sb.append(", ").append(pet.weightKg()).append("kg");
+                    if (!pet.allergens().isEmpty()) {
+                        sb.append(", DỊ ỨNG: ").append(String.join(", ", pet.allergens()));
+                    }
+                    sb.append(")\n");
+                }
+            }
+            if (!snapshot.orders().isEmpty()) {
+                sb.append("Đơn hàng gần đây:\n");
+                for (OrderSnapshot order : snapshot.orders()) {
+                    sb.append("- #").append(order.code())
+                            .append(" | Trạng thái: ").append(order.status())
+                            .append(" | Tổng: ").append(formatVnd(order.total())).append("\n");
+                }
+            }
+            if (!snapshot.bookings().isEmpty()) {
+                sb.append("Lịch Spa gần đây:\n");
+                for (BookingSnapshot booking : snapshot.bookings()) {
+                    sb.append("- #").append(booking.code())
+                            .append(" | ").append(booking.serviceName())
+                            .append(" cho ").append(booking.petName())
+                            .append(" | Lúc: ").append(booking.startTimeLabel())
+                            .append(" | Trạng thái: ").append(booking.status()).append("\n");
+                }
+            }
+        }
+
+        return sb.toString();
+    }
+
+    public List<AssistantActionLink> suggestLinks(String userQuery, GroundingSnapshot snapshot) {
+        String lower = userQuery == null ? "" : userQuery.toLowerCase(Locale.ROOT);
+        Map<String, AssistantActionLink> links = new LinkedHashMap<>();
+
+        for (ProductSummaryResponse p : snapshot.products()) {
+            String pNameLower = p.name().toLowerCase(Locale.ROOT);
+            if (containsAnyKeyword(lower, pNameLower)
+                    || (lower.contains("mèo") && p.targetSpecies().name().contains("CAT"))
+                    || (lower.contains("chó") && p.targetSpecies().name().contains("DOG"))) {
+                links.putIfAbsent("/products/" + p.slug(),
+                        new AssistantActionLink("Xem: " + truncate(p.name(), 28), "/products/" + p.slug()));
+                if (links.size() >= 2) break;
+            }
+        }
+
+        if (lower.contains("spa") || lower.contains("tắm") || lower.contains("cắt") || lower.contains("lịch")) {
+            links.putIfAbsent("/services", new AssistantActionLink("Xem bảng giá Spa", "/services"));
+            if (snapshot.isCustomer()) {
+                links.putIfAbsent("/bookings/new", new AssistantActionLink("Đặt lịch Spa ngay", "/bookings/new"));
+            }
+        }
+
+        if (snapshot.isCustomer() && (lower.contains("đơn") || lower.contains("giao"))) {
+            links.putIfAbsent("/orders", new AssistantActionLink("Đơn hàng của tôi", "/orders"));
+        }
+
+        if (snapshot.isCustomer() && (lower.contains("bé") || lower.contains("thú cưng") || lower.contains("dị ứng"))) {
+            links.putIfAbsent("/pets", new AssistantActionLink("Hồ sơ thú cưng", "/pets"));
+        }
+
+        if (links.isEmpty()) {
+            links.put("/products", new AssistantActionLink("Khám phá Cửa hàng", "/products"));
+            links.put("/services", new AssistantActionLink("Dịch vụ Spa", "/services"));
+        }
+
+        return links.values().stream().limit(3).toList();
+    }
+
+    public String buildLocalFallbackReply(String userMessage, GroundingSnapshot snapshot) {
+        String lower = userMessage == null ? "" : userMessage.toLowerCase(Locale.ROOT);
+        StringBuilder reply = new StringBuilder();
+
+        if (lower.contains("đơn") && snapshot.isCustomer()) {
+            if (snapshot.orders().isEmpty()) {
+                reply.append("Bạn chưa có đơn hàng nào tại Mochi Pet. Bạn có thể chọn mua sản phẩm tại mục Cửa hàng nhé.");
+            } else {
+                reply.append("Đơn hàng gần nhất của bạn:\n");
+                snapshot.orders().stream().limit(3).forEach(o ->
+                        reply.append("• #").append(o.code()).append(" — Trạng thái: ").append(o.status())
+                                .append(" (").append(formatVnd(o.total())).append(")\n"));
+            }
+            return reply.toString().trim();
+        }
+
+        if ((lower.contains("lịch") || lower.contains("spa") || lower.contains("tắm") || lower.contains("cắt"))
+                && !snapshot.services().isEmpty()) {
+            reply.append("Hiện Mochi Pet đang mở các dịch vụ Spa nổi bật:\n");
+            snapshot.services().stream().limit(4).forEach(s ->
+                    reply.append("• ").append(s.name()).append(": ")
+                            .append(formatPriceRange(s.minPrice(), s.maxPrice())).append("\n"));
+            if (snapshot.isCustomer() && !snapshot.bookings().isEmpty()) {
+                BookingSnapshot latest = snapshot.bookings().getFirst();
+                reply.append("\nLịch gần nhất của bạn: #").append(latest.code())
+                        .append(" (").append(latest.serviceName()).append(" cho ").append(latest.petName())
+                        .append(" lúc ").append(latest.startTimeLabel()).append(" — ").append(latest.status()).append(").");
+            }
+            return reply.toString().trim();
+        }
+
+        if (lower.contains("giảm giá") || lower.contains("voucher") || lower.contains("coupon") || lower.contains("mã")) {
+            if (snapshot.vouchers().isEmpty()) {
+                reply.append("Hiện chưa có mã giảm giá nào đang mở.");
+            } else {
+                reply.append("Các mã giảm giá đang áp dụng tại Mochi Pet:\n");
+                snapshot.vouchers().stream().limit(4).forEach(v ->
+                        reply.append("• ").append(v.code()).append(" — ").append(v.name())
+                                .append(" (còn ").append(v.remainingCount()).append(" lượt)\n"));
+            }
+            return reply.toString().trim();
+        }
+
+        if (lower.contains("chi nhánh") || lower.contains("địa chỉ") || lower.contains("cửa hàng ở đâu")) {
+            reply.append("Hệ thống chi nhánh Mochi Pet đang hoạt động:\n");
+            snapshot.branches().forEach(b ->
+                    reply.append("• ").append(b.name()).append(": ").append(b.address())
+                            .append(" (ĐT: ").append(b.phone()).append(")\n"));
+            return reply.toString().trim();
+        }
+
+        // Default product & allergy recommendation based on DB catalog + customer pet allergens
+        List<String> excludedTags = new ArrayList<>();
+        for (Map.Entry<String, String> entry : ALLERGEN_ALIASES.entrySet()) {
+            if (lower.contains("dị ứng " + entry.getKey()) || lower.contains("không " + entry.getKey())) {
+                excludedTags.add(entry.getKey());
+                excludedTags.add(entry.getValue());
+            }
+        }
+        if (snapshot.isCustomer()) {
+            for (PetSnapshot pet : snapshot.pets()) {
+                excludedTags.addAll(pet.allergens().stream().map(a -> a.toLowerCase(Locale.ROOT)).toList());
+            }
+        }
+
+        List<ProductSummaryResponse> matches = snapshot.products().stream()
+                .filter(p -> p.totalStock() != null && p.totalStock() > 0)
+                .filter(p -> !hasMatchingAllergen(p.allergenTags(), excludedTags))
+                .limit(4)
+                .toList();
+
+        if (!matches.isEmpty()) {
+            reply.append("Gợi ý sản phẩm phù hợp và còn hàng tại Mochi Pet:\n");
+            for (ProductSummaryResponse p : matches) {
+                reply.append("• ").append(p.name()).append(" — ")
+                        .append(formatPriceRange(p.minPrice(), p.maxPrice()))
+                        .append(" (còn ").append(p.totalStock()).append(")\n");
+            }
+            if (!excludedTags.isEmpty()) {
+                reply.append("Đã tự động lọc tránh thành phần dị ứng liên quan.");
+            }
+        } else {
+            reply.append("Mochi Pet có đầy đủ thức ăn dinh dưỡng, phụ kiện và dịch vụ Spa cho chó mèo. Bạn có thể hỏi về sản phẩm, dị ứng thú cưng, bảng giá Spa, mã giảm giá hoặc chi nhánh nhé!");
+        }
+        return reply.toString().trim();
+    }
+
+    private static boolean hasMatchingAllergen(List<String> productTags, List<String> excluded) {
+        if (productTags == null || productTags.isEmpty() || excluded.isEmpty()) {
+            return false;
+        }
+        for (String tag : productTags) {
+            String lowerTag = tag.toLowerCase(Locale.ROOT);
+            for (String ex : excluded) {
+                if (lowerTag.contains(ex) || ex.contains(lowerTag)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsAnyKeyword(String userQueryLower, String productNameLower) {
+        for (String token : productNameLower.split("\\s+")) {
+            if (token.length() >= 4 && userQueryLower.contains(token)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static PetSnapshot toPetSnapshot(Pet pet) {
+        List<String> allergens = new ArrayList<>();
+        if (pet.getAllergenTags() != null) {
+            allergens.addAll(pet.getAllergenTags());
+        }
+        if (pet.getAllergies() != null && !pet.getAllergies().isBlank()) {
+            allergens.add(pet.getAllergies());
+        }
+        return new PetSnapshot(
+                pet.getName(),
+                pet.getSpecies().name(),
+                pet.getBreed(),
+                pet.getWeightKg() != null ? pet.getWeightKg().toPlainString() : null,
+                Set.copyOf(allergens).stream().toList()
+        );
+    }
+
+    private static String formatPriceRange(Long minPrice, Long maxPrice) {
+        if (minPrice == null) return "Liên hệ";
+        if (maxPrice == null || minPrice.equals(maxPrice)) return formatVnd(minPrice);
+        return formatVnd(minPrice) + " - " + formatVnd(maxPrice);
+    }
+
+    private static String formatVnd(Long amount) {
+        if (amount == null) return "0 đ";
+        NumberFormat nf = NumberFormat.getInstance(Locale.forLanguageTag("vi-VN"));
+        return nf.format(amount) + " đ";
+    }
+
+    private static String truncate(String value, int maxLen) {
+        if (value == null || value.length() <= maxLen) return value;
+        return value.substring(0, maxLen - 1) + "…";
+    }
+
+    public record PetSnapshot(
+            String name,
+            String species,
+            String breed,
+            String weightKg,
+            List<String> allergens
+    ) {
+    }
+
+    public record OrderSnapshot(
+            String code,
+            String status,
+            Long total
+    ) {
+    }
+
+    public record BookingSnapshot(
+            String code,
+            String serviceName,
+            String petName,
+            String status,
+            String startTimeLabel
+    ) {
+    }
+
+    public record GroundingSnapshot(
+            List<ProductSummaryResponse> products,
+            List<ServiceSummaryResponse> services,
+            List<BranchResponse> branches,
+            List<VoucherResponse> vouchers,
+            boolean isCustomer,
+            List<PetSnapshot> pets,
+            List<OrderSnapshot> orders,
+            List<BookingSnapshot> bookings
+    ) {
+    }
+}

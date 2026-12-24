@@ -84,9 +84,13 @@ public class SecurityConfig {
                                 "/api/v1/branches",
                                 "/api/v1/vouchers/available",
                                 "/api/v1/theme",
+                                "/api/v1/ai/status",
                                 "/api/v1/payments/payos/return"
                         ).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/payos/webhook").permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/payments/payos/webhook",
+                                "/api/v1/ai/chat"
+                        ).permitAll()
                         .requestMatchers(HttpMethod.DELETE,
                                 "/api/v1/admin/categories/*",
                                 "/api/v1/admin/products/*"

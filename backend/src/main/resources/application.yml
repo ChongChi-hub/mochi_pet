@@ -74,3 +74,9 @@ app:
     base-url: ${PAYOS_BASE_URL:https://api-merchant.payos.vn}
     return-url: ${PAYOS_RETURN_URL:http://localhost:5173/payment/payos-return}
     cancel-url: ${PAYOS_CANCEL_URL:http://localhost:5173/payment/payos-return}
+  ai:
+    gemini:
+      enabled: ${GEMINI_ENABLED:true}
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:gemini-2.5-flash}
+      base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}

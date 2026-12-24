@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Navbar } from './components/Navbar'
+import { AiAssistantWidget } from './components/AiAssistantWidget'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { SeasonalEffectCanvas } from './components/SeasonalEffectCanvas'
 import { SupportWidget } from './components/SupportWidget'
@@ -255,6 +256,7 @@ export function AppShell() {
         </Routes>
       </main>
 
+      <AiAssistantWidget />
       <SupportWidget />
     </div>
   )

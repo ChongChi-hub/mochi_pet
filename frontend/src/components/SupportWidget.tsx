@@ -40,6 +40,17 @@ export function SupportWidget() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   useEffect(() => {
+    const onSupportOpen = () => setOpen(true)
+    const onAiOpen = () => setOpen(false)
+    window.addEventListener('mochi:open-support', onSupportOpen)
+    window.addEventListener('mochi:open-assistant', onAiOpen)
+    return () => {
+      window.removeEventListener('mochi:open-support', onSupportOpen)
+      window.removeEventListener('mochi:open-assistant', onAiOpen)
+    }
+  }, [])
+
+  useEffect(() => {
     setOpen(false)
     setView('LIST')
     setActiveTicketId(null)
@@ -187,7 +198,15 @@ export function SupportWidget() {
       <button
         type="button"
         aria-label="Hỗ trợ khách hàng CSKH"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() =>
+          setOpen((prev) => {
+            const next = !prev
+            if (next) {
+              window.dispatchEvent(new CustomEvent('mochi:open-support'))
+            }
+            return next
+          })
+        }
         className="btn-press fixed right-5 bottom-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-lg ring-4 ring-white hover:bg-[var(--color-primary-hover)]"
       >
         <Headset className="h-6 w-6" />

@@ -40,3 +40,8 @@ app:
     base-url: https://api-merchant.payos.vn
     return-url: http://localhost:5173/payment/payos-return
     cancel-url: http://localhost:5173/payment/payos-return
+  ai:
+    gemini:
+      enabled: false
+      api-key: ""
+      model: gemini-2.5-flash
