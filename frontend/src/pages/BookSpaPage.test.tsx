@@ -421,4 +421,31 @@ describe('BookSpaPage', () => {
       ).toBeTruthy()
     })
   })
+
+  it('keeps active groomer options selectable in filter dropdown even when selected day has zero slots', async () => {
+    vi.spyOn(bookingApi, 'listServices').mockResolvedValue(SAMPLE_SERVICES)
+    vi.spyOn(petApi, 'listPets').mockResolvedValue([SAMPLE_PETS[0]])
+    vi.spyOn(bookingApi, 'quoteService').mockResolvedValue(SAMPLE_QUOTE)
+    vi.spyOn(bookingApi, 'getAvailability').mockResolvedValue({
+      date: '2026-12-24',
+      serviceId: 10,
+      durationMinutes: 60,
+      slots: [],
+      groomers: [
+        { id: 2, fullName: 'Groomer 1', email: 'groomer1@mochipet.com' },
+        { id: 3, fullName: 'Groomer 2', email: 'groomer2@mochipet.com' },
+      ],
+    })
+
+    renderBookSpaPage('/bookings/new?serviceId=10')
+
+    const groomerSelect = (await screen.findByLabelText(/Lọc Groomer ưu tiên/i)) as HTMLSelectElement
+    expect(await screen.findByRole('option', { name: 'Groomer 1' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Groomer 2' })).toBeTruthy()
+
+    fireEvent.change(groomerSelect, { target: { value: '2' } })
+    expect(
+      await screen.findByText(/Groomer đã chọn chưa có ca làm hoặc không còn khung giờ trống/i),
+    ).toBeTruthy()
+  })
 })

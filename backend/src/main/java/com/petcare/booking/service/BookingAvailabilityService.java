@@ -28,6 +28,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -107,10 +108,17 @@ public class BookingAvailabilityService {
     ) {
         ServiceItem service = serviceCatalogService.requireActiveService(serviceId);
         int durationMinutes = resolveDurationMinutes(service, petId, principal);
+        List<GroomerOptionResponse> activeGroomers = userRepository
+                .findByRoleAndStatus(UserRole.GROOMER, UserStatus.ACTIVE)
+                .stream()
+                .sorted(Comparator.comparing(User::getFullName, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(User::getId))
+                .map(GroomerOptionResponse::from)
+                .toList();
 
         List<StaffShift> shifts = findActiveGroomerShiftsForDate(date, groomerId);
         if (shifts.isEmpty()) {
-            return new AvailabilityResponse(date, service.getId(), durationMinutes, List.of());
+            return new AvailabilityResponse(date, service.getId(), durationMinutes, List.of(), activeGroomers);
         }
 
         List<Long> groomerIds = shifts.stream()
@@ -163,7 +171,7 @@ public class BookingAvailabilityService {
                 })
                 .toList();
 
-        return new AvailabilityResponse(date, service.getId(), durationMinutes, slots);
+        return new AvailabilityResponse(date, service.getId(), durationMinutes, slots, activeGroomers);
     }
 
     /**

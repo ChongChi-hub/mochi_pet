@@ -172,6 +172,7 @@ export interface AvailabilityResponse {
   serviceId: number
   durationMinutes: number
   slots: AvailabilitySlot[]
+  groomers?: GroomerOption[]
 }
 
 export interface BookingPaymentSummary {

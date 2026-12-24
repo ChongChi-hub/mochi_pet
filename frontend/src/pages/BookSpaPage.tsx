@@ -112,16 +112,20 @@ export function BookSpaPage() {
   })
 
   const slots = availabilityQuery.data?.slots ?? []
+  const backendGroomers = availabilityQuery.data?.groomers ?? []
 
   const dayGroomerOptions = useMemo(() => {
     const map = new Map<number, string>()
+    for (const groomer of backendGroomers) {
+      map.set(groomer.id, groomer.fullName)
+    }
     for (const slot of slots) {
       for (const groomer of slot.availableGroomers) {
         map.set(groomer.id, groomer.fullName)
       }
     }
     return Array.from(map.entries()).map(([id, fullName]) => ({ id, fullName }))
-  }, [slots])
+  }, [backendGroomers, slots])
 
   const selectedSlot: AvailabilitySlot | null = useMemo(
     () => slots.find((s) => s.startTime === selectedSlotStart) ?? null,
@@ -441,7 +445,9 @@ export function BookSpaPage() {
               </div>
             ) : slots.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#12303A]/20 bg-[#FAFCFC] p-6 text-center text-xs font-semibold text-[#4A636C]">
-                Không còn khung giờ trống trong ngày này. Vui lòng chọn ngày khác.
+                {filterGroomerId !== ''
+                  ? "Groomer đã chọn chưa có ca làm hoặc không còn khung giờ trống trong ngày này. Vui lòng chọn ngày khác hoặc chọn 'Tất cả Groomer'."
+                  : 'Không còn khung giờ trống trong ngày này. Vui lòng chọn ngày khác.'}
               </div>
             ) : (
               <div className="space-y-3">

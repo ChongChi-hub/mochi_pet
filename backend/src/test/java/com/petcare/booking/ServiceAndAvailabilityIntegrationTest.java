@@ -662,6 +662,23 @@ class ServiceAndAvailabilityIntegrationTest extends AbstractIntegrationTest {
                 null
         );
         assertThat(clockedResponse.slots()).extracting(s -> s.label()).containsExactly("10:30", "11:00");
+        assertThat(clockedResponse.groomers())
+                .extracting(g -> g.id())
+                .contains(groomer1.user().getId());
+
+        // Even on a day with zero shifts configured for any groomer, active groomers are still returned for filter dropdown
+        LocalDate offDay = targetDate.plusDays(3);
+        AvailabilityResponse offDayResponse = clockedService.getAvailability(
+                spaService.getId(),
+                offDay,
+                null,
+                null,
+                null
+        );
+        assertThat(offDayResponse.slots()).isEmpty();
+        assertThat(offDayResponse.groomers())
+                .extracting(g -> g.id())
+                .contains(groomer1.user().getId());
     }
 
     private List<Long> clockedOrDefaultAvailableIds(
