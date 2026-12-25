@@ -111,8 +111,8 @@ public class GeminiAssistantService {
         ));
         payload.put("contents", contents);
         payload.put("generationConfig", Map.of(
-                "temperature", 0.35,
-                "maxOutputTokens", 700
+                "temperature", 0.45,
+                "maxOutputTokens", 900
         ));
 
         String rawResponse = restClient.post()

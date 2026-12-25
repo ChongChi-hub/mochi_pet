@@ -91,6 +91,27 @@ class AiAssistantIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.mode").value("FALLBACK"))
                 .andExpect(jsonPath("$.data.reply").isNotEmpty())
                 .andExpect(jsonPath("$.data.suggestedLinks", hasSize(greaterThanOrEqualTo(1))));
+
+        mockMvc.perform(post("/api/v1/ai/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "message", "Hôm nay ngày bao nhiêu thế?"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.reply").value(org.hamcrest.Matchers.containsString("Hôm nay là")))
+                .andExpect(jsonPath("$.data.suggestedProducts", hasSize(0)));
+
+        mockMvc.perform(post("/api/v1/ai/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "message", "Hôm nay có groomer nào có lịch trống không?"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.reply").isNotEmpty())
+                .andExpect(jsonPath("$.data.suggestedProducts", hasSize(0)))
+                .andExpect(jsonPath("$.data.suggestedLinks", hasSize(greaterThanOrEqualTo(1))));
     }
 
     @Test

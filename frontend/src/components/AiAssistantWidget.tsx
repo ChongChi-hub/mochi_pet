@@ -47,14 +47,14 @@ function renderFormattedText(text: string) {
 
 const QUICK_PROMPTS_GUEST = [
   'Gợi ý thức ăn cho bé không dị ứng thịt gà',
-  'Bảng giá dịch vụ Spa hôm nay?',
-  'Mã giảm giá & chi nhánh đang mở?',
+  'Hôm nay có groomer nào còn lịch trống?',
+  'Bảng giá dịch vụ Spa & mã giảm giá?',
 ]
 
 const QUICK_PROMPTS_CUSTOMER = [
   'Gợi ý đồ ăn phù hợp cho thú cưng của tôi',
+  'Hôm nay có groomer nào còn lịch trống?',
   'Kiểm tra đơn hàng & lịch Spa gần đây',
-  'Mã giảm giá đang dùng được?',
 ]
 
 const AUTH_HIDDEN_ROUTES = new Set([
