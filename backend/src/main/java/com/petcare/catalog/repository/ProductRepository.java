@@ -48,4 +48,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     boolean existsByCategoryIdAndDeletedAtIsNull(Long categoryId);
 
     long countByStatusAndDeletedAtIsNull(ProductStatus status);
+
+    List<Product> findAllByStatusAndDeletedAtIsNullOrderByIdDesc(ProductStatus status);
 }

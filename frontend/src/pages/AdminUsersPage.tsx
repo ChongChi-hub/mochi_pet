@@ -274,14 +274,15 @@ export function AdminUsersPage() {
       {/* Users Table */}
       <div className="overflow-x-auto rounded-3xl border border-[#12303A]/10 bg-white shadow-xs">
         <table className="min-w-full divide-y divide-[#12303A]/10 text-left text-sm">
+          <caption className="sr-only">Danh sách người dùng hệ thống</caption>
           <thead className="bg-[#F4FAF9] text-xs font-bold uppercase tracking-wider text-[#4A636C]">
             <tr>
-              <th className="px-4 py-3.5">ID</th>
-              <th className="px-4 py-3.5">Người dùng</th>
-              <th className="px-4 py-3.5">SĐT</th>
-              <th className="px-4 py-3.5">Vai trò</th>
-              <th className="px-4 py-3.5">Trạng thái</th>
-              <th className="px-4 py-3.5 text-right">Thao tác</th>
+              <th scope="col" className="px-4 py-3.5">ID</th>
+              <th scope="col" className="px-4 py-3.5">Người dùng</th>
+              <th scope="col" className="px-4 py-3.5">SĐT</th>
+              <th scope="col" className="px-4 py-3.5">Vai trò</th>
+              <th scope="col" className="px-4 py-3.5">Trạng thái</th>
+              <th scope="col" className="px-4 py-3.5 text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#12303A]/8">

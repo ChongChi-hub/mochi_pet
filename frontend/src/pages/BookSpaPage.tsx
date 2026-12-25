@@ -461,6 +461,7 @@ export function BookSpaPage() {
                       <button
                         key={slot.startTime}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => {
                           setSelectedSlotStart(slot.startTime)
                           setChosenGroomerId('')
@@ -553,7 +554,7 @@ export function BookSpaPage() {
                 )}
               </div>
             ) : quote ? (
-              <div className="space-y-3 text-sm">
+              <div aria-live="polite" className="space-y-3 text-sm">
                 <div className="rounded-2xl bg-[#FAFCFC] p-3.5 text-xs space-y-1">
                   <p className="font-bold text-[#12303A]">{quote.serviceName}</p>
                   <p className="text-[#4A636C]">

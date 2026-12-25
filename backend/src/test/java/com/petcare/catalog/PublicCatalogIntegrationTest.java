@@ -505,6 +505,52 @@ class PublicCatalogIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.images[2].url").value("/images/photo-f59315584-1280.jpg"));
     }
 
+    @Test
+    void sitemapXml_includesPublicRoutesAndOnlyActiveNonDeletedProducts() throws Exception {
+        Category dogFoodCategory = categoryRepository.findBySlug("thuc-an-cho-cho").orElseThrow();
+        Brand royalCanin = brandRepository.findByNameIgnoreCase("Royal Canin").orElseThrow();
+
+        String hiddenSlug = "sitemap-hidden-" + System.nanoTime();
+        createFixtureProduct(
+                dogFoodCategory,
+                royalCanin,
+                "Sản Phẩm Ẩn Sitemap",
+                hiddenSlug,
+                true,
+                List.of(),
+                ProductStatus.HIDDEN,
+                null,
+                120_000L
+        );
+
+        String deletedSlug = "sitemap-deleted-" + System.nanoTime();
+        createFixtureProduct(
+                dogFoodCategory,
+                royalCanin,
+                "Sản Phẩm Đã Xóa Sitemap",
+                deletedSlug,
+                true,
+                List.of(),
+                ProductStatus.ACTIVE,
+                Instant.now(),
+                120_000L
+        );
+
+        MvcResult result = mockMvc.perform(get("/sitemap.xml"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String contentType = result.getResponse().getContentType();
+        String body = result.getResponse().getContentAsString();
+        assertThat(contentType).contains("application/xml");
+        assertThat(body).contains("<loc>https://mochipet.local/</loc>");
+        assertThat(body).contains("<loc>https://mochipet.local/products</loc>");
+        assertThat(body).contains("<loc>https://mochipet.local/services</loc>");
+        assertThat(body).contains("/products/hat-royal-canin-poodle-adult</loc>");
+        assertThat(body).doesNotContain(hiddenSlug);
+        assertThat(body).doesNotContain(deletedSlug);
+    }
+
     private Product createFixtureProduct(
             Category category,
             Brand brand,

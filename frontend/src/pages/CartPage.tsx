@@ -320,7 +320,7 @@ export function CartPage() {
               </div>
             </div>
 
-            <div className="space-y-2.5 border-t border-[#12303A]/10 pt-4 text-sm">
+            <div aria-live="polite" className="space-y-2.5 border-t border-[#12303A]/10 pt-4 text-sm">
               <div className="flex justify-between text-[#4A636C]">
                 <span>Tạm tính</span>
                 <span className="font-semibold text-[#12303A]">{formatVnd(cart.subtotal)}</span>

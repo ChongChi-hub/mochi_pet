@@ -383,14 +383,15 @@ export function AdminInventoryPage() {
       ) : (
         <div className="overflow-x-auto rounded-3xl border border-[#12303A]/10 bg-white">
           <table className="min-w-full divide-y divide-[#12303A]/10 text-left text-sm">
+            <caption className="sr-only">Bảng tồn kho sản phẩm theo SKU</caption>
             <thead className="bg-[var(--color-surface-alt)] text-xs font-bold text-[#12303A]">
               <tr>
-                <th className="px-4 py-3">SKU</th>
-                <th className="px-4 py-3">Sản phẩm &amp; Biến thể</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                <th className="px-4 py-3">Giá bán</th>
-                <th className="px-4 py-3">Tồn kho</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
+                <th scope="col" className="px-4 py-3">SKU</th>
+                <th scope="col" className="px-4 py-3">Sản phẩm &amp; Biến thể</th>
+                <th scope="col" className="px-4 py-3">Trạng thái</th>
+                <th scope="col" className="px-4 py-3">Giá bán</th>
+                <th scope="col" className="px-4 py-3">Tồn kho</th>
+                <th scope="col" className="px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#12303A]/8">
@@ -529,13 +530,14 @@ export function AdminInventoryPage() {
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-[#12303A]/10">
               <table className="min-w-full divide-y divide-[#12303A]/10 text-left text-xs">
+                <caption className="sr-only">Nhật ký biến động tồn kho</caption>
                 <thead className="bg-[var(--color-surface-alt)] font-bold text-[#12303A]">
                   <tr>
-                    <th className="px-4 py-2.5">Thời gian</th>
-                    <th className="px-4 py-2.5">Loại</th>
-                    <th className="px-4 py-2.5">Biến động</th>
-                    <th className="px-4 py-2.5">Ghi chú</th>
-                    <th className="px-4 py-2.5">Người thực hiện (ID)</th>
+                    <th scope="col" className="px-4 py-2.5">Thời gian</th>
+                    <th scope="col" className="px-4 py-2.5">Loại</th>
+                    <th scope="col" className="px-4 py-2.5">Biến động</th>
+                    <th scope="col" className="px-4 py-2.5">Ghi chú</th>
+                    <th scope="col" className="px-4 py-2.5">Người thực hiện (ID)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#12303A]/8">

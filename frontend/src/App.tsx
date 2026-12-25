@@ -9,6 +9,7 @@ import { getDefaultHomeForRole } from './lib/routeAccess'
 import { applyPrivateRouteMeta } from './lib/seo'
 import { useAuthStore } from './stores/authStore'
 import { HomePage } from './pages/HomePage'
+import { ProductDetailPage } from './pages/ProductDetailPage'
 
 const SupportWidget = lazy(() =>
   import('./components/SupportWidget').then((m) => ({ default: m.SupportWidget })),
@@ -90,9 +91,6 @@ const PetDetailPage = lazy(() =>
 )
 const PetsPage = lazy(() =>
   import('./pages/PetsPage').then((m) => ({ default: m.PetsPage })),
-)
-const ProductDetailPage = lazy(() =>
-  import('./pages/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage })),
 )
 const ProfilePage = lazy(() =>
   import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),

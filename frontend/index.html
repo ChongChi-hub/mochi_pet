@@ -20,14 +20,20 @@
     <link rel="icon" type="image/png" href="/logo.png" />
     <link rel="ard" href="/.well-known/ard.json" />
     <link rel="ai-catalog" href="/.well-known/ai-catalog.json" />
-    <link
-      rel="preload"
-      as="image"
-      type="image/webp"
-      imagesrcset="/images/photo-f59315584-500.webp 500w, /images/photo-f59315584-640.webp 640w, /images/photo-f59315584-960.webp 960w, /images/photo-f59315584-1280.webp 1280w"
-      imagesizes="(max-width: 1024px) 100vw, 480px"
-      fetchpriority="high"
-    />
+    <script>
+      if (location.pathname === '/') {
+        var heroPreload = document.createElement('link')
+        heroPreload.rel = 'preload'
+        heroPreload.as = 'image'
+        heroPreload.type = 'image/webp'
+        heroPreload.imagesrcset =
+          '/images/photo-f59315584-500.webp 500w, /images/photo-f59315584-640.webp 640w, /images/photo-f59315584-960.webp 960w, /images/photo-f59315584-1280.webp 1280w'
+        heroPreload.imagesizes = '(max-width: 1024px) 100vw, 480px'
+        heroPreload.setAttribute('fetchpriority', 'high')
+        document.head.appendChild(heroPreload)
+      }
+    </script>
+    <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

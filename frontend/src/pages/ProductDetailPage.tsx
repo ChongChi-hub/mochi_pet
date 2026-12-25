@@ -201,7 +201,13 @@ export function ProductDetailPage() {
           <div className="overflow-hidden rounded-3xl border border-[#12303A]/10 bg-[var(--color-surface-alt)]">
             {displayImage ? (
               <img
-                src={optimizeCloudinaryImageUrl(displayImage, 900) ?? displayImage}
+                src={optimizeCloudinaryImageUrl(displayImage, 640) ?? displayImage}
+                srcSet={
+                  optimizeCloudinaryImageUrl(displayImage, 480)
+                    ? `${optimizeCloudinaryImageUrl(displayImage, 480)} 480w, ${optimizeCloudinaryImageUrl(displayImage, 640)} 640w, ${optimizeCloudinaryImageUrl(displayImage, 900)} 900w`
+                    : undefined
+                }
+                sizes="(max-width: 1024px) 92vw, 560px"
                 alt={product.name}
                 width={600}
                 height={450}
