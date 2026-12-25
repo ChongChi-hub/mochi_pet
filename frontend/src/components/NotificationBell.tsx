@@ -115,11 +115,13 @@ export function NotificationBell() {
     }
   }
 
+  const unreadBadgeText = unreadCount > 99 ? '99+' : String(unreadCount)
+
   return (
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        aria-label="Thông báo"
+        aria-label={unreadCount > 0 ? `Thông báo (${unreadBadgeText} chưa đọc)` : 'Thông báo'}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((prev) => !prev)}
@@ -127,8 +129,11 @@ export function NotificationBell() {
       >
         <Bell className="h-4 w-4 text-[var(--color-primary)]" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--color-accent)] px-1.5 py-0.5 text-[10px] leading-none font-bold text-white shadow-sm">
-            {unreadCount > 99 ? '99+' : unreadCount}
+          <span
+            aria-hidden="true"
+            className="absolute -top-1.5 -right-1.5 inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#B91C1C] px-1.5 py-0.5 text-[10px] leading-none font-bold text-white shadow-sm"
+          >
+            {unreadBadgeText}
           </span>
         )}
       </button>

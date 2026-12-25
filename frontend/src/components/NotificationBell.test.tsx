@@ -60,7 +60,7 @@ describe('NotificationBell', () => {
     renderNotificationBell()
 
     expect(await screen.findByText('3')).toBeTruthy()
-    const bellButton = screen.getByRole('button', { name: 'Thông báo' })
+    const bellButton = screen.getByRole('button', { name: 'Thông báo (3 chưa đọc)' })
     fireEvent.click(bellButton)
 
     expect(await screen.findByText('Cập nhật tiến độ Spa')).toBeTruthy()
@@ -93,7 +93,7 @@ describe('NotificationBell', () => {
 
     renderNotificationBell()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Thông báo' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Thông báo/ }))
     const unreadItem = await screen.findByText('Cập nhật tiến độ Spa')
     fireEvent.click(unreadItem)
 
@@ -113,7 +113,7 @@ describe('NotificationBell', () => {
 
     renderNotificationBell()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Thông báo' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Thông báo/ }))
     const readItem = await screen.findByText('Đơn hàng đã xác nhận')
     fireEvent.click(readItem)
 
@@ -137,7 +137,7 @@ describe('NotificationBell', () => {
     renderNotificationBell()
 
     expect(await screen.findByText('2')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Thông báo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thông báo (2 chưa đọc)' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Đọc tất cả' }))
 
     await waitFor(() => {

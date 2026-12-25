@@ -335,6 +335,14 @@ export function ProfilePage() {
       </div>
 
       {/* Customer Loyalty Membership Card */}
+      {isCustomer && membershipQuery.isLoading && !membershipQuery.data && (
+        <section
+          aria-label="Hạng thành viên Mochi Pet"
+          className="flex min-h-[268px] items-center justify-center rounded-3xl border border-[#12303A]/10 bg-white p-6 text-sm text-[#4A636C] shadow-xs"
+        >
+          Đang tải thông tin hạng thành viên...
+        </section>
+      )}
       {isCustomer && membershipQuery.data && (() => {
         const mem = membershipQuery.data
         const progressPercent =
@@ -402,7 +410,7 @@ export function ProfilePage() {
                         ? 'border-[var(--color-primary)] bg-[var(--color-surface)] ring-1 ring-[var(--color-primary)]'
                         : isUnlocked
                           ? 'border-[#0B6B6A]/25 bg-[#FAFCFC]'
-                          : 'border-[#12303A]/10 bg-white opacity-75'
+                          : 'border-[#12303A]/12 bg-[#FAFCFC]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
@@ -413,7 +421,7 @@ export function ProfilePage() {
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 font-bold text-[var(--color-primary)]">
+                    <p className="mt-1 font-bold text-[#0B6B6A]">
                       Giảm {tierDef.discountPercent}%
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#4A636C]">

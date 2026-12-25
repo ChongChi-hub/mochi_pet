@@ -911,6 +911,7 @@ export function AdminCatalogPage() {
         </div>
       ) : (
         <div className="space-y-4">
+          <h2 className="sr-only">Danh sách sản phẩm</h2>
           {products.map((product) => {
             const isHidden = product.status === 'HIDDEN'
             const isConfirmingDelete = confirmDeleteId === product.id

@@ -25,7 +25,7 @@ function NavCountBadge({ count, label }: { count?: number; label?: string }) {
   return (
     <span
       aria-label={label ? `${label}: ${count}` : `${count} thông báo mới`}
-      className="ml-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#EF4444] px-1 text-[10px] font-bold leading-none text-white shadow-xs"
+      className="ml-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#B91C1C] px-1 text-[10px] font-bold leading-none text-white shadow-xs"
     >
       {count > 99 ? '99+' : count}
     </span>

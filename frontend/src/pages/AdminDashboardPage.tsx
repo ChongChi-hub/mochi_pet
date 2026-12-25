@@ -460,7 +460,7 @@ export function AdminDashboardPage() {
         </div>
 
         {revenueQuery.isLoading ? (
-          <div className="rounded-2xl bg-[#FAFCFC] p-10 text-center text-sm text-[#4A636C]">
+          <div className="flex h-80 w-full items-center justify-center rounded-2xl bg-[#FAFCFC] text-center text-sm text-[#4A636C]">
             Đang tải biểu đồ doanh thu...
           </div>
         ) : revenueQuery.isError ? (
@@ -497,7 +497,7 @@ export function AdminDashboardPage() {
         </div>
 
         {utilizationQuery.isLoading ? (
-          <div className="rounded-2xl bg-[#FAFCFC] p-8 text-center text-sm text-[#4A636C]">
+          <div className="flex h-72 w-full items-center justify-center rounded-2xl bg-[#FAFCFC] text-center text-sm text-[#4A636C]">
             Đang tải dữ liệu hiệu suất Groomer...
           </div>
         ) : utilizationQuery.isError ? (
