@@ -54,7 +54,7 @@ const QUICK_FAILURE_REASONS = [
 function renderCodCollectionBanner(detail: OrderDetailResponse) {
   if (detail.paymentMethod === 'COD' && detail.paymentStatus === 'PENDING') {
     return (
-      <div className="rounded-xl border border-[#F59E0B]/40 bg-[#FFF7E0] p-3 text-xs font-bold text-[#9A6B00]">
+      <div className="rounded-xl border border-[#F59E0B]/40 bg-[#FFF7E0] p-3 text-xs font-bold text-[#78350F]">
         Thu hộ COD: {formatVnd(detail.total)}
       </div>
     )
@@ -68,7 +68,7 @@ function renderCodCollectionBanner(detail: OrderDetailResponse) {
   }
   if (detail.paymentMethod === 'PAYOS' && detail.paymentStatus === 'PAID') {
     return (
-      <div className="rounded-xl border border-[#0E7C7B]/25 bg-[var(--color-surface)] p-3 text-xs font-bold text-[#0E7C7B]">
+      <div className="rounded-xl border border-[#0B6B6A]/25 bg-[var(--color-surface)] p-3 text-xs font-bold text-[#0B6B6A]">
         Đã thanh toán PayOS (0 ₫ thu hộ)
       </div>
     )
@@ -583,13 +583,13 @@ export function ShipperOrdersPage() {
                         {PAYMENT_STATUS_LABELS[order.paymentStatus]}
                       </span>
                       {codDue ? (
-                        <span className="rounded-full bg-[#FFF7E0] px-2.5 py-0.5 text-[11px] font-bold text-[#9A6B00]">
+                        <span className="rounded-full bg-[#FFF7E0] px-2.5 py-0.5 text-[11px] font-bold text-[#78350F]">
                           Thu hộ COD
                         </span>
                       ) : (
                         order.paymentMethod === 'PAYOS' &&
                         order.paymentStatus === 'PAID' && (
-                          <span className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-bold text-[#0E7C7B]">
+                          <span className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-bold text-[#0B6B6A]">
                             0 ₫ thu hộ
                           </span>
                         )
@@ -735,7 +735,7 @@ export function ShipperOrdersPage() {
                         <span>
                           Giảm giá{detail.voucherCode ? ` (${detail.voucherCode})` : ''}
                         </span>
-                        <span className="font-semibold text-[#0E7C7B]">
+                        <span className="font-semibold text-[#0B6B6A]">
                           -{formatVnd(detail.discount)}
                         </span>
                       </div>
@@ -787,7 +787,7 @@ export function ShipperOrdersPage() {
                           className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors ${
                             gpsSharing
                               ? 'bg-[#ECFDF5] text-[#047857] border border-[#047857]/30'
-                              : 'bg-[#12303A] text-white hover:bg-[#0E7C7B]'
+                              : 'bg-[#12303A] text-white hover:bg-[#0B6B6A]'
                           }`}
                         >
                           <LocateFixed className="h-3.5 w-3.5" />

@@ -317,7 +317,9 @@ describe('BookingDetailPage', () => {
 
     expect(await screen.findByText('Đang tắm thảo dược dịu nhẹ')).toBeTruthy()
     const img = screen.getByAltText(/Ảnh tiến trình Tắm & Vệ sinh/i) as HTMLImageElement
-    expect(img.src).toBe('https://res.cloudinary.com/mochipet/image/upload/v1/progress/bathing.jpg')
+    expect(img.src).toBe(
+      'https://res.cloudinary.com/mochipet/image/upload/f_auto,q_auto,w_480,c_limit/v1/progress/bathing.jpg',
+    )
     await waitFor(() => {
       expect(getBookingSpy).toHaveBeenCalledTimes(2)
     })

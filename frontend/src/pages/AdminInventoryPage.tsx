@@ -424,7 +424,7 @@ export function AdminInventoryPage() {
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${
                           isLow
                             ? 'bg-[#FFF0EB] text-[#9A3412]'
-                            : 'bg-[var(--color-surface)] text-[#0E7C7B]'
+                            : 'bg-[var(--color-surface)] text-[#0B6B6A]'
                         }`}
                       >
                         {item.stockQty}
@@ -549,7 +549,7 @@ export function AdminInventoryPage() {
                       </td>
                       <td
                         className={`px-4 py-2.5 font-mono font-bold ${
-                          mv.delta >= 0 ? 'text-[#0E7C7B]' : 'text-[#9A3412]'
+                          mv.delta >= 0 ? 'text-[#0B6B6A]' : 'text-[#9A3412]'
                         }`}
                       >
                         {mv.delta > 0 ? `+${mv.delta}` : mv.delta}

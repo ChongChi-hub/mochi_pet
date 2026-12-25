@@ -14,7 +14,9 @@ import {
 } from 'lucide-react'
 import { getApiErrorMessage } from '../lib/api'
 import { catalogApi } from '../lib/catalogApi'
+import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
 import { petApi } from '../lib/petApi'
+import { useDocumentMeta } from '../lib/seo'
 import { useAuthStore } from '../stores/authStore'
 import {
   flattenCategories,
@@ -46,6 +48,14 @@ export function CatalogPage() {
   const [selectedPetId, setSelectedPetId] = useState<number | null>(null)
   const [excludeAllergens, setExcludeAllergens] = useState<AllergenTag[]>([])
   const [page, setPage] = useState(0)
+
+  useDocumentMeta({
+    title: 'Cửa hàng sản phẩm thú cưng — Mochi Pet',
+    description:
+      'Khám phá thức ăn, pate, sữa tắm và phụ kiện chính hãng với bộ lọc loại trừ thành phần dị ứng theo hồ sơ thú cưng tại Mochi Pet.',
+    robots: 'index, follow',
+    canonicalPath: '/products',
+  })
 
   const categoriesQuery = useQuery({
     queryKey: ['catalog', 'categories'],
@@ -239,7 +249,7 @@ export function CatalogPage() {
                       {pet.allergenTags.length > 0 ? (
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            active ? 'bg-white/20 text-white' : 'bg-[#FFF0EB] text-[var(--color-accent)]'
+                            active ? 'bg-white/20 text-white' : 'bg-[#FFF0EB] text-[#9A3412]'
                           }`}
                         >
                           Tránh {pet.allergenTags.map((t) => ALLERGEN_LABELS[t] ?? t).join(', ')}
@@ -472,7 +482,7 @@ export function CatalogPage() {
                     onClick={() => toggleAllergen(tag)}
                     className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
                       selected
-                        ? 'border-[var(--color-accent)] bg-[#FFF0EB] text-[var(--color-accent)]'
+                        ? 'border-[var(--color-accent)] bg-[#FFF0EB] text-[#9A3412]'
                         : 'border-[#12303A]/15 bg-white text-[#4A636C] hover:border-[var(--color-primary)]/40 hover:text-[#12303A]'
                     }`}
                   >
@@ -498,7 +508,7 @@ export function CatalogPage() {
         )}
 
         {productsQuery.isLoading && (
-          <div className="rounded-3xl border border-[#12303A]/10 bg-[var(--color-surface-alt)] p-10 text-center text-sm font-semibold text-[#4A636C]">
+          <div className="flex min-h-[420px] items-center justify-center rounded-3xl border border-[#12303A]/10 bg-[var(--color-surface-alt)] p-10 text-center text-sm font-semibold text-[#4A636C]">
             Đang tải danh mục sản phẩm...
           </div>
         )}
@@ -524,8 +534,9 @@ export function CatalogPage() {
 
         {!productsQuery.isLoading && !productsQuery.isError && products.length > 0 && (
           <>
+            <h2 className="sr-only">Danh sách sản phẩm</h2>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {products.map((product) => {
+              {products.map((product, idx) => {
                 const inStock = product.totalStock > 0
                 return (
                   <article
@@ -535,8 +546,13 @@ export function CatalogPage() {
                     <Link to={`/products/${product.slug}`} className="block bg-[var(--color-surface-alt)]">
                       {product.thumbnailUrl ? (
                         <img
-                          src={product.thumbnailUrl}
+                          src={optimizeCloudinaryImageUrl(product.thumbnailUrl, 480) ?? product.thumbnailUrl}
                           alt={product.name}
+                          width={400}
+                          height={300}
+                          loading={idx < 4 ? 'eager' : 'lazy'}
+                          {...(idx === 0 ? ({ fetchpriority: 'high' } as Record<string, string>) : {})}
+                          decoding="async"
                           className="photo-zoom aspect-[4/3] w-full object-cover"
                         />
                       ) : (
@@ -577,7 +593,7 @@ export function CatalogPage() {
                           {product.allergenTags.map((tag) => (
                             <span
                               key={tag}
-                              className="rounded-full bg-[#FFF0EB] px-2 py-0.5 text-[10px] font-bold text-[var(--color-accent)]"
+                              className="rounded-full bg-[#FFF0EB] px-2 py-0.5 text-[10px] font-bold text-[#9A3412]"
                             >
                               {ALLERGEN_LABELS[tag] ?? tag}
                             </span>
@@ -601,7 +617,7 @@ export function CatalogPage() {
                         <div className="mt-2 flex items-center justify-between gap-2">
                           <span
                             className={`inline-flex items-center gap-1 text-xs font-semibold ${
-                              inStock ? 'text-[#0E7C7B]' : 'text-[#9A3412]'
+                              inStock ? 'text-[#0B6B6A]' : 'text-[#9A3412]'
                             }`}
                           >
                             <PackageCheck className="h-3.5 w-3.5" />

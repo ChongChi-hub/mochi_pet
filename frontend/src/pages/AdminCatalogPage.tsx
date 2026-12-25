@@ -21,6 +21,7 @@ import {
 import { adminCatalogApi } from '../lib/adminCatalogApi'
 import { getApiErrorMessage } from '../lib/api'
 import { catalogApi } from '../lib/catalogApi'
+import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
 import { uploadApi } from '../lib/uploadApi'
 import { useAuthStore } from '../stores/authStore'
 import {
@@ -794,7 +795,7 @@ export function AdminCatalogPage() {
                       onClick={() => toggleAllergen(tag)}
                       className={`rounded-full border px-3 py-1 text-xs font-semibold ${
                         selected
-                          ? 'border-[var(--color-accent)] bg-[#FFF0EB] text-[var(--color-accent)]'
+                          ? 'border-[var(--color-accent)] bg-[#FFF0EB] text-[#9A3412]'
                           : 'border-[#12303A]/15 bg-white text-[#4A636C]'
                       }`}
                     >
@@ -923,8 +924,12 @@ export function AdminCatalogPage() {
                     <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[var(--color-surface)]">
                       {product.thumbnailUrl ? (
                         <img
-                          src={product.thumbnailUrl}
+                          src={optimizeCloudinaryImageUrl(product.thumbnailUrl, 240) ?? product.thumbnailUrl}
                           alt={product.name}
+                          width={64}
+                          height={64}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
                       ) : (
@@ -959,7 +964,7 @@ export function AdminCatalogPage() {
                           {product.allergenTags.map((tag) => (
                             <span
                               key={tag}
-                              className="rounded-full bg-[#FFF0EB] px-2 py-0.5 text-[10px] font-bold text-[var(--color-accent)]"
+                              className="rounded-full bg-[#FFF0EB] px-2 py-0.5 text-[10px] font-bold text-[#9A3412]"
                             >
                               {ALLERGEN_LABELS[tag] ?? tag}
                             </span>
@@ -1256,8 +1261,12 @@ export function AdminCatalogPage() {
                       className="group relative overflow-hidden rounded-xl border border-[#12303A]/10"
                     >
                       <img
-                        src={img.url}
+                        src={optimizeCloudinaryImageUrl(img.url, 320) ?? img.url}
                         alt={managingProduct.name}
+                        width={160}
+                        height={160}
+                        loading="lazy"
+                        decoding="async"
                         className="aspect-square w-full object-cover"
                       />
                       <button

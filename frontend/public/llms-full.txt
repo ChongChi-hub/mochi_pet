@@ -1,0 +1,22 @@
+# Mochi Pet — Tài liệu đầy đủ cho Hệ thống AI (GEO / Agentic Discovery)
+
+> Mochi Pet là hệ thống cửa hàng thú cưng & Spa tại Việt Nam, kết hợp bán lẻ trực tuyến, bán hàng tại quầy (POS) và dịch vụ Spa – Grooming – Hotel theo dõi trực tiếp theo thời gian thực.
+
+## 1. Các trang công khai chính
+- [Trang chủ](/): Giới thiệu tổng quan, sản phẩm nổi bật, phiếu giảm giá đang mở và chi nhánh hoạt động.
+- [Cửa hàng](/products): Lọc sản phẩm theo danh mục, thương hiệu, loài (`DOG`, `CAT`, `ALL`), độ tuổi, khoảng giá và bộ lọc loại trừ thành phần dị ứng theo hồ sơ thú cưng.
+- [Dịch vụ Spa](/services): Xem bảng giá theo từng bậc cân nặng và đặt lịch chọn chuyên viên Groomer yêu thích.
+
+## 2. Quy trình Spa & Chính sách đặt lịch
+- Đặt cọc **30%** qua PayOS (VietQR), giữ khung giờ trong **15 phút** chờ thanh toán, phần **70%** còn lại thanh toán tại quầy sau khi hoàn tất.
+- Tiến trình chăm sóc gồm **5 bước**: `CHECKED_IN` (Nhận bé) -> `BATHING` (Tắm gội) -> `DRYING` (Sấy tạo kiểu) -> `TRIMMING` (Cắt tỉa) -> `DONE` (Hoàn tất), cập nhật kèm ảnh minh họa trực tiếp cho chủ thú cưng.
+- Cho phép đổi lịch hoặc hủy lịch minh bạch; hoàn tiền qua QR ngân hàng VietQR khi hủy đơn đã thanh toán hoặc hủy lịch đủ điều kiện.
+
+## 3. Hạng thành viên trọn đời & Ưu đãi
+- **5 hạng tích luỹ trọn đời (không tụt hạng):** Đồng (`0%`), Bạc (`2%`), Vàng (`4%`), Bạch Kim (`6%`), Kim Cương (`10%`) — áp dụng cho cả đơn Online, mua tại quầy (POS) và dịch vụ Spa, cộng dồn cùng mã giảm giá.
+- **Mã giảm giá kép:** hỗ trợ áp dụng đồng thời **1 mã giảm giá trị đơn** và **1 mã miễn/giảm phí vận chuyển**.
+
+## 4. Giao hàng & Hỗ trợ
+- Phí giao hàng tính theo khoảng cách thực tế (km) từ chi nhánh gần địa chỉ nhận hàng nhất, hỗ trợ ghim vị trí bản đồ và theo dõi Shipper trực tiếp theo lộ trình OSRM.
+- Giờ hoạt động: `09:00 – 20:00` (Thứ 2 – Chủ nhật).
+- Email hỗ trợ: `mochipet.support@gmail.com`.

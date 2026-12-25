@@ -86,7 +86,7 @@ describe('AdminBranchesPage', () => {
     expect(screen.getAllByText('Cơ sở chính (HQ)').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Tạm ngưng').length).toBeGreaterThanOrEqual(1)
 
-    const mapSearchInput = screen.getByLabelText('Tìm địa chỉ trên bản đồ')
+    const mapSearchInput = await screen.findByLabelText('Tìm địa chỉ trên bản đồ')
     fireEvent.change(mapSearchInput, { target: { value: 'Nguyễn Văn Linh' } })
     fireEvent.click(screen.getByRole('button', { name: 'Tìm trên bản đồ' }))
 

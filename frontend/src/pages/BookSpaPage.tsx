@@ -574,7 +574,7 @@ export function BookSpaPage() {
                         {formatVnd(quote.originalPrice)}
                       </span>
                     </div>
-                    <div className="flex justify-between text-[#0E7C7B]">
+                    <div className="flex justify-between text-[#0B6B6A]">
                       <span>
                         Ưu đãi thành viên{' '}
                         {quote.memberTier ? MEMBERSHIP_TIER_LABELS[quote.memberTier] : ''} (-

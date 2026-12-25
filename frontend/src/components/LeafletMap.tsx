@@ -44,7 +44,7 @@ const DEFAULT_ZOOM = VIETNAM_OVERVIEW_ZOOM
 
 const PRECISION_BADGE_CLASSES: Record<GeocodePrecision, string> = {
   HOUSE: 'bg-[#ECFDF5] text-[#047857]',
-  ALLEY_OR_POI: 'bg-[#E6F4F3] text-[#0E7C7B]',
+  ALLEY_OR_POI: 'bg-[#E6F4F3] text-[#0B6B6A]',
   STREET: 'bg-[#F3F6F7] text-[#4A636C]',
 }
 
@@ -463,7 +463,7 @@ export function LeafletMap({
           )}
 
           {pickedAddressLabel && (
-            <p className="text-xs font-medium text-[#0E7C7B]">
+            <p className="text-xs font-medium text-[#0B6B6A]">
               Vị trí đã chọn: <span className="font-semibold">{pickedAddressLabel}</span>
             </p>
           )}

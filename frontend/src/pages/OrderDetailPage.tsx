@@ -532,7 +532,7 @@ export function OrderDetailPage() {
             </span>
           </div>
           {(order.memberDiscount ?? 0) > 0 && (
-            <div className="flex justify-between text-[#0E7C7B]">
+            <div className="flex justify-between text-[#0B6B6A]">
               <span>
                 Ưu đãi thành viên{' '}
                 {order.memberTier ? MEMBERSHIP_TIER_LABELS[order.memberTier] : ''}
@@ -547,7 +547,7 @@ export function OrderDetailPage() {
               <span>
                 Giảm giá{order.voucherCode ? ` (${order.voucherCode})` : ''}
               </span>
-              <span className="font-semibold text-[#0E7C7B]">-{formatVnd(order.discount)}</span>
+              <span className="font-semibold text-[#0B6B6A]">-{formatVnd(order.discount)}</span>
             </div>
           )}
           {(order.shippingDiscount ?? 0) > 0 && (
@@ -556,7 +556,7 @@ export function OrderDetailPage() {
                 Giảm phí vận chuyển
                 {order.shippingVoucherCode ? ` (${order.shippingVoucherCode})` : ''}
               </span>
-              <span className="font-semibold text-[#0E7C7B]">
+              <span className="font-semibold text-[#0B6B6A]">
                 -{formatVnd(order.shippingDiscount ?? 0)}
               </span>
             </div>

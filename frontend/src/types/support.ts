@@ -9,7 +9,7 @@ export const SUPPORT_STATUS_LABELS: Record<SupportTicketStatus, string> = {
 }
 
 export const SUPPORT_STATUS_BADGE_CLASSES: Record<SupportTicketStatus, string> = {
-  OPEN: 'bg-[#FFF7E0] text-[#9A6B00]',
+  OPEN: 'bg-[#FFF7E0] text-[#78350F]',
   ANSWERED: 'bg-[#ECFDF5] text-[#047857]',
   CLOSED: 'bg-[#F3F6F7] text-[#4A636C]',
 }

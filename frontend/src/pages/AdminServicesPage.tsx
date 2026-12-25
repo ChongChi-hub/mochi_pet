@@ -552,7 +552,7 @@ export function AdminServicesPage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-base font-bold text-[#12303A]">{svc.name}</h3>
-                        <span className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[10px] font-bold text-[#0E7C7B]">
+                        <span className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[10px] font-bold text-[#0B6B6A]">
                           {SERVICE_TYPE_LABELS[svc.type]}
                         </span>
                         <span

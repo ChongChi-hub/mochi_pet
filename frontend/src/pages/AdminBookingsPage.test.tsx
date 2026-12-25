@@ -368,7 +368,9 @@ describe('AdminBookingsPage', () => {
     expect(await screen.findByText('Đã đón bé ở quầy')).toBeTruthy()
     expect(screen.getByText('Đang tắm bọt')).toBeTruthy()
     const img = screen.getByAltText(/Ảnh tiến trình Tắm & Vệ sinh/i) as HTMLImageElement
-    expect(img.src).toBe('https://res.cloudinary.com/mochipet/image/upload/v1/progress/admin-bath.jpg')
+    expect(img.src).toBe(
+      'https://res.cloudinary.com/mochipet/image/upload/f_auto,q_auto,w_480,c_limit/v1/progress/admin-bath.jpg',
+    )
 
     expect(wsHandlers.has('/topic/staff/schedule')).toBe(true)
     expect(listSpy).toHaveBeenCalledTimes(1)

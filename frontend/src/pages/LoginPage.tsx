@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { authApi, getApiErrorMessage } from '../lib/api'
 import { getDefaultHomeForRole, resolvePostLoginRoute } from '../lib/routeAccess'
+import { useDocumentMeta } from '../lib/seo'
 import { useAuthStore } from '../stores/authStore'
 
 interface LocationState {
@@ -23,6 +24,13 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  useDocumentMeta({
+    title: 'Đăng nhập — Mochi Pet',
+    description: 'Đăng nhập tài khoản Mochi Pet để mua sắm, quản lý thú cưng và theo dõi lịch Spa.',
+    robots: 'index, follow',
+    canonicalPath: '/login',
+  })
 
   if (accessToken && user && !justLoggedInRef.current) {
     return <Navigate to={getDefaultHomeForRole(user.role)} replace />
@@ -56,11 +64,17 @@ export function LoginPage() {
       <div className="w-full rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center">
-            <img
-              src="/logo.png"
-              alt="Logo Mochi Pet"
-              className="h-full w-full scale-[1.35] object-contain"
-            />
+            <picture className="h-full w-full">
+              <source srcSet="/logo-192.webp" type="image/webp" />
+              <img
+                src="/logo.png"
+                alt="Logo Mochi Pet"
+                width={48}
+                height={48}
+                decoding="async"
+                className="h-full w-full scale-[1.35] object-contain"
+              />
+            </picture>
           </div>
           <div>
             <h1 className="text-2xl font-bold text-[#12303A]">Đăng nhập</h1>

@@ -72,8 +72,8 @@ export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
 }
 
 export const BOOKING_STATUS_BADGE_CLASSES: Record<BookingStatus, string> = {
-  PENDING_DEPOSIT: 'bg-[#FFF7E0] text-[#9A6B00]',
-  CONFIRMED: 'bg-[var(--color-surface)] text-[#0E7C7B]',
+  PENDING_DEPOSIT: 'bg-[#FFF7E0] text-[#78350F]',
+  CONFIRMED: 'bg-[var(--color-surface)] text-[var(--color-primary)]',
   CHECKED_IN: 'bg-[#E6F4F3] text-[#12303A]',
   IN_PROGRESS: 'bg-[#EEF2FF] text-[#3730A3]',
   COMPLETED: 'bg-[#ECFDF5] text-[#047857]',

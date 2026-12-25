@@ -24,6 +24,7 @@ import {
 import { adminCatalogApi } from '../lib/adminCatalogApi'
 import { branchApi } from '../lib/branchApi'
 import { catalogApi } from '../lib/catalogApi'
+import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
 import { orderApi } from '../lib/orderApi'
 import { paymentApi } from '../lib/paymentApi'
 import { voucherApi } from '../lib/voucherApi'
@@ -472,7 +473,7 @@ export function AdminPosPage() {
       {pendingTransfer && (
         <section
           aria-label="Thanh toán chuyển khoản tại quầy"
-          className="rounded-3xl border border-[#0E7C7B]/35 bg-[#F2FBF9] p-5 space-y-4"
+          className="rounded-3xl border border-[#0B6B6A]/35 bg-[#F2FBF9] p-5 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -659,8 +660,12 @@ export function AdminPosPage() {
                     <div className="flex items-start gap-3">
                       {thumb ? (
                         <img
-                          src={thumb}
+                          src={optimizeCloudinaryImageUrl(thumb, 160) ?? thumb}
                           alt={product.name}
+                          width={56}
+                          height={56}
+                          loading="lazy"
+                          decoding="async"
                           className="h-14 w-14 shrink-0 rounded-xl object-cover border border-[#12303A]/10"
                         />
                       ) : (
@@ -872,7 +877,7 @@ export function AdminPosPage() {
               </div>
 
               {selectedMember && (
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#0E7C7B]/25 bg-[var(--color-surface)] px-3 py-2 text-xs">
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#0B6B6A]/25 bg-[var(--color-surface)] px-3 py-2 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
                     <UserCheck className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
                     <div className="min-w-0">
@@ -1062,7 +1067,7 @@ export function AdminPosPage() {
                 <span className="font-semibold text-[#12303A]">{formatVnd(subtotal)}</span>
               </div>
               {memberDiscount > 0 && selectedMember && (
-                <div className="flex justify-between text-[#0E7C7B]">
+                <div className="flex justify-between text-[#0B6B6A]">
                   <span>
                     Ưu đãi thành viên {selectedMember.membershipTierLabel} (-
                     {selectedMember.discountPercent}%)

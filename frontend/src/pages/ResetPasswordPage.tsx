@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
 import { authApi, getApiErrorMessage } from '../lib/api'
+import { useDocumentMeta } from '../lib/seo'
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams()
@@ -11,6 +12,13 @@ export function ResetPasswordPage() {
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+
+  useDocumentMeta({
+    title: 'Đặt lại mật khẩu — Mochi Pet',
+    description: 'Nhập mã khôi phục để đặt mật khẩu mới cho tài khoản Mochi Pet.',
+    robots: 'index, follow',
+    canonicalPath: '/reset-password',
+  })
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()

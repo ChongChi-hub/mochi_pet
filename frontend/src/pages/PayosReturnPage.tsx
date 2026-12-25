@@ -10,6 +10,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { paymentApi } from '../lib/paymentApi'
+import { useDocumentMeta } from '../lib/seo'
 import { formatVnd } from '../types/catalog'
 import { getCommerceErrorMessage, type PayosReturnResponse } from '../types/commerce'
 
@@ -61,6 +62,13 @@ function getPayosDescription(data: PayosReturnResponse): string {
 
 export function PayosReturnPage() {
   const { search } = useLocation()
+
+  useDocumentMeta({
+    title: 'Kết quả thanh toán PayOS — Mochi Pet',
+    description: 'Xác thực trạng thái giao dịch VietQR PayOS tại Mochi Pet.',
+    robots: 'index, follow',
+    canonicalPath: '/payment/payos-return',
+  })
 
   const verifyQuery = useQuery({
     queryKey: ['payments', 'payos', 'return', search],
@@ -118,7 +126,7 @@ export function PayosReturnPage() {
               isPaidSuccess
                 ? 'bg-[var(--color-surface)] text-[var(--color-primary)]'
                 : isPending
-                  ? 'bg-[#FFF7E0] text-[#9A6B00]'
+                  ? 'bg-[#FFF7E0] text-[#78350F]'
                   : 'bg-[#FFF0EB] text-[#9A3412]'
             }`}
           >

@@ -18,6 +18,7 @@ import { SpaProgressTimeline } from '../components/SpaProgressTimeline'
 import { useWebSocket, useWebSocketSubscription } from '../contexts/WebSocketContext'
 import { getApiErrorMessage } from '../lib/api'
 import { bookingApi } from '../lib/bookingApi'
+import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
 import { petApi } from '../lib/petApi'
 import { uploadApi } from '../lib/uploadApi'
 import { useAuthStore } from '../stores/authStore'
@@ -384,7 +385,7 @@ export function StaffBookingsPage() {
         </div>
 
         {needsCounterPayment && (
-          <div className="flex items-start gap-2 rounded-xl border border-[#F59E0B]/35 bg-[#FFF7E0] px-3.5 py-2.5 text-xs font-medium text-[#9A6B00]">
+          <div className="flex items-start gap-2 rounded-xl border border-[#F59E0B]/35 bg-[#FFF7E0] px-3.5 py-2.5 text-xs font-medium text-[#78350F]">
             <CreditCard className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               <strong>Thanh toán tại quầy:</strong> Còn lại{' '}
@@ -408,7 +409,7 @@ export function StaffBookingsPage() {
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-2xl font-bold text-[#12303A]">Lịch làm việc Groomer</h1>
               {wsConnected && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DDF1EE] px-2.5 py-0.5 text-[11px] font-bold text-[#0E7C7B]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DDF1EE] px-2.5 py-0.5 text-[11px] font-bold text-[#0B6B6A]">
                   <Radio className="h-3 w-3 animate-pulse" />
                   <span>Lịch trực tiếp</span>
                 </span>
@@ -453,11 +454,11 @@ export function StaffBookingsPage() {
         </div>
         <div className="rounded-2xl border border-[#12303A]/10 bg-white p-4">
           <p className="text-xs font-semibold text-[#4A636C]">Đang thực hiện</p>
-          <p className="mt-1 text-2xl font-bold text-[#0E7C7B]">{todayInProgressCount}</p>
+          <p className="mt-1 text-2xl font-bold text-[#0B6B6A]">{todayInProgressCount}</p>
         </div>
         <div className="rounded-2xl border border-[#F59E0B]/30 bg-[#FFF7E0]/60 p-4">
-          <p className="text-xs font-semibold text-[#9A6B00]">Chờ quầy Sale thu tiền</p>
-          <p className="mt-1 text-2xl font-bold text-[#9A6B00]">{todayWaitingCounterPayCount}</p>
+          <p className="text-xs font-semibold text-[#78350F]">Chờ quầy Sale thu tiền</p>
+          <p className="mt-1 text-2xl font-bold text-[#78350F]">{todayWaitingCounterPayCount}</p>
         </div>
       </section>
 
@@ -566,7 +567,7 @@ export function StaffBookingsPage() {
                   >
                     Ảnh minh họa (tùy chọn)
                   </label>
-                  <label className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#0E7C7B]/45 bg-[#DDF1EE]/35 px-3 text-xs font-semibold text-[#0E7C7B] hover:bg-[#DDF1EE]/60">
+                  <label className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#0B6B6A]/45 bg-[#DDF1EE]/35 px-3 text-xs font-semibold text-[#0B6B6A] hover:bg-[#DDF1EE]/60">
                     <ImagePlus className="h-4 w-4" />
                     <span>
                       {photoUploading ? 'Đang tải ảnh lên...' : 'Chọn ảnh từ thiết bị'}
@@ -593,8 +594,11 @@ export function StaffBookingsPage() {
               {progressMediaUrl && (
                 <div className="flex items-center gap-3 rounded-xl border border-[#12303A]/10 bg-[#FAFCFC] p-2.5">
                   <img
-                    src={progressMediaUrl}
+                    src={optimizeCloudinaryImageUrl(progressMediaUrl, 240) ?? progressMediaUrl}
                     alt="Xem trước ảnh tiến trình"
+                    width={80}
+                    height={64}
+                    decoding="async"
                     className="h-16 w-20 rounded-lg object-cover"
                   />
                   <div className="flex-1 text-xs text-[#4A636C]">

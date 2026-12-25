@@ -12,9 +12,9 @@ import {
 
 const TYPE_BADGE_CLASSES: Record<NotificationType, string> = {
   ORDER: 'bg-[#FFF3F0] text-[#C2410C]',
-  BOOKING: 'bg-[#E6F4F3] text-[#0E7C7B]',
+  BOOKING: 'bg-[#E6F4F3] text-[#0B6B6A]',
   PROGRESS: 'bg-[#EEF2FF] text-[#3730A3]',
-  REMINDER: 'bg-[#FFF7E0] text-[#9A6B00]',
+  REMINDER: 'bg-[#FFF7E0] text-[#78350F]',
 }
 
 function isSafeInternalPath(link: string | null | undefined): link is string {

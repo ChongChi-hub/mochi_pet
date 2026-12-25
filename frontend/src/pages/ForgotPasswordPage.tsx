@@ -2,12 +2,20 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { KeyRound } from 'lucide-react'
 import { authApi, getApiErrorMessage } from '../lib/api'
+import { useDocumentMeta } from '../lib/seo'
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+
+  useDocumentMeta({
+    title: 'Quên mật khẩu — Mochi Pet',
+    description: 'Khôi phục mật khẩu tài khoản Mochi Pet qua email.',
+    robots: 'index, follow',
+    canonicalPath: '/forgot-password',
+  })
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()

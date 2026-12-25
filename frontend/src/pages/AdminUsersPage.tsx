@@ -330,7 +330,7 @@ export function AdminUsersPage() {
                         onChange={(e) =>
                           roleMutation.mutate({ id: row.id, role: e.target.value as UserRole })
                         }
-                        className="h-9 rounded-lg border border-[#12303A]/18 bg-white px-2.5 text-xs font-semibold text-[#12303A] disabled:bg-[#F3F4F6] disabled:text-[#9CA3AF]"
+                        className="h-9 rounded-lg border border-[#12303A]/18 bg-white px-2.5 text-xs font-semibold text-[#12303A] disabled:bg-[#F3F4F6] disabled:text-[#4A636C]"
                       >
                         {ROLES.map((r) => (
                           <option key={r} value={r}>

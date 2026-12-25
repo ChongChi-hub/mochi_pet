@@ -211,7 +211,7 @@ export function AdminBookingsPage() {
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-2xl font-bold text-[#12303A]">Quản lý lịch đặt Spa</h1>
               {wsConnected && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DDF1EE] px-2.5 py-0.5 text-[11px] font-bold text-[#0E7C7B]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DDF1EE] px-2.5 py-0.5 text-[11px] font-bold text-[#0B6B6A]">
                   <Radio className="h-3 w-3 animate-pulse" />
                   <span>Lịch trực tiếp</span>
                 </span>
@@ -392,7 +392,7 @@ export function AdminBookingsPage() {
                         </span>
                       )}
                       {BALANCE_ELIGIBLE_STATUSES.has(bk.status) && bk.totalAmount > bk.paidAmount && (
-                        <span className="rounded-full bg-[#FFF7E0] px-2.5 py-0.5 text-[11px] font-bold text-[#9A6B00]">
+                        <span className="rounded-full bg-[#FFF7E0] px-2.5 py-0.5 text-[11px] font-bold text-[#78350F]">
                           Chờ thu tại quầy: {formatVnd(bk.totalAmount - bk.paidAmount)}
                         </span>
                       )}

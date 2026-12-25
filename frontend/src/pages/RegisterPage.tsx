@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { MailCheck, UserPlus } from 'lucide-react'
 import { authApi, getApiErrorMessage } from '../lib/api'
+import { useDocumentMeta } from '../lib/seo'
 import { useAuthStore } from '../stores/authStore'
 
 type RegisterStep = 'FORM' | 'OTP'
@@ -33,6 +34,13 @@ export function RegisterPage() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [resending, setResending] = useState(false)
+
+  useDocumentMeta({
+    title: 'Đăng ký tài khoản — Mochi Pet',
+    description: 'Tạo tài khoản khách hàng Mochi Pet để tích luỹ hạng thành viên và đặt lịch Spa.',
+    robots: 'index, follow',
+    canonicalPath: '/register',
+  })
 
   const hasActiveCooldown = step === 'OTP' && cooldownSeconds > 0
 
@@ -147,7 +155,7 @@ export function RegisterPage() {
     <div className="mx-auto flex min-h-[calc(100vh-80px)] max-w-md items-center px-4 py-12">
       <div className="w-full rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex items-center gap-3">
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#DDF1EE] text-[#0E7C7B]">
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#DDF1EE] text-[#0B6B6A]">
             {step === 'FORM' ? <UserPlus className="h-5 w-5" /> : <MailCheck className="h-5 w-5" />}
           </span>
           <div>
@@ -165,7 +173,7 @@ export function RegisterPage() {
         {statusMessage && !error && (
           <div
             role="status"
-            className="mt-5 rounded-2xl border border-[#0E7C7B]/30 bg-[#DDF1EE] px-4 py-3 text-sm font-medium text-[#12303A]"
+            className="mt-5 rounded-2xl border border-[#0B6B6A]/30 bg-[#DDF1EE] px-4 py-3 text-sm font-medium text-[#12303A]"
           >
             {statusMessage}
           </div>
@@ -194,7 +202,7 @@ export function RegisterPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Nguyễn Minh Anh"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#12303A]/18 px-3.5 text-sm text-[#12303A] outline-none focus:border-[#0E7C7B] focus:ring-2 focus:ring-[#0E7C7B]/20"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#12303A]/18 px-3.5 text-sm text-[#12303A] outline-none focus:border-[#0B6B6A] focus:ring-2 focus:ring-[#0B6B6A]/20"
               />
             </div>
 
@@ -210,7 +218,7 @@ export function RegisterPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#12303A]/18 px-3.5 text-sm text-[#12303A] outline-none focus:border-[#0E7C7B] focus:ring-2 focus:ring-[#0E7C7B]/20"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#12303A]/18 px-3.5 text-sm text-[#12303A] outline-none focus:border-[#0B6B6A] focus:ring-2 focus:ring-[#0B6B6A]/20"
               />
             </div>
 
@@ -225,7 +233,7 @@ export function RegisterPage() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="0901234567"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#12303A]/18 px-3.5 text-sm text-[#12303A] outline-none focus:border-[#0E7C7B] focus:ring-2 focus:ring-[#0E7C7B]/20"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#12303A]/18 px-3.5 text-sm text-[#12303A] outline-none focus:border-[#0B6B6A] focus:ring-2 focus:ring-[#0B6B6A]/20"
               />
             </div>
 
@@ -242,7 +250,7 @@ export function RegisterPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#12303A]/18 px-3.5 text-sm text-[#12303A] outline-none focus:border-[#0E7C7B] focus:ring-2 focus:ring-[#0E7C7B]/20"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#12303A]/18 px-3.5 text-sm text-[#12303A] outline-none focus:border-[#0B6B6A] focus:ring-2 focus:ring-[#0B6B6A]/20"
               />
             </div>
 
@@ -259,21 +267,21 @@ export function RegisterPage() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="••••••••"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#12303A]/18 px-3.5 text-sm text-[#12303A] outline-none focus:border-[#0E7C7B] focus:ring-2 focus:ring-[#0E7C7B]/20"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#12303A]/18 px-3.5 text-sm text-[#12303A] outline-none focus:border-[#0B6B6A] focus:ring-2 focus:ring-[#0B6B6A]/20"
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="btn-press inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#0E7C7B] px-5 text-sm font-semibold text-white disabled:opacity-60"
+              className="btn-press inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#0B6B6A] px-5 text-sm font-semibold text-white disabled:opacity-60"
             >
               {submitting ? 'Đang gửi mã OTP...' : 'Gửi mã OTP xác thực'}
             </button>
           </form>
         ) : (
           <div className="mt-6 space-y-5">
-            <div className="rounded-2xl border border-[#0E7C7B]/25 bg-[#DDF1EE]/65 px-4 py-3 text-sm text-[#12303A]">
+            <div className="rounded-2xl border border-[#0B6B6A]/25 bg-[#DDF1EE]/65 px-4 py-3 text-sm text-[#12303A]">
               Mã OTP 6 chữ số đã được gửi tới{' '}
               <span className="font-semibold">{pendingEmail}</span>. Mã có hiệu lực trong{' '}
               <span className="font-semibold">{expiresInMinutes} phút</span>.
@@ -294,14 +302,14 @@ export function RegisterPage() {
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="000000"
-                  className="mt-1.5 h-12 w-full rounded-xl border border-[#12303A]/18 px-3.5 text-center font-mono text-lg font-bold tracking-[0.35em] text-[#12303A] outline-none focus:border-[#0E7C7B] focus:ring-2 focus:ring-[#0E7C7B]/20"
+                  className="mt-1.5 h-12 w-full rounded-xl border border-[#12303A]/18 px-3.5 text-center font-mono text-lg font-bold tracking-[0.35em] text-[#12303A] outline-none focus:border-[#0B6B6A] focus:ring-2 focus:ring-[#0B6B6A]/20"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="btn-press inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#0E7C7B] px-5 text-sm font-semibold text-white disabled:opacity-60"
+                className="btn-press inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#0B6B6A] px-5 text-sm font-semibold text-white disabled:opacity-60"
               >
                 {submitting ? 'Đang xác thực...' : 'Xác nhận & Tạo tài khoản'}
               </button>
@@ -312,7 +320,7 @@ export function RegisterPage() {
                 type="button"
                 onClick={handleResendOtp}
                 disabled={cooldownSeconds > 0 || resending || submitting}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-[#12303A]/15 px-4 text-sm font-semibold text-[#0E7C7B] transition hover:bg-[#DDF1EE]/50 disabled:cursor-not-allowed disabled:opacity-55"
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-[#12303A]/15 px-4 text-sm font-semibold text-[#0B6B6A] transition hover:bg-[#DDF1EE]/50 disabled:cursor-not-allowed disabled:opacity-55"
               >
                 {resending
                   ? 'Đang gửi lại...'
@@ -335,7 +343,7 @@ export function RegisterPage() {
 
         <p className="mt-6 text-center text-sm text-[#4A636C]">
           Đã có tài khoản?{' '}
-          <Link to="/login" className="font-semibold text-[#0E7C7B] hover:underline">
+          <Link to="/login" className="font-semibold text-[#0B6B6A] hover:underline">
             Đăng nhập
           </Link>
         </p>

@@ -146,7 +146,7 @@ export function OrdersPage() {
                     ({order.receiverPhone})
                   </p>
                   {order.shipperName && (
-                    <p className="text-xs text-[#0E7C7B]">
+                    <p className="text-xs text-[#0B6B6A]">
                       Shipper giao hàng: <span className="font-semibold">{order.shipperName}</span>
                       {order.shipperPhone ? ` · ${order.shipperPhone}` : ''}
                     </p>

@@ -185,7 +185,7 @@ describe('ProfilePage', () => {
     renderProfile()
 
     fireEvent.click(await screen.findByRole('button', { name: /Thêm địa chỉ/i }))
-    expect(screen.getByTestId('profile-address-map')).toBeTruthy()
+    expect(await screen.findByTestId('profile-address-map')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: /Vị trí hiện tại \(GPS\)/i }))
     expect(await screen.findByText(/Đã ghim tọa độ: 10\.77550, 106\.70330/)).toBeTruthy()

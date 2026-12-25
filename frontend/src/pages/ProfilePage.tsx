@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Award, Key, LocateFixed, MapPin, Pencil, Plus, Trash2, Upload, User } from 'lucide-react'
-import { LeafletMap } from '../components/LeafletMap'
+import { LazyLeafletMap as LeafletMap } from '../components/LazyLeafletMap'
 import { authApi, getApiErrorMessage, userApi } from '../lib/api'
+import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
 import { uploadApi } from '../lib/uploadApi'
 import { useAuthStore } from '../stores/authStore'
 import {
@@ -289,8 +290,11 @@ export function ProfilePage() {
         <div className="flex items-center gap-4">
           {profile?.avatarUrl ? (
             <img
-              src={profile.avatarUrl}
+              src={optimizeCloudinaryImageUrl(profile.avatarUrl, 200) ?? profile.avatarUrl}
               alt={profile.fullName}
+              width={64}
+              height={64}
+              decoding="async"
               className="h-16 w-16 rounded-2xl object-cover ring-2 ring-white"
             />
           ) : (
@@ -321,7 +325,7 @@ export function ProfilePage() {
               <Award className="h-3.5 w-3.5" />
               <span>Hạng {membershipQuery.data.currentTierLabel}</span>
             </span>
-            <span className="text-xs font-semibold text-[#0E7C7B]">
+            <span className="text-xs font-semibold text-[#0B6B6A]">
               {membershipQuery.data.discountPercent > 0
                 ? `Giảm ${membershipQuery.data.discountPercent}% mọi đơn & Spa (cộng dồn Voucher)`
                 : 'Tích lũy 2.000.000 đ để đạt hạng Bạc (-2%)'}
@@ -369,7 +373,7 @@ export function ProfilePage() {
                   Hạng hiện tại: <strong>{mem.currentTierLabel}</strong> (Giảm {mem.discountPercent}%)
                 </span>
                 {mem.nextTierLabel && mem.nextTierMinSpend != null ? (
-                  <span className="text-[#0E7C7B]">
+                  <span className="text-[#0B6B6A]">
                     Còn thiếu <strong>{formatVnd(mem.remainingToNextTier)}</strong> để lên hạng{' '}
                     <strong>{mem.nextTierLabel}</strong>
                   </span>
@@ -397,7 +401,7 @@ export function ProfilePage() {
                       isCurrent
                         ? 'border-[var(--color-primary)] bg-[var(--color-surface)] ring-1 ring-[var(--color-primary)]'
                         : isUnlocked
-                          ? 'border-[#0E7C7B]/25 bg-[#FAFCFC]'
+                          ? 'border-[#0B6B6A]/25 bg-[#FAFCFC]'
                           : 'border-[#12303A]/10 bg-white opacity-75'
                     }`}
                   >
@@ -824,7 +828,7 @@ export function ProfilePage() {
                 />
 
                 {addressForm.latitude != null && addressForm.longitude != null && (
-                  <p className="text-xs font-medium text-[#0E7C7B]">
+                  <p className="text-xs font-medium text-[#0B6B6A]">
                     Đã ghim tọa độ: {addressForm.latitude.toFixed(5)},{' '}
                     {addressForm.longitude.toFixed(5)}
                   </p>
@@ -890,7 +894,7 @@ export function ProfilePage() {
                       {addr.street}, {addr.ward}, {addr.district}, {addr.province}
                     </p>
                     {addr.latitude != null && addr.longitude != null && (
-                      <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[#0E7C7B]">
+                      <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[#0B6B6A]">
                         <MapPin className="h-3 w-3" />
                         <span>Đã ghim vị trí bản đồ</span>
                       </p>

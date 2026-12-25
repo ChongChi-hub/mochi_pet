@@ -1,4 +1,5 @@
 import { CheckCircle2, Clock, ExternalLink, Radio, Sparkles } from 'lucide-react'
+import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
 import {
   PROGRESS_STEP_LABELS,
   PROGRESS_STEP_ORDER,
@@ -72,12 +73,12 @@ export function SpaProgressTimeline({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-[#0E7C7B]" />
+          <Sparkles className="h-4 w-4 text-[#0B6B6A]" />
           <h2 className="text-base font-bold text-[#12303A]">{title}</h2>
         </div>
 
         {realtimeConnected && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DDF1EE] px-3 py-1 text-[11px] font-bold text-[#0E7C7B]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DDF1EE] px-3 py-1 text-[11px] font-bold text-[#0B6B6A]">
             <Radio className="h-3 w-3 animate-pulse" />
             <span>Trực tiếp</span>
           </span>
@@ -103,7 +104,7 @@ export function SpaProgressTimeline({
               <span
                 className={`absolute -left-[29px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 ${
                   isCompleted
-                    ? 'border-[#0E7C7B] bg-[#0E7C7B] text-white'
+                    ? 'border-[#0B6B6A] bg-[#0B6B6A] text-white'
                     : 'border-[#12303A]/20 bg-white text-[#4A636C]'
                 }`}
               >
@@ -124,7 +125,7 @@ export function SpaProgressTimeline({
                     {PROGRESS_STEP_LABELS[step]}
                   </span>
                   {isLatest && (
-                    <span className="rounded-full bg-[#FFF7E0] px-2.5 py-0.5 text-[11px] font-bold text-[#9A6B00]">
+                    <span className="rounded-full bg-[#FFF7E0] px-2.5 py-0.5 text-[11px] font-bold text-[#78350F]">
                       Mới nhất
                     </span>
                   )}
@@ -170,11 +171,15 @@ export function SpaProgressTimeline({
                                 className="group inline-flex flex-col gap-1.5"
                               >
                                 <img
-                                  src={safePhotoUrl}
+                                  src={optimizeCloudinaryImageUrl(safePhotoUrl, 480) ?? safePhotoUrl}
                                   alt={`Ảnh tiến trình ${PROGRESS_STEP_LABELS[entry.step]}`}
+                                  width={192}
+                                  height={144}
+                                  loading="lazy"
+                                  decoding="async"
                                   className="h-36 w-48 rounded-xl border border-[#12303A]/10 object-cover transition-transform group-hover:scale-[1.01]"
                                 />
-                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0E7C7B] group-hover:underline">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0B6B6A] group-hover:underline">
                                   <span>Xem ảnh kích thước đầy đủ</span>
                                   <ExternalLink className="h-3 w-3" />
                                 </span>

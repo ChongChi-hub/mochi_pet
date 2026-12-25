@@ -1,4 +1,4 @@
-import { Suspense, lazy, type ReactElement } from 'react'
+import { Suspense, lazy, useEffect, type ReactElement } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Navbar } from './components/Navbar'
 import { AiAssistantWidget } from './components/AiAssistantWidget'
@@ -6,6 +6,7 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { SeasonalEffectCanvas } from './components/SeasonalEffectCanvas'
 import { WebSocketProvider } from './contexts/WebSocketContext'
 import { getDefaultHomeForRole } from './lib/routeAccess'
+import { applyPrivateRouteMeta } from './lib/seo'
 import { useAuthStore } from './stores/authStore'
 import { HomePage } from './pages/HomePage'
 
@@ -141,6 +142,10 @@ export function AppShell() {
     pathname.startsWith('/admin') ||
     pathname.startsWith('/staff') ||
     pathname.startsWith('/shipper')
+
+  useEffect(() => {
+    applyPrivateRouteMeta(pathname)
+  }, [pathname])
 
   return (
     <div className="relative min-h-screen bg-[#FAFCFC] text-[var(--color-ink)]">

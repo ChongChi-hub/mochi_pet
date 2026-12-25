@@ -97,7 +97,7 @@ export function AdminVietQrRefundBox({
     return (
       <div
         role="alert"
-        className="rounded-2xl border border-[#F59E0B]/40 bg-[#FFF7E0] p-4 space-y-2 text-xs text-[#9A6B00]"
+        className="rounded-2xl border border-[#F59E0B]/40 bg-[#FFF7E0] p-4 space-y-2 text-xs text-[#78350F]"
       >
         <div className="flex items-start gap-2 font-bold">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -133,7 +133,7 @@ export function AdminVietQrRefundBox({
           <QrCode className="h-4 w-4 text-[var(--color-primary)]" />
           <span>Mã VietQR hoàn tiền thủ công</span>
         </div>
-        <span className="rounded-full bg-[#FFF7E0] px-2.5 py-0.5 text-[11px] font-bold text-[#9A6B00]">
+        <span className="rounded-full bg-[#FFF7E0] px-2.5 py-0.5 text-[11px] font-bold text-[#78350F]">
           Chờ hoàn tiền thủ công
         </span>
       </div>
@@ -143,6 +143,10 @@ export function AdminVietQrRefundBox({
           <img
             src={qrImageUrl}
             alt={`Mã VietQR hoàn tiền cho ${refundBankInfo.accountName}`}
+            width={176}
+            height={208}
+            loading="lazy"
+            decoding="async"
             className="h-52 w-44 rounded-xl object-contain"
           />
         </div>

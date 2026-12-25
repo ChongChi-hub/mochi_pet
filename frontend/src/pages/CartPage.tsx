@@ -13,6 +13,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { cartApi } from '../lib/cartApi'
+import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
 import { voucherApi } from '../lib/voucherApi'
 import { formatVnd } from '../types/catalog'
 import {
@@ -181,8 +182,12 @@ export function CartPage() {
                   >
                     {item.imageUrl ? (
                       <img
-                        src={item.imageUrl}
+                        src={optimizeCloudinaryImageUrl(item.imageUrl, 200) ?? item.imageUrl}
                         alt={item.productName}
+                        width={80}
+                        height={80}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -215,11 +220,11 @@ export function CartPage() {
                           Hết hàng
                         </span>
                       ) : exceedsStock ? (
-                        <span className="inline-flex rounded-full bg-[#FFF7E0] px-2.5 py-0.5 text-[11px] font-bold text-[#9A6B00]">
+                        <span className="inline-flex rounded-full bg-[#FFF7E0] px-2.5 py-0.5 text-[11px] font-bold text-[#78350F]">
                           Vượt tồn kho (chỉ còn {item.stockQty})
                         </span>
                       ) : (
-                        <span className="inline-flex rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[#0E7C7B]">
+                        <span className="inline-flex rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[#0B6B6A]">
                           Còn {item.stockQty} sản phẩm
                         </span>
                       )}
@@ -301,7 +306,7 @@ export function CartPage() {
                     để được miễn phí vận chuyển (từ {formatVnd(FREE_SHIPPING_THRESHOLD)}).
                   </span>
                 ) : (
-                  <span className="text-[#0E7C7B]">
+                  <span className="text-[#0B6B6A]">
                     Đã đạt điều kiện miễn phí vận chuyển cho đơn từ{' '}
                     {formatVnd(FREE_SHIPPING_THRESHOLD)}.
                   </span>
@@ -333,7 +338,7 @@ export function CartPage() {
             </div>
 
             {availableVouchers.length > 0 && (
-              <div className="rounded-2xl border border-[#0E7C7B]/20 bg-[#FAFCFC] p-3.5 space-y-2">
+              <div className="rounded-2xl border border-[#0B6B6A]/20 bg-[#FAFCFC] p-3.5 space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-[#12303A]">
                   <Tag className="h-3.5 w-3.5 text-[var(--color-primary)]" />
                   <span>Coupon hiện có ({availableVouchers.length})</span>

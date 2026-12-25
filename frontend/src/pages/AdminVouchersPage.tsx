@@ -565,8 +565,8 @@ export function AdminVouchersPage() {
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             (voucher.voucherScope ?? 'ORDER') === 'SHIPPING'
-                              ? 'bg-[#E6F4F3] text-[#0E7C7B]'
-                              : 'bg-[#FFF7E0] text-[#9A6B00]'
+                              ? 'bg-[#E6F4F3] text-[#0B6B6A]'
+                              : 'bg-[#FFF7E0] text-[#78350F]'
                           }`}
                         >
                           {VOUCHER_SCOPE_LABELS[voucher.voucherScope ?? 'ORDER']}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -16,6 +16,8 @@ import {
 import { getApiErrorMessage } from '../lib/api'
 import { cartApi } from '../lib/cartApi'
 import { catalogApi } from '../lib/catalogApi'
+import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
+import { buildProductJsonLd, useDocumentMeta } from '../lib/seo'
 import { useAuthStore } from '../stores/authStore'
 import {
   formatPriceRange,
@@ -62,6 +64,22 @@ export function ProductDetailPage() {
   })
 
   const product = productQuery.data
+  const reviewsAverage = reviewsQuery.data?.averageRating ?? product?.averageRating ?? 5.0
+  const reviewsTotal = reviewsQuery.data?.reviewCount ?? product?.reviewCount ?? 0
+  const productJsonLd = useMemo(
+    () => (product ? buildProductJsonLd(product, reviewsAverage, reviewsTotal) : null),
+    [product, reviewsAverage, reviewsTotal],
+  )
+
+  useDocumentMeta({
+    title: product ? `${product.name} — Mochi Pet` : 'Chi tiết sản phẩm — Mochi Pet',
+    description:
+      product?.description?.slice(0, 155) ??
+      'Thông tin chi tiết sản phẩm dinh dưỡng & phụ kiện thú cưng chính hãng tại Mochi Pet.',
+    robots: 'index, follow',
+    canonicalPath: slug ? `/products/${slug}` : '/products',
+    jsonLd: productJsonLd,
+  })
 
   useEffect(() => {
     if (!product) return
@@ -183,8 +201,12 @@ export function ProductDetailPage() {
           <div className="overflow-hidden rounded-3xl border border-[#12303A]/10 bg-[var(--color-surface-alt)]">
             {displayImage ? (
               <img
-                src={displayImage}
+                src={optimizeCloudinaryImageUrl(displayImage, 900) ?? displayImage}
                 alt={product.name}
+                width={600}
+                height={450}
+                {...({ fetchpriority: 'high' } as Record<string, string>)}
+                decoding="async"
                 className="aspect-[4/3] w-full object-cover"
               />
             ) : (
@@ -210,8 +232,12 @@ export function ProductDetailPage() {
                     }`}
                   >
                     <img
-                      src={img.url}
+                      src={optimizeCloudinaryImageUrl(img.url, 160) ?? img.url}
                       alt={`${product.name} - ảnh ${img.sortOrder + 1}`}
+                      width={140}
+                      height={140}
+                      loading="lazy"
+                      decoding="async"
                       className="aspect-square w-full object-cover"
                     />
                   </button>
@@ -233,7 +259,7 @@ export function ProductDetailPage() {
               <span className="rounded-full bg-[#F3F6F7] px-3 py-1 text-[#12303A]">
                 {product.categoryName}
               </span>
-              <span className="rounded-full bg-[#FFF7E0] px-3 py-1 text-[#9A6B00]">
+              <span className="rounded-full bg-[#FFF7E0] px-3 py-1 text-[#78350F]">
                 {TARGET_SPECIES_LABELS[product.targetSpecies]} ·{' '}
                 {TARGET_AGE_LABELS[product.targetAgeGroup]}
               </span>
@@ -310,7 +336,7 @@ export function ProductDetailPage() {
               <div className="mt-3 flex items-center gap-2 border-t border-[#12303A]/10 pt-3 text-sm font-semibold">
                 <Package className="h-4 w-4 text-[var(--color-primary)]" />
                 {activeVariant.stockQty > 0 ? (
-                  <span className="text-[#0E7C7B]">
+                  <span className="text-[#0B6B6A]">
                     Còn {activeVariant.stockQty} sản phẩm trong kho
                   </span>
                 ) : (
@@ -457,14 +483,14 @@ export function ProductDetailPage() {
                 {product.allergenTags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full bg-[#FFF0EB] px-2.5 py-1 text-xs font-bold text-[var(--color-accent)]"
+                    className="rounded-full bg-[#FFF0EB] px-2.5 py-1 text-xs font-bold text-[#9A3412]"
                   >
                     Chứa: {ALLERGEN_LABELS[tag] ?? tag}
                   </span>
                 ))}
               </div>
             ) : (
-              <p className="text-xs font-semibold text-[#0E7C7B]">
+              <p className="text-xs font-semibold text-[#0B6B6A]">
                 Không gắn thẻ thành phần dị ứng phổ biến.
               </p>
             )}

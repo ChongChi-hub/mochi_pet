@@ -65,8 +65,8 @@ export const LATEST_PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
 }
 
 export const ORDER_STATUS_BADGE_CLASSES: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: 'bg-[#FFF7E0] text-[#9A6B00]',
-  CONFIRMED: 'bg-[var(--color-surface)] text-[#0E7C7B]',
+  PENDING_PAYMENT: 'bg-[#FFF7E0] text-[#78350F]',
+  CONFIRMED: 'bg-[var(--color-surface)] text-[#0B6B6A]',
   PROCESSING: 'bg-[#E6F4F3] text-[#12303A]',
   READY_FOR_SHIPPING: 'bg-[#FEF3C7] text-[#92400E]',
   SHIPPING: 'bg-[#EEF2FF] text-[#3730A3]',
@@ -79,7 +79,7 @@ export const PAYMENT_STATUS_BADGE_CLASSES: Record<OrderPaymentStatus, string> = 
   PENDING: 'bg-[#F3F6F7] text-[#4A636C]',
   PAID: 'bg-[#ECFDF5] text-[#047857]',
   FAILED: 'bg-[#FFF0EB] text-[#9A3412]',
-  REFUNDED: 'bg-[#FFF7E0] text-[#9A6B00]',
+  REFUNDED: 'bg-[#FFF7E0] text-[#78350F]',
 }
 
 export interface CartItemResponse {

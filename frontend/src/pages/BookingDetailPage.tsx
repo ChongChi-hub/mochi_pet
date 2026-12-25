@@ -299,7 +299,7 @@ export function BookingDetailPage() {
             </strong>
           </p>
           {booking.status === 'PENDING_DEPOSIT' && booking.holdExpiresAt && (
-            <p className="text-xs font-semibold text-[#9A6B00]">
+            <p className="text-xs font-semibold text-[#78350F]">
               Giữ chỗ đến: {formatDateTimeVi(booking.holdExpiresAt)}
             </p>
           )}

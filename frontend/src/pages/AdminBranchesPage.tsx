@@ -10,7 +10,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react'
-import { LeafletMap, type LeafletMapMarker } from '../components/LeafletMap'
+import { LazyLeafletMap as LeafletMap, type LeafletMapMarker } from '../components/LazyLeafletMap'
 import { getApiErrorMessage } from '../lib/api'
 import { branchApi } from '../lib/branchApi'
 import type { BranchRequest, BranchResponse } from '../types/branch'

@@ -19,6 +19,7 @@ import {
   type AssistantTurnPayload,
 } from '../lib/aiApi'
 import { getApiErrorMessage } from '../lib/api'
+import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
 import { useAuthStore } from '../stores/authStore'
 import { formatPriceRange } from '../types/catalog'
 
@@ -346,8 +347,12 @@ export function AiAssistantWidget() {
                           >
                             {product.thumbnailUrl ? (
                               <img
-                                src={product.thumbnailUrl}
+                                src={optimizeCloudinaryImageUrl(product.thumbnailUrl, 160) ?? product.thumbnailUrl}
                                 alt={product.name}
+                                width={56}
+                                height={56}
+                                loading="lazy"
+                                decoding="async"
                                 className="h-14 w-14 shrink-0 rounded-xl object-cover bg-[#F8FBFA]"
                               />
                             ) : (

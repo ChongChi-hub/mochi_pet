@@ -141,7 +141,7 @@ export function BookingsPage() {
                     Groomer: <strong>{bk.groomerName}</strong>
                   </p>
                   {bk.status === 'PENDING_DEPOSIT' && bk.holdExpiresAt && (
-                    <p className="text-xs font-semibold text-[#9A6B00]">
+                    <p className="text-xs font-semibold text-[#78350F]">
                       Giữ chỗ đến: {formatDateTimeVi(bk.holdExpiresAt)}
                     </p>
                   )}

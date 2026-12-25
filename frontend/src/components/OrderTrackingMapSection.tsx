@@ -15,7 +15,7 @@ import {
   type OrderDetailResponse,
   type OrderLocationPayload,
 } from '../types/commerce'
-import { LeafletMap, type LeafletMapMarker } from './LeafletMap'
+import { LazyLeafletMap as LeafletMap, type LeafletMapMarker } from './LazyLeafletMap'
 
 export interface OrderTrackingMapSectionProps {
   order: Pick<
@@ -224,12 +224,12 @@ export function OrderTrackingMapSection({
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#4A636C]">
             {order.branchName && (
               <span className="inline-flex items-center gap-1 font-medium text-[#12303A]">
-                <Store className="h-3.5 w-3.5 text-[#0E7C7B]" />
+                <Store className="h-3.5 w-3.5 text-[#0B6B6A]" />
                 <span>Xuất phát: {order.branchName}</span>
               </span>
             )}
             {osrmRoute ? (
-              <span className="inline-flex items-center gap-1 font-semibold text-[#0E7C7B]">
+              <span className="inline-flex items-center gap-1 font-semibold text-[#0B6B6A]">
                 <Clock className="h-3.5 w-3.5" />
                 <span>
                   Lộ trình còn ~{osrmRoute.distanceKm.toFixed(1)} km · dự kiến ~
@@ -260,7 +260,7 @@ export function OrderTrackingMapSection({
               href={googleMapsUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#0E7C7B]/30 bg-[#E6F4F3] px-3 text-xs font-semibold text-[#0E7C7B] hover:bg-[#D5ECE9]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#0B6B6A]/30 bg-[#E6F4F3] px-3 text-xs font-semibold text-[#0B6B6A] hover:bg-[#D5ECE9]"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Mở Google Maps</span>
@@ -273,13 +273,13 @@ export function OrderTrackingMapSection({
       {shipperLat != null && shipperLng != null && activeStreetText && (
         <div
           data-testid="shipper-current-road-banner"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#0E7C7B]/25 bg-[var(--color-surface)] px-4 py-2.5 text-xs text-[#12303A]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#0B6B6A]/25 bg-[var(--color-surface)] px-4 py-2.5 text-xs text-[#12303A]"
         >
           <p className="flex items-center gap-1.5 font-semibold">
-            <Navigation className="h-3.5 w-3.5 shrink-0 text-[#0E7C7B]" />
+            <Navigation className="h-3.5 w-3.5 shrink-0 text-[#0B6B6A]" />
             <span>
               Tài xế đang đi trên:{' '}
-              <strong className="text-[#0E7C7B]">{activeStreetText}</strong>
+              <strong className="text-[#0B6B6A]">{activeStreetText}</strong>
             </span>
           </p>
           {osrmRoute && (
@@ -303,7 +303,7 @@ export function OrderTrackingMapSection({
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#4A636C]">
         {shipperLat != null && shipperLng != null ? (
-          <p className="inline-flex items-center gap-1.5 font-medium text-[#0E7C7B]">
+          <p className="inline-flex items-center gap-1.5 font-medium text-[#0B6B6A]">
             <MapPin className="h-3.5 w-3.5 shrink-0" />
             <span>
               Vị trí Shipper: {shipperLat.toFixed(5)}, {shipperLng.toFixed(5)}
@@ -331,7 +331,7 @@ export function OrderTrackingMapSection({
         >
           <div className="flex items-center justify-between text-xs font-bold text-[#12303A]">
             <span>Chi tiết lộ trình ({osrmRoute.steps.length} chặng)</span>
-            <span className="text-[#0E7C7B]">
+            <span className="text-[#0B6B6A]">
               {osrmRoute.distanceKm.toFixed(1)} km · ~{osrmRoute.durationMinutes} phút
             </span>
           </div>

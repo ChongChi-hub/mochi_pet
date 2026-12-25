@@ -18,6 +18,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { getApiErrorMessage } from '../lib/api'
+import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
 import { petApi } from '../lib/petApi'
 import { uploadApi } from '../lib/uploadApi'
 import { formatDateTimeVi } from '../types/commerce'
@@ -76,12 +77,12 @@ const REMINDER_BADGE_MAP: Record<
   UPCOMING: {
     label: 'Sắp tới',
     badgeClass: 'bg-[var(--color-surface)] text-[var(--color-primary)]',
-    cardClass: 'border-[#0E7C7B]/20 bg-[#F4FAF9]',
+    cardClass: 'border-[#0B6B6A]/20 bg-[#F4FAF9]',
   },
 }
 
 const SCHEDULED_REMINDER_STATUS_CLASSES: Record<ScheduledReminderStatus, string> = {
-  PENDING: 'bg-[#E6F4F3] text-[#0E7C7B]',
+  PENDING: 'bg-[#E6F4F3] text-[#0B6B6A]',
   SENT: 'bg-[#ECFDF5] text-[#047857]',
   FAILED: 'bg-[#FFF0EB] text-[#9A3412]',
   CANCELLED: 'bg-[#F3F6F7] text-[#4A636C]',
@@ -380,8 +381,11 @@ export function PetDetailPage() {
             <div className="flex flex-wrap items-start gap-4">
               {pet.avatarUrl ? (
                 <img
-                  src={pet.avatarUrl}
+                  src={optimizeCloudinaryImageUrl(pet.avatarUrl, 240) ?? pet.avatarUrl}
                   alt={`Ảnh đại diện của ${pet.name}`}
+                  width={80}
+                  height={80}
+                  decoding="async"
                   className="h-20 w-20 rounded-3xl object-cover ring-2 ring-[var(--color-surface)]"
                 />
               ) : (
@@ -493,7 +497,7 @@ export function PetDetailPage() {
       {/* Upcoming Reminders */}
       <section className="rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFF7E0] text-[#9A6B00]">
+          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFF7E0] text-[#78350F]">
             <BellRing className="h-5 w-5" />
           </span>
           <div>
@@ -612,7 +616,7 @@ export function PetDetailPage() {
         {vaxStatusMsg && (
           <div
             role="status"
-            className="mt-4 rounded-xl border border-[#0E7C7B]/25 bg-[var(--color-surface)] px-4 py-3 text-xs font-semibold text-[#12303A]"
+            className="mt-4 rounded-xl border border-[#0B6B6A]/25 bg-[var(--color-surface)] px-4 py-3 text-xs font-semibold text-[#12303A]"
           >
             {vaxStatusMsg}
           </div>
@@ -638,7 +642,7 @@ export function PetDetailPage() {
         {vaxFormOpen && (
           <form
             onSubmit={handleVaxSubmit}
-            className="mt-5 space-y-4 rounded-2xl border border-[#0E7C7B]/20 bg-[#F8FBFB] p-5"
+            className="mt-5 space-y-4 rounded-2xl border border-[#0B6B6A]/20 bg-[#F8FBFB] p-5"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-[#12303A]">

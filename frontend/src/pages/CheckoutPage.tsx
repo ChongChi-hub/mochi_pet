@@ -13,7 +13,7 @@ import {
   Truck,
   X,
 } from 'lucide-react'
-import { LeafletMap, type LeafletMapMarker } from '../components/LeafletMap'
+import { LazyLeafletMap as LeafletMap, type LeafletMapMarker } from '../components/LazyLeafletMap'
 import { browserNavigation, userApi } from '../lib/api'
 import { branchApi } from '../lib/branchApi'
 import { cartApi } from '../lib/cartApi'
@@ -701,9 +701,9 @@ export function CheckoutPage() {
               />
 
               {shippingQuote?.branchName && (
-                <div className="rounded-xl border border-[#0E7C7B]/20 bg-[var(--color-surface)] px-3.5 py-2.5 text-xs text-[#12303A]">
+                <div className="rounded-xl border border-[#0B6B6A]/20 bg-[var(--color-surface)] px-3.5 py-2.5 text-xs text-[#12303A]">
                   <p className="font-semibold">
-                    Xuất phát từ: <span className="text-[#0E7C7B]">{shippingQuote.branchName}</span>
+                    Xuất phát từ: <span className="text-[#0B6B6A]">{shippingQuote.branchName}</span>
                     {shippingQuote.distanceKm !== null && (
                       <span> · Khoảng cách: {shippingQuote.distanceKm.toFixed(1)} km</span>
                     )}
@@ -792,19 +792,19 @@ export function CheckoutPage() {
                               <span className="font-mono text-xs font-bold text-[var(--color-primary)]">
                                 {v.code}
                               </span>
-                              <span className="rounded-full bg-[#FFF7E0] px-2 py-0.5 text-[10px] font-bold text-[#9A6B00]">
+                              <span className="rounded-full bg-[#FFF7E0] px-2 py-0.5 text-[10px] font-bold text-[#78350F]">
                                 Số lượng: {v.remainingCount}
                               </span>
                             </div>
                             <p className="mt-1 text-xs font-bold text-[#12303A]">{v.name}</p>
-                            <p className="mt-0.5 text-[11px] font-semibold text-[#0E7C7B]">
+                            <p className="mt-0.5 text-[11px] font-semibold text-[#0B6B6A]">
                               {discountSummary}
                             </p>
                             {minAmount > 0 && (
                               <p
                                 className={`mt-0.5 text-[10px] ${
                                   missingAmount > 0
-                                    ? 'font-semibold text-[#9A6B00]'
+                                    ? 'font-semibold text-[#78350F]'
                                     : 'text-[#4A636C]'
                                 }`}
                               >
@@ -851,27 +851,27 @@ export function CheckoutPage() {
                             onClick={() => handleApplyShippingVoucherCode(v.code)}
                             className={`rounded-2xl border p-3 text-left transition-colors ${
                               isSelected
-                                ? 'border-[#0E7C7B] bg-[#E6F4F3]'
-                                : 'border-[#12303A]/12 bg-[#FAFCFC] hover:border-[#0E7C7B]/45'
+                                ? 'border-[#0B6B6A] bg-[#E6F4F3]'
+                                : 'border-[#12303A]/12 bg-[#FAFCFC] hover:border-[#0B6B6A]/45'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-xs font-bold text-[#0E7C7B]">
+                              <span className="font-mono text-xs font-bold text-[#0B6B6A]">
                                 {v.code}
                               </span>
-                              <span className="rounded-full bg-[#E6F4F3] px-2 py-0.5 text-[10px] font-bold text-[#0E7C7B]">
+                              <span className="rounded-full bg-[#E6F4F3] px-2 py-0.5 text-[10px] font-bold text-[#0B6B6A]">
                                 Số lượng: {v.remainingCount}
                               </span>
                             </div>
                             <p className="mt-1 text-xs font-bold text-[#12303A]">{v.name}</p>
-                            <p className="mt-0.5 text-[11px] font-semibold text-[#0E7C7B]">
+                            <p className="mt-0.5 text-[11px] font-semibold text-[#0B6B6A]">
                               {discountSummary}
                             </p>
                             {minAmount > 0 && (
                               <p
                                 className={`mt-0.5 text-[10px] ${
                                   missingAmount > 0
-                                    ? 'font-semibold text-[#9A6B00]'
+                                    ? 'font-semibold text-[#78350F]'
                                     : 'text-[#4A636C]'
                                 }`}
                               >
@@ -918,7 +918,7 @@ export function CheckoutPage() {
                     type="button"
                     disabled={previewVoucherMutation.isPending}
                     onClick={() => handleApplyOrderVoucherCode(voucherInput)}
-                    className="inline-flex h-10 items-center justify-center rounded-xl bg-[#12303A] px-4 text-xs font-semibold text-white hover:bg-[#0E7C7B] disabled:opacity-60"
+                    className="inline-flex h-10 items-center justify-center rounded-xl bg-[#12303A] px-4 text-xs font-semibold text-white hover:bg-[#0B6B6A] disabled:opacity-60"
                   >
                     {previewVoucherMutation.isPending ? 'Đang kiểm tra...' : 'Áp dụng'}
                   </button>
@@ -981,7 +981,7 @@ export function CheckoutPage() {
                     type="button"
                     disabled={previewVoucherMutation.isPending}
                     onClick={() => handleApplyShippingVoucherCode(shippingVoucherInput)}
-                    className="inline-flex h-10 items-center justify-center rounded-xl border border-[#0E7C7B] bg-white px-4 text-xs font-semibold text-[#0E7C7B] hover:bg-[#E6F4F3] disabled:opacity-60"
+                    className="inline-flex h-10 items-center justify-center rounded-xl border border-[#0B6B6A] bg-white px-4 text-xs font-semibold text-[#0B6B6A] hover:bg-[#E6F4F3] disabled:opacity-60"
                   >
                     Áp dụng ship
                   </button>
@@ -994,8 +994,8 @@ export function CheckoutPage() {
                 )}
 
                 {appliedShippingVoucher && (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#0E7C7B]/25 bg-[#E6F4F3] px-4 py-2.5 text-xs">
-                    <div className="flex items-center gap-2 text-[#0E7C7B]">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#0B6B6A]/25 bg-[#E6F4F3] px-4 py-2.5 text-xs">
+                    <div className="flex items-center gap-2 text-[#0B6B6A]">
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
                       <div>
                         <span className="font-bold">{appliedShippingVoucher.code}</span> ·{' '}
@@ -1012,7 +1012,7 @@ export function CheckoutPage() {
                         setAppliedShippingVoucher(null)
                         setShippingVoucherError(null)
                       }}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#0E7C7B] hover:bg-white"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#0B6B6A] hover:bg-white"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -1110,7 +1110,7 @@ export function CheckoutPage() {
                 </span>
               </div>
               {memberDiscount > 0 && (
-                <div className="flex justify-between text-[#0E7C7B]">
+                <div className="flex justify-between text-[#0B6B6A]">
                   <span>
                     Ưu đãi thành viên {memberTierLabel} (-{memberDiscountPercent}%)
                   </span>
@@ -1118,13 +1118,13 @@ export function CheckoutPage() {
                 </div>
               )}
               {discount > 0 && appliedVoucher && (
-                <div className="flex justify-between text-[#0E7C7B]">
+                <div className="flex justify-between text-[#0B6B6A]">
                   <span>Giảm giá đơn hàng ({appliedVoucher.code})</span>
                   <span className="font-semibold">-{formatVnd(discount)}</span>
                 </div>
               )}
               {shippingDiscount > 0 && appliedShippingVoucher && (
-                <div className="flex justify-between text-[#0E7C7B]">
+                <div className="flex justify-between text-[#0B6B6A]">
                   <span>Giảm phí vận chuyển ({appliedShippingVoucher.code})</span>
                   <span className="font-semibold">-{formatVnd(shippingDiscount)}</span>
                 </div>

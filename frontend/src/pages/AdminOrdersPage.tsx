@@ -398,7 +398,7 @@ export function AdminOrdersPage() {
                         {PAYMENT_STATUS_LABELS[order.paymentStatus]}
                       </span>
                       {order.orderChannel === 'POS' && (
-                        <span className="rounded-full bg-[#E6F4F3] px-2.5 py-0.5 text-[11px] font-bold text-[#0E7C7B]">
+                        <span className="rounded-full bg-[#E6F4F3] px-2.5 py-0.5 text-[11px] font-bold text-[#0B6B6A]">
                           {ORDER_CHANNEL_LABELS.POS}
                         </span>
                       )}
@@ -525,7 +525,7 @@ export function AdminOrdersPage() {
                       </span>
                     </div>
                     {(detail.memberDiscount ?? 0) > 0 && (
-                      <div className="flex justify-between text-[#0E7C7B]">
+                      <div className="flex justify-between text-[#0B6B6A]">
                         <span>
                           Ưu đãi thành viên{' '}
                           {detail.memberTier ? MEMBERSHIP_TIER_LABELS[detail.memberTier] : ''}
@@ -540,7 +540,7 @@ export function AdminOrdersPage() {
                         <span>
                           Giảm giá{detail.voucherCode ? ` (${detail.voucherCode})` : ''}
                         </span>
-                        <span className="font-semibold text-[#0E7C7B]">
+                        <span className="font-semibold text-[#0B6B6A]">
                           -{formatVnd(detail.discount)}
                         </span>
                       </div>
@@ -551,7 +551,7 @@ export function AdminOrdersPage() {
                           Giảm phí vận chuyển
                           {detail.shippingVoucherCode ? ` (${detail.shippingVoucherCode})` : ''}
                         </span>
-                        <span className="font-semibold text-[#0E7C7B]">
+                        <span className="font-semibold text-[#0B6B6A]">
                           -{formatVnd(detail.shippingDiscount ?? 0)}
                         </span>
                       </div>

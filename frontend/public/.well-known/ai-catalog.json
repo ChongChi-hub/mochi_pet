@@ -1,0 +1,44 @@
+{
+  "specVersion": "0.9",
+  "host": {
+    "displayName": "Mochi Pet",
+    "documentationUrl": "https://mochipet.local/llms.txt"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:mochipet:storefront:skills",
+      "displayName": "Mochi Pet Storefront & Spa Summary",
+      "type": "text/markdown; profile=\"urn:air:agent-skills\"",
+      "url": "https://mochipet.local/llms.txt",
+      "description": "Tài liệu tóm tắt danh mục sản phẩm chọn lọc dị ứng, dịch vụ Spa thú cưng, chi nhánh và chính sách Mochi Pet.",
+      "representativeQueries": [
+        "Mochi Pet bán những sản phẩm thức ăn và phụ kiện nào cho chó mèo?",
+        "Cách lọc sản phẩm tránh dị ứng thịt gà cho thú cưng tại Mochi Pet",
+        "Bảng giá dịch vụ Spa thú cưng và chính sách đặt cọc 30%"
+      ],
+      "capabilities": [
+        "ProductCatalogDiscovery",
+        "PetAllergenFiltering",
+        "SpaPricingLookup",
+        "StorePolicySummary"
+      ],
+      "tags": ["pet-care", "pet-shop", "spa", "grooming", "mochi-pet"]
+    },
+    {
+      "identifier": "urn:air:mochipet:storefront:full-guide",
+      "displayName": "Mochi Pet Full Operations & Policy Reference",
+      "type": "text/markdown; profile=\"urn:air:agent-skills\"",
+      "url": "https://mochipet.local/llms-full.txt",
+      "description": "Hướng dẫn đầy đủ về quy trình Spa 5 bước, hạng thành viên trọn đời, coupon kép và giao hàng theo dõi bản đồ.",
+      "representativeQueries": [
+        "Chính sách tích luỹ hạng thành viên tại Mochi Pet như thế nào?",
+        "Quy trình chăm sóc Spa 5 bước và hoàn tiền VietQR tại Mochi Pet"
+      ],
+      "capabilities": [
+        "MembershipTierLookup",
+        "DeliveryAndRefundPolicy"
+      ],
+      "tags": ["membership", "delivery", "refund", "vietqr", "mochi-pet"]
+    }
+  ]
+}

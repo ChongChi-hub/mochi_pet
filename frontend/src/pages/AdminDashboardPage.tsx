@@ -101,7 +101,7 @@ function RevenueChartTooltip({
             <span className="flex items-center gap-1.5 text-[#4A636C]">
               <span
                 className="inline-block h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: entry.color || '#0E7C7B' }}
+                style={{ backgroundColor: entry.color || '#0B6B6A' }}
               />
               <span>{entry.name}</span>
             </span>
@@ -111,7 +111,7 @@ function RevenueChartTooltip({
       </div>
       {point && (
         <div className="mt-2 border-t border-[#12303A]/10 pt-1.5">
-          <div className="flex items-center justify-between gap-4 font-bold text-[#0E7C7B]">
+          <div className="flex items-center justify-between gap-4 font-bold text-[#0B6B6A]">
             <span>Tổng thực thu</span>
             <span>{formatVnd(point.totalRevenue)}</span>
           </div>
@@ -144,7 +144,7 @@ function UtilizationChartTooltip({
     <div className="rounded-2xl border border-[#12303A]/12 bg-white p-3 text-xs shadow-lg">
       <p className="font-bold text-[#12303A]">{item.groomerName}</p>
       <p className="mt-1 text-[#4A636C]">
-        Hiệu suất: <strong className="text-[#0E7C7B]">{item.utilizationPercent}%</strong>
+        Hiệu suất: <strong className="text-[#0B6B6A]">{item.utilizationPercent}%</strong>
       </p>
       <p className="text-[#4A636C]">
         Giờ làm: {item.bookedMinutes} / {item.shiftMinutes} phút
@@ -395,9 +395,9 @@ export function AdminDashboardPage() {
       {/* 4 KPI Cards */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* Card 1: 100% Revenue Breakdown */}
-        <article className="rounded-3xl border border-[#0E7C7B]/20 bg-[var(--color-surface-alt)] p-5">
+        <article className="rounded-3xl border border-[#0B6B6A]/20 bg-[var(--color-surface-alt)] p-5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wide text-[#0E7C7B]">
+            <span className="text-xs font-bold uppercase tracking-wide text-[#0B6B6A]">
               Tổng doanh thu thực (100%)
             </span>
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-primary)] text-white">
@@ -477,7 +477,7 @@ export function AdminDashboardPage() {
             <span className="text-xs font-bold uppercase tracking-wide text-[#4A636C]">
               Lịch Spa
             </span>
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFF7E0] text-[#9A6B00]">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFF7E0] text-[#78350F]">
               <Scissors className="h-4 w-4" />
             </span>
           </div>
@@ -551,7 +551,7 @@ export function AdminDashboardPage() {
             </p>
           </div>
           {revenueQuery.data && (
-            <span className="rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[#0E7C7B]">
+            <span className="rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[#0B6B6A]">
               Tổng kỳ: {formatVnd(revenueQuery.data.totalRevenue)}
             </span>
           )}
@@ -588,7 +588,7 @@ export function AdminDashboardPage() {
                   dataKey="orderRevenue"
                   name="Đơn hàng"
                   stackId="revenue"
-                  fill="#0E7C7B"
+                  fill="#0B6B6A"
                   radius={[0, 0, 0, 0]}
                 />
                 <Bar
@@ -650,7 +650,7 @@ export function AdminDashboardPage() {
                   <Bar
                     dataKey="utilizationPercent"
                     name="Hiệu suất (%)"
-                    fill="#0E7C7B"
+                    fill="#0B6B6A"
                     radius={[8, 8, 0, 0]}
                   />
                 </BarChart>
@@ -680,7 +680,7 @@ export function AdminDashboardPage() {
                       <td className="px-4 py-3 text-[#12303A]">
                         {g.completedCount} / {g.bookingCount}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-[#0E7C7B]">
+                      <td className="px-4 py-3 text-right font-bold text-[#0B6B6A]">
                         {g.utilizationPercent}%
                       </td>
                     </tr>
@@ -736,7 +736,7 @@ export function AdminDashboardPage() {
                 <tbody className="divide-y divide-[#12303A]/8">
                   {topProducts.map((item, idx) => (
                     <tr key={item.variantId} className="hover:bg-[#FAFCFC]">
-                      <td className="px-3.5 py-3 font-bold text-[#0E7C7B]">{idx + 1}</td>
+                      <td className="px-3.5 py-3 font-bold text-[#0B6B6A]">{idx + 1}</td>
                       <td className="px-3.5 py-3">
                         <div className="font-semibold text-[#12303A]">{item.productName}</div>
                         <div className="text-[11px] text-[#4A636C]">{item.variantName}</div>

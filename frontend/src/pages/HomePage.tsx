@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -24,6 +24,7 @@ import { SeasonalHeroBackdrop, SeasonalPhotoBadge } from '../components/Seasonal
 import { branchApi } from '../lib/branchApi'
 import { catalogApi } from '../lib/catalogApi'
 import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
+import { buildHomeJsonLd, useDocumentMeta } from '../lib/seo'
 import { voucherApi } from '../lib/voucherApi'
 import { useAuthStore } from '../stores/authStore'
 import { useSeasonalTheme } from '../themes/SeasonalContext'
@@ -64,7 +65,7 @@ const ECOSYSTEM_PILLARS: ReadonlyArray<FeaturePillar> = [
     description:
       'Thức ăn, pate, sữa tắm và phụ kiện chính hãng hiển thị minh bạch thành phần dị ứng theo hồ sơ riêng của từng bé.',
     icon: ShoppingBag,
-    accentClass: 'bg-[#FFF0EB] text-[var(--color-accent)]',
+    accentClass: 'bg-[#FFF0EB] text-[#9A3412]',
     to: '/products',
     ctaLabel: 'Khám phá cửa hàng',
   },
@@ -74,7 +75,7 @@ const ECOSYSTEM_PILLARS: ReadonlyArray<FeaturePillar> = [
     description:
       'Chọn dịch vụ theo cân nặng, chọn chuyên viên Groomer yêu thích và theo dõi từng bước tắm, sấy, tỉa lông từ xa.',
     icon: CalendarHeart,
-    accentClass: 'bg-[#FFF7E0] text-[#9A6B00]',
+    accentClass: 'bg-[#FFF7E0] text-[#78350F]',
     to: '/services',
     ctaLabel: 'Đặt lịch Spa ngay',
   },
@@ -181,6 +182,16 @@ export function HomePage() {
   const liveUser = meQuery.data ?? storedUser
   const activeVouchers = vouchersQuery.data ?? []
   const activeBranches = branchesQuery.data ?? []
+  const homeJsonLd = useMemo(() => buildHomeJsonLd(activeBranches), [activeBranches])
+
+  useDocumentMeta({
+    title: 'Mochi Pet — Cửa hàng & Spa Thú Cưng',
+    description:
+      'Mochi Pet: Mua sắm sản phẩm dinh dưỡng chọn lọc theo dị ứng, đặt lịch Spa chống trùng giờ và theo dõi lộ trình chăm sóc thú cưng trực tuyến.',
+    robots: 'index, follow',
+    canonicalPath: '/',
+    jsonLd: homeJsonLd,
+  })
 
   return (
     <div id="top" className="bg-white text-[var(--color-ink)]">
@@ -485,12 +496,12 @@ export function HomePage() {
                   <Link
                     key={v.id}
                     to={isCustomer ? `/checkout?voucher=${encodeURIComponent(v.code)}` : '/products'}
-                    className="inline-flex items-center gap-2 rounded-full border border-[#F59E0B]/40 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#12303A] shadow-2xs transition-colors hover:border-[#0E7C7B]"
+                    className="inline-flex items-center gap-2 rounded-full border border-[#F59E0B]/40 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#12303A] shadow-2xs transition-colors hover:border-[#0B6B6A]"
                   >
                     <span className="font-mono font-bold text-[var(--color-primary)]">
                       {v.code}
                     </span>
-                    <span className="font-bold text-[#9A6B00]">{valueLabel}</span>
+                    <span className="font-bold text-[#78350F]">{valueLabel}</span>
                     <span className="text-[11px] text-[#4A636C]">
                       (Số lượng: {v.remainingCount})
                     </span>

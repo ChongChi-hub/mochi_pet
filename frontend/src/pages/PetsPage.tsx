@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { getApiErrorMessage } from '../lib/api'
+import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
 import { petApi } from '../lib/petApi'
 import {
   ALLERGEN_LABELS,
@@ -217,10 +218,10 @@ export function PetsPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       {/* Header */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#0E7C7B]/15 bg-[var(--color-surface)]/70 p-6 sm:p-8">
+      <section className="relative overflow-hidden rounded-3xl border border-[#0B6B6A]/15 bg-[var(--color-surface)]/70 p-6 sm:p-8">
         <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-bold text-[var(--color-primary)] ring-1 ring-[#0E7C7B]/20">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-bold text-[var(--color-primary)] ring-1 ring-[#0B6B6A]/20">
               <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
               Hồ sơ thú cưng Mochi Pet
             </span>
@@ -244,7 +245,7 @@ export function PetsPage() {
       {statusMessage && (
         <div
           role="status"
-          className="mt-5 rounded-2xl border border-[#0E7C7B]/25 bg-[var(--color-surface)] px-4 py-3 text-sm font-medium text-[#12303A]"
+          className="mt-5 rounded-2xl border border-[#0B6B6A]/25 bg-[var(--color-surface)] px-4 py-3 text-sm font-medium text-[#12303A]"
         >
           {statusMessage}
         </div>
@@ -534,7 +535,7 @@ export function PetsPage() {
 
       {/* Empty State */}
       {!petsQuery.isLoading && !petsQuery.isError && pets.length === 0 && (
-        <div className="mt-8 rounded-3xl border border-dashed border-[#0E7C7B]/30 bg-white p-10 text-center">
+        <div className="mt-8 rounded-3xl border border-dashed border-[#0B6B6A]/30 bg-white p-10 text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-surface)] text-[var(--color-primary)]">
             <PawPrint className="h-7 w-7" />
           </div>
@@ -568,8 +569,12 @@ export function PetsPage() {
                   <div className="flex items-center gap-3.5">
                     {pet.avatarUrl ? (
                       <img
-                        src={pet.avatarUrl}
+                        src={optimizeCloudinaryImageUrl(pet.avatarUrl, 200) ?? pet.avatarUrl}
                         alt={`Ảnh đại diện của ${pet.name}`}
+                        width={56}
+                        height={56}
+                        loading="lazy"
+                        decoding="async"
                         className="h-14 w-14 rounded-2xl object-cover ring-2 ring-[var(--color-surface)]"
                       />
                     ) : (

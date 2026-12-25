@@ -264,7 +264,7 @@ export function AdminThemePage() {
                 className={`mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors ${
                   isCurrent
                     ? 'cursor-default bg-[#E2E8F0] text-[#475569]'
-                    : 'bg-[#12303A] text-white hover:bg-[#0E7C7B] disabled:opacity-60'
+                    : 'bg-[#12303A] text-white hover:bg-[#0B6B6A] disabled:opacity-60'
                 }`}
               >
                 {isCurrent ? (

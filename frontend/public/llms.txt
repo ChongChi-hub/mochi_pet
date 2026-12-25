@@ -1,0 +1,13 @@
+# Mochi Pet
+
+> Nền tảng chăm sóc thú cưng toàn diện: cửa hàng dinh dưỡng chọn lọc theo thẻ dị ứng, đặt lịch Spa & Grooming theo cân nặng với tiến trình 5 bước trực tiếp và giao hàng tính phí theo khoảng cách bản đồ từ chi nhánh gần nhất.
+
+## Cửa hàng & Sản phẩm
+- [Trang chủ Mochi Pet](/): Tổng quan sản phẩm nổi bật, ưu đãi coupon, quy trình Spa 3 bước và hệ thống chi nhánh.
+- [Danh mục sản phẩm & Lọc dị ứng](/products): Thức ăn, pate, sữa tắm, cát vệ sinh và phụ kiện cho chó mèo; hỗ trợ loại trừ thành phần dị ứng (`thịt gà`, `thịt bò`, `cá`, `hải sản`, `sữa`, `ngũ cốc`, `đậu nành`, `trứng`).
+
+## Dịch vụ Spa & Đặt lịch
+- [Bảng giá dịch vụ Spa & Grooming](/services): Chi tiết dịch vụ Tắm Spa, Cắt tỉa lông (Grooming) và Lưu trú (Hotel) theo loài và cân nặng; đặt lịch giữ ca Groomer với tiền cọc 30%.
+
+## Tài liệu chi tiết cho AI
+- [Tài liệu đầy đủ Mochi Pet (llms-full.txt)](/llms-full.txt): Chính sách hạng thành viên trọn đời, quy trình giao hàng & theo dõi Shipper trên bản đồ, chính sách hoàn tiền VietQR và thông tin hỗ trợ khách hàng.

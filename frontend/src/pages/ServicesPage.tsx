@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CalendarPlus, ChevronDown, ChevronUp, Clock, Sparkles } from 'lucide-react'
 import { bookingApi } from '../lib/bookingApi'
+import { buildServicesJsonLd, useDocumentMeta } from '../lib/seo'
 import {
   getBookingErrorMessage,
   PRICE_RULE_SPECIES_LABELS,
@@ -34,6 +35,19 @@ export function ServicesPage() {
   })
 
   const services = servicesQuery.data ?? []
+  const servicesJsonLd = useMemo(
+    () => (services.length > 0 ? buildServicesJsonLd(services) : null),
+    [services],
+  )
+
+  useDocumentMeta({
+    title: 'Dịch vụ Spa & Chăm sóc thú cưng — Mochi Pet',
+    description:
+      'Bảng giá dịch vụ Tắm Spa, Cắt tỉa lông (Grooming) và Lưu trú thú cưng theo cân nặng tại Mochi Pet. Đặt lịch chọn chuyên viên Groomer giữ chỗ cọc 30%.',
+    robots: 'index, follow',
+    canonicalPath: '/services',
+    jsonLd: servicesJsonLd,
+  })
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
@@ -112,7 +126,7 @@ export function ServicesPage() {
               >
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-full bg-[var(--color-surface)] px-3 py-1 text-[11px] font-bold text-[#0E7C7B]">
+                    <span className="rounded-full bg-[var(--color-surface)] px-3 py-1 text-[11px] font-bold text-[var(--color-primary)]">
                       {SERVICE_TYPE_LABELS[svc.type]}
                     </span>
                     {svc.minDurationMinutes != null && (
