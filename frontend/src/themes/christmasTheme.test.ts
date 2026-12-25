@@ -18,7 +18,7 @@ describe('Storefront seasonal theme registry', () => {
     expect(defaultTheme.effect).toBe('none')
     expect(defaultTheme.decorationStyle).toBe('none')
     expect(defaultTheme.announcement).toBeNull()
-    expect(defaultTheme.tokens.primary).toBe('#0E7C7B')
+    expect(defaultTheme.tokens.primary).toBe('#0B6B6A')
     expect(defaultTheme.tokens.darkSurface).toBe('#12303A')
 
     expect(christmasTheme.effect).toBe('snow')
@@ -30,7 +30,7 @@ describe('Storefront seasonal theme registry', () => {
     expect(newYearTheme.effect).toBe('petals')
     expect(newYearTheme.decorationStyle).toBe('lanterns')
     expect(newYearTheme.tokens.primary).toBe('#B91C1C')
-    expect(newYearTheme.tokens.accent).toBe('#D97706')
+    expect(newYearTheme.tokens.accent).toBe('#B45309')
     expect(newYearTheme.tokens.darkSurface).toBe('#6B0F1A')
   })
 

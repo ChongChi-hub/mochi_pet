@@ -1,10 +1,10 @@
 @import "tailwindcss";
 
 :root {
-  --color-primary: #0e7c7b;
-  --color-primary-hover: #0a6463;
-  --color-accent: #ff7a59;
-  --color-accent-hover: #ec6442;
+  --color-primary: #0b6b6a;
+  --color-primary-hover: #084f4e;
+  --color-accent: #c2410c;
+  --color-accent-hover: #9a3412;
   --color-badge: #ffc857;
   --color-surface: #ddf1ee;
   --color-surface-alt: #f3faf9;

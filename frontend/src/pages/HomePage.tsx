@@ -184,26 +184,6 @@ export function HomePage() {
 
   return (
     <div id="top" className="bg-white text-[var(--color-ink)]">
-      {theme.announcement && (
-        <div
-          className="relative z-20 px-4 py-2.5 text-white shadow-xs"
-          style={{ background: theme.announcement.gradient }}
-        >
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-center text-sm">
-            <span className="inline-flex items-center rounded-full bg-[var(--color-badge)] px-2.5 py-0.5 text-xs font-bold text-[#12303A]">
-              {theme.announcement.pill}
-            </span>
-            <p className="font-medium text-white/95">{theme.announcement.message}</p>
-            <a
-              href={theme.announcement.targetSection}
-              className="font-semibold text-[var(--color-badge)] underline decoration-2 underline-offset-4 hover:text-white"
-            >
-              {theme.announcement.ctaLabel}
-            </a>
-          </div>
-        </div>
-      )}
-
       {/* HERO SECTION */}
       <section
         className="relative overflow-hidden border-b border-[#12303A]/8 py-12 sm:py-16 lg:py-20"
@@ -278,15 +258,15 @@ export function HomePage() {
                 <picture className="block w-full">
                   <source
                     type="image/webp"
-                    srcSet="/images/photo-f59315584-500.webp 500w, /images/photo-f59315584-960.webp 960w, /images/photo-f59315584-1280.webp 1280w"
-                    sizes="(max-width: 1024px) 100vw, 42vw"
+                    srcSet="/images/photo-f59315584-500.webp 500w, /images/photo-f59315584-640.webp 640w, /images/photo-f59315584-960.webp 960w, /images/photo-f59315584-1280.webp 1280w"
+                    sizes="(max-width: 1024px) 100vw, 480px"
                   />
                   <img
-                    src="/images/photo-f59315584-960.jpg"
-                    srcSet="/images/photo-f59315584-500.jpg 500w, /images/photo-f59315584-960.jpg 960w, /images/photo-f59315584-1280.jpg 1280w"
-                    sizes="(max-width: 1024px) 100vw, 42vw"
-                    width={960}
-                    height={638}
+                    src="/images/photo-f59315584-640.jpg"
+                    srcSet="/images/photo-f59315584-500.jpg 500w, /images/photo-f59315584-640.jpg 640w, /images/photo-f59315584-960.jpg 960w, /images/photo-f59315584-1280.jpg 1280w"
+                    sizes="(max-width: 1024px) 100vw, 480px"
+                    width={640}
+                    height={426}
                     {...({ fetchpriority: 'high' } as Record<string, string>)}
                     decoding="async"
                     alt="Chuyên viên Spa đang sấy và chăm sóc lông cho cún cưng tại cửa hàng đầy ánh sáng"
@@ -309,49 +289,24 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ACTIVE VOUCHERS BANNER (SHOWN WHEN STORE HAS ACTIVE COUPONS) */}
-      {activeVouchers.length > 0 && (
-        <section className="border-b border-[#12303A]/8 bg-[#FFF9EC] py-5">
-          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-badge)] text-[#12303A]">
-                <Tag className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-sm font-bold text-[#12303A]">
-                  Coupon ưu đãi đang mở ({activeVouchers.length} mã)
-                </p>
-                <p className="text-xs text-[#4A636C]">
-                  Chọn dùng ngay khi thanh toán đơn hàng cho bé yêu.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {activeVouchers.slice(0, 3).map((v) => {
-                const valueLabel =
-                  v.discountType === 'PERCENT'
-                    ? `-${v.discountValue}%`
-                    : `-${formatVnd(v.discountValue)}`
-                return (
-                  <Link
-                    key={v.id}
-                    to={isCustomer ? `/checkout?voucher=${encodeURIComponent(v.code)}` : '/products'}
-                    className="inline-flex items-center gap-2 rounded-full border border-[#F59E0B]/40 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#12303A] shadow-2xs transition-colors hover:border-[#0E7C7B]"
-                  >
-                    <span className="font-mono font-bold text-[var(--color-primary)]">
-                      {v.code}
-                    </span>
-                    <span className="font-bold text-[#9A6B00]">{valueLabel}</span>
-                    <span className="text-[11px] text-[#4A636C]">
-                      (Số lượng: {v.remainingCount})
-                    </span>
-                  </Link>
-                )
-              })}
-            </div>
+      {theme.announcement && (
+        <div
+          className="relative z-20 px-4 py-2.5 text-white shadow-xs"
+          style={{ background: theme.announcement.gradient }}
+        >
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-center text-sm">
+            <span className="inline-flex items-center rounded-full bg-[var(--color-badge)] px-2.5 py-0.5 text-xs font-bold text-[#12303A]">
+              {theme.announcement.pill}
+            </span>
+            <p className="font-medium text-white/95">{theme.announcement.message}</p>
+            <a
+              href={theme.announcement.targetSection}
+              className="font-semibold text-[var(--color-badge)] underline decoration-2 underline-offset-4 hover:text-white"
+            >
+              {theme.announcement.ctaLabel}
+            </a>
           </div>
-        </section>
+        </div>
       )}
 
       {/* FEATURED STOREFRONT PRODUCTS */}
@@ -501,6 +456,51 @@ export function HomePage() {
             )}
         </div>
       </section>
+
+      {/* ACTIVE VOUCHERS BANNER (SHOWN WHEN STORE HAS ACTIVE COUPONS) */}
+      {activeVouchers.length > 0 && (
+        <section className="border-b border-[#12303A]/8 bg-[#FFF9EC] py-5">
+          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-badge)] text-[#12303A]">
+                <Tag className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-sm font-bold text-[#12303A]">
+                  Coupon ưu đãi đang mở ({activeVouchers.length} mã)
+                </p>
+                <p className="text-xs text-[#4A636C]">
+                  Chọn dùng ngay khi thanh toán đơn hàng cho bé yêu.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {activeVouchers.slice(0, 3).map((v) => {
+                const valueLabel =
+                  v.discountType === 'PERCENT'
+                    ? `-${v.discountValue}%`
+                    : `-${formatVnd(v.discountValue)}`
+                return (
+                  <Link
+                    key={v.id}
+                    to={isCustomer ? `/checkout?voucher=${encodeURIComponent(v.code)}` : '/products'}
+                    className="inline-flex items-center gap-2 rounded-full border border-[#F59E0B]/40 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#12303A] shadow-2xs transition-colors hover:border-[#0E7C7B]"
+                  >
+                    <span className="font-mono font-bold text-[var(--color-primary)]">
+                      {v.code}
+                    </span>
+                    <span className="font-bold text-[#9A6B00]">{valueLabel}</span>
+                    <span className="text-[11px] text-[#4A636C]">
+                      (Số lượng: {v.remainingCount})
+                    </span>
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* COMPLETE MOCHI PET ECOSYSTEM SHOWCASE */}
       <section id="experience" className="border-b border-[#12303A]/8 py-14 sm:py-20">

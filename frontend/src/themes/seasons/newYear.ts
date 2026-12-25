@@ -33,8 +33,8 @@ export const newYearTheme: SeasonalThemeConfig = {
   tokens: {
     primary: '#B91C1C',
     primaryHover: '#991B1B',
-    accent: '#D97706',
-    accentHover: '#B45309',
+    accent: '#B45309',
+    accentHover: '#92400E',
     badge: '#FDE047',
     surface: '#FEE2E2',
     surfaceAlt: '#FFFBEB',

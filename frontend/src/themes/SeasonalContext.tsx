@@ -10,9 +10,31 @@ import { themeApi } from '../lib/themeApi'
 import {
   ACTIVE_THEME,
   DEFAULT_ACTIVE_SEASON,
+  isSeasonId,
   resolveSeasonTheme,
 } from './registry'
 import type { SeasonalThemeConfig } from './types'
+
+const THEME_CACHE_KEY = 'mochi_active_season'
+
+function readCachedSeason(): string | null {
+  try {
+    const cached = window.localStorage.getItem(THEME_CACHE_KEY)
+    return isSeasonId(cached) ? cached : null
+  } catch {
+    return null
+  }
+}
+
+function writeCachedSeason(seasonId: string) {
+  try {
+    if (isSeasonId(seasonId)) {
+      window.localStorage.setItem(THEME_CACHE_KEY, seasonId)
+    }
+  } catch {
+    // Ignore storage quota/private-mode write failures
+  }
+}
 
 interface SeasonalContextValue {
   theme: SeasonalThemeConfig
@@ -73,13 +95,16 @@ function SeasonalStateProvider({
 }
 
 function SeasonalQueryBridge({ children }: { children: ReactNode }) {
+  const cachedSeason = readCachedSeason()
   const themeQuery = useQuery({
     queryKey: ['site-theme'],
     queryFn: async () => {
       try {
-        return await themeApi.getActiveTheme()
+        const res = await themeApi.getActiveTheme()
+        writeCachedSeason(res.activeTheme)
+        return res
       } catch {
-        return { activeTheme: DEFAULT_ACTIVE_SEASON, updatedAt: null }
+        return { activeTheme: cachedSeason ?? DEFAULT_ACTIVE_SEASON, updatedAt: null }
       }
     },
     retry: false,
@@ -87,7 +112,7 @@ function SeasonalQueryBridge({ children }: { children: ReactNode }) {
     refetchOnWindowFocus: true,
   })
 
-  const theme = resolveSeasonTheme(themeQuery.data?.activeTheme)
+  const theme = resolveSeasonTheme(themeQuery.data?.activeTheme ?? cachedSeason)
   return <SeasonalStateProvider theme={theme}>{children}</SeasonalStateProvider>
 }
 
