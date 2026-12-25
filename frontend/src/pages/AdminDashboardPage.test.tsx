@@ -178,8 +178,16 @@ describe('AdminDashboardPage', () => {
     const initialSummaryCalls = summarySpy.mock.calls.length
     const initialRevenueCalls = revenueSpy.mock.calls.length
 
-    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2026-12-25' } })
-    fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-12-10' } })
+    const today = new Date()
+    const later = new Date(today)
+    later.setDate(today.getDate() + 5)
+    const earlier = new Date(today)
+    earlier.setDate(today.getDate() - 15)
+    const toIsoLocal = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: toIsoLocal(later) } })
+    fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: toIsoLocal(earlier) } })
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Ngày bắt đầu không được lớn hơn ngày kết thúc.')
