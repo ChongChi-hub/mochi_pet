@@ -224,7 +224,7 @@ export function Navbar() {
   ]
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold transition-colors ${
+    `inline-flex shrink-0 items-center whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-semibold transition-colors ${
       isActive
         ? 'bg-[var(--color-surface)] text-[var(--color-primary)]'
         : 'text-[#12303A] hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-primary)]'
@@ -242,12 +242,12 @@ export function Navbar() {
       className="sticky top-0 z-30 border-b bg-white"
       style={{ borderColor: 'var(--header-accent-border)' }}
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6 lg:px-8">
         <BrandLogo to={brandTarget} />
 
         <nav
           aria-label="Điều hướng chính"
-          className="hidden min-w-0 items-center gap-1 xl:flex"
+          className="hidden items-center gap-0.5 xl:flex"
         >
           {showStorefrontLinks && (
             <>
@@ -376,10 +376,10 @@ export function Navbar() {
           )}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           {isAuthenticated && <NotificationBell />}
 
-          <div className="hidden shrink-0 items-center gap-2 xl:flex">
+          <div className="hidden shrink-0 items-center gap-1.5 xl:flex">
             {isCustomer && (
               <Link
                 to="/cart"
@@ -405,16 +405,18 @@ export function Navbar() {
                   ) : (
                     <User className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" />
                   )}
-                  <span className="max-w-[110px] truncate">{user.fullName}</span>
-                  <span className="rounded-full bg-[var(--color-badge)] px-1.5 py-0.5 text-[10px] font-bold text-[#12303A]">
-                    {user.role}
-                  </span>
+                  <span className="max-w-[120px] truncate">{user.fullName}</span>
+                  {user.role !== 'CUSTOMER' && (
+                    <span className="rounded-full bg-[var(--color-badge)] px-1.5 py-0.5 text-[10px] font-bold text-[#12303A]">
+                      {user.role}
+                    </span>
+                  )}
                 </Link>
                 <button
                   type="button"
                   disabled={loggingOut}
                   onClick={handleLogout}
-                  className="btn-press inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A] hover:bg-[#FFF3F0] hover:text-[var(--color-accent)] disabled:opacity-60"
+                  className="btn-press inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#12303A]/15 bg-white px-2.5 text-xs font-semibold text-[#12303A] hover:bg-[#FFF3F0] hover:text-[var(--color-accent)] disabled:opacity-60"
                 >
                   <LogOut className="h-3.5 w-3.5 shrink-0" />
                   <span>Đăng xuất</span>

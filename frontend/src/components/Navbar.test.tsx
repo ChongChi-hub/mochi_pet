@@ -136,6 +136,7 @@ describe('Navbar role badges', () => {
 
     expect(await screen.findByLabelText('Đơn hàng: 2')).toBeTruthy()
     expect(screen.getByLabelText('Lịch Spa: 1')).toBeTruthy()
+    expect(screen.queryByText('CUSTOMER')).toBeNull()
   })
 
   it('renders grouped dropdown badges and reveals item badges on click for ADMIN role', async () => {
