@@ -1,47 +1,124 @@
-import { type ReactElement } from 'react'
+import { Suspense, lazy, type ReactElement } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Navbar } from './components/Navbar'
 import { AiAssistantWidget } from './components/AiAssistantWidget'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { SeasonalEffectCanvas } from './components/SeasonalEffectCanvas'
-import { SupportWidget } from './components/SupportWidget'
 import { WebSocketProvider } from './contexts/WebSocketContext'
 import { getDefaultHomeForRole } from './lib/routeAccess'
 import { useAuthStore } from './stores/authStore'
-import { AdminBookingsPage } from './pages/AdminBookingsPage'
-import { AdminBranchesPage } from './pages/AdminBranchesPage'
-import { AdminCatalogPage } from './pages/AdminCatalogPage'
-import { AdminDashboardPage } from './pages/AdminDashboardPage'
-import { AdminInventoryPage } from './pages/AdminInventoryPage'
-import { AdminOrdersPage } from './pages/AdminOrdersPage'
-import { AdminPosPage } from './pages/AdminPosPage'
-import { AdminReviewsPage } from './pages/AdminReviewsPage'
-import { AdminServicesPage } from './pages/AdminServicesPage'
-import { AdminSupportPage } from './pages/AdminSupportPage'
-import { AdminThemePage } from './pages/AdminThemePage'
-import { AdminUsersPage } from './pages/AdminUsersPage'
-import { AdminVouchersPage } from './pages/AdminVouchersPage'
-import { BookingDetailPage } from './pages/BookingDetailPage'
-import { BookingsPage } from './pages/BookingsPage'
-import { BookSpaPage } from './pages/BookSpaPage'
-import { CartPage } from './pages/CartPage'
-import { CatalogPage } from './pages/CatalogPage'
-import { CheckoutPage } from './pages/CheckoutPage'
-import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { HomePage } from './pages/HomePage'
-import { LoginPage } from './pages/LoginPage'
-import { OrderDetailPage } from './pages/OrderDetailPage'
-import { OrdersPage } from './pages/OrdersPage'
-import { PayosReturnPage } from './pages/PayosReturnPage'
-import { PetDetailPage } from './pages/PetDetailPage'
-import { PetsPage } from './pages/PetsPage'
-import { ProductDetailPage } from './pages/ProductDetailPage'
-import { ProfilePage } from './pages/ProfilePage'
-import { RegisterPage } from './pages/RegisterPage'
-import { ResetPasswordPage } from './pages/ResetPasswordPage'
-import { ServicesPage } from './pages/ServicesPage'
-import { ShipperOrdersPage } from './pages/ShipperOrdersPage'
-import { StaffBookingsPage } from './pages/StaffBookingsPage'
+
+const SupportWidget = lazy(() =>
+  import('./components/SupportWidget').then((m) => ({ default: m.SupportWidget })),
+)
+const AdminBookingsPage = lazy(() =>
+  import('./pages/AdminBookingsPage').then((m) => ({ default: m.AdminBookingsPage })),
+)
+const AdminBranchesPage = lazy(() =>
+  import('./pages/AdminBranchesPage').then((m) => ({ default: m.AdminBranchesPage })),
+)
+const AdminCatalogPage = lazy(() =>
+  import('./pages/AdminCatalogPage').then((m) => ({ default: m.AdminCatalogPage })),
+)
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
+)
+const AdminInventoryPage = lazy(() =>
+  import('./pages/AdminInventoryPage').then((m) => ({ default: m.AdminInventoryPage })),
+)
+const AdminOrdersPage = lazy(() =>
+  import('./pages/AdminOrdersPage').then((m) => ({ default: m.AdminOrdersPage })),
+)
+const AdminPosPage = lazy(() =>
+  import('./pages/AdminPosPage').then((m) => ({ default: m.AdminPosPage })),
+)
+const AdminReviewsPage = lazy(() =>
+  import('./pages/AdminReviewsPage').then((m) => ({ default: m.AdminReviewsPage })),
+)
+const AdminServicesPage = lazy(() =>
+  import('./pages/AdminServicesPage').then((m) => ({ default: m.AdminServicesPage })),
+)
+const AdminSupportPage = lazy(() =>
+  import('./pages/AdminSupportPage').then((m) => ({ default: m.AdminSupportPage })),
+)
+const AdminThemePage = lazy(() =>
+  import('./pages/AdminThemePage').then((m) => ({ default: m.AdminThemePage })),
+)
+const AdminUsersPage = lazy(() =>
+  import('./pages/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })),
+)
+const AdminVouchersPage = lazy(() =>
+  import('./pages/AdminVouchersPage').then((m) => ({ default: m.AdminVouchersPage })),
+)
+const BookingDetailPage = lazy(() =>
+  import('./pages/BookingDetailPage').then((m) => ({ default: m.BookingDetailPage })),
+)
+const BookingsPage = lazy(() =>
+  import('./pages/BookingsPage').then((m) => ({ default: m.BookingsPage })),
+)
+const BookSpaPage = lazy(() =>
+  import('./pages/BookSpaPage').then((m) => ({ default: m.BookSpaPage })),
+)
+const CartPage = lazy(() =>
+  import('./pages/CartPage').then((m) => ({ default: m.CartPage })),
+)
+const CatalogPage = lazy(() =>
+  import('./pages/CatalogPage').then((m) => ({ default: m.CatalogPage })),
+)
+const CheckoutPage = lazy(() =>
+  import('./pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage })),
+)
+const ForgotPasswordPage = lazy(() =>
+  import('./pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })),
+)
+const LoginPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })),
+)
+const OrderDetailPage = lazy(() =>
+  import('./pages/OrderDetailPage').then((m) => ({ default: m.OrderDetailPage })),
+)
+const OrdersPage = lazy(() =>
+  import('./pages/OrdersPage').then((m) => ({ default: m.OrdersPage })),
+)
+const PayosReturnPage = lazy(() =>
+  import('./pages/PayosReturnPage').then((m) => ({ default: m.PayosReturnPage })),
+)
+const PetDetailPage = lazy(() =>
+  import('./pages/PetDetailPage').then((m) => ({ default: m.PetDetailPage })),
+)
+const PetsPage = lazy(() =>
+  import('./pages/PetsPage').then((m) => ({ default: m.PetsPage })),
+)
+const ProductDetailPage = lazy(() =>
+  import('./pages/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage })),
+)
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+)
+const RegisterPage = lazy(() =>
+  import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage })),
+)
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })),
+)
+const ServicesPage = lazy(() =>
+  import('./pages/ServicesPage').then((m) => ({ default: m.ServicesPage })),
+)
+const ShipperOrdersPage = lazy(() =>
+  import('./pages/ShipperOrdersPage').then((m) => ({ default: m.ShipperOrdersPage })),
+)
+const StaffBookingsPage = lazy(() =>
+  import('./pages/StaffBookingsPage').then((m) => ({ default: m.StaffBookingsPage })),
+)
+
+function RouteLoadingFallback() {
+  return (
+    <div className="mx-auto flex min-h-[45vh] max-w-7xl items-center justify-center px-4 text-sm font-semibold text-[#4A636C]">
+      Đang tải nội dung trang...
+    </div>
+  )
+}
 
 function StorefrontRoute({ children }: { children: ReactElement }) {
   const user = useAuthStore((state) => state.user)
@@ -78,7 +155,8 @@ export function AppShell() {
       <Navbar />
 
       <main id="main-content">
-        <Routes>
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <Routes>
           <Route
             path="/"
             element={
@@ -326,10 +404,15 @@ export function AppShell() {
             }
           />
         </Routes>
+        </Suspense>
       </main>
 
       <AiAssistantWidget />
-      <SupportWidget />
+      {user?.role === 'CUSTOMER' && (
+        <Suspense fallback={null}>
+          <SupportWidget />
+        </Suspense>
+      )}
     </div>
   )
 }

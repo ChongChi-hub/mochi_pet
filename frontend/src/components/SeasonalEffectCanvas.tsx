@@ -136,11 +136,15 @@ export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean 
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
+    let cancelled = false
     let animationId = 0
+    let startTimerId = 0
+    let idleId: number | null = null
+    let lastFrameAt = 0
     let width = window.innerWidth
     let height = window.innerHeight
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
-    const sprites = buildSprites(activeEffect, dpr)
+    let sprites: Partial<Record<ParticleKind, HTMLCanvasElement>> = {}
 
     const resize = () => {
       width = window.innerWidth
@@ -152,8 +156,11 @@ export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }
 
-    resize()
-    window.addEventListener('resize', resize)
+    const startParticles = () => {
+      if (cancelled) return
+      sprites = buildSprites(activeEffect, dpr)
+      resize()
+      window.addEventListener('resize', resize)
 
     const isPetals = activeEffect === 'petals'
     const count = isPetals
@@ -193,7 +200,9 @@ export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean 
     })
 
     const tick = (now: number) => {
-      if (!document.hidden) {
+      if (cancelled) return
+      if (!document.hidden && now - lastFrameAt >= 32) {
+        lastFrameAt = now
         ctx.clearRect(0, 0, width, height)
         const t = now * 0.001
 
@@ -231,9 +240,28 @@ export function SeasonalEffectCanvas({ disabled = false }: { disabled?: boolean 
       animationId = requestAnimationFrame(tick)
     }
 
-    animationId = requestAnimationFrame(tick)
+      animationId = requestAnimationFrame(tick)
+    }
+
+    startTimerId = window.setTimeout(() => {
+      const win = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+        cancelIdleCallback?: (id: number) => void
+      }
+      if (typeof win.requestIdleCallback === 'function') {
+        idleId = win.requestIdleCallback(startParticles, { timeout: 1000 })
+      } else {
+        startParticles()
+      }
+    }, 2200)
 
     return () => {
+      cancelled = true
+      window.clearTimeout(startTimerId)
+      if (idleId !== null) {
+        const win = window as Window & { cancelIdleCallback?: (id: number) => void }
+        win.cancelIdleCallback?.(idleId)
+      }
       cancelAnimationFrame(animationId)
       window.removeEventListener('resize', resize)
     }

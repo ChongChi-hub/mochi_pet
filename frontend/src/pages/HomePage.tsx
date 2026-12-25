@@ -23,6 +23,7 @@ import { getApiErrorMessage, userApi } from '../lib/api'
 import { SeasonalHeroBackdrop, SeasonalPhotoBadge } from '../components/SeasonalHeroArt'
 import { branchApi } from '../lib/branchApi'
 import { catalogApi } from '../lib/catalogApi'
+import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
 import { voucherApi } from '../lib/voucherApi'
 import { useAuthStore } from '../stores/authStore'
 import { useSeasonalTheme } from '../themes/SeasonalContext'
@@ -117,7 +118,7 @@ const CARE_JOURNEY_STEPS = [
     title: 'Tạo hồ sơ thú cưng',
     detail:
       'Nhập giống loài, cân nặng và các thành phần bé dễ dị ứng để hệ thống gợi ý chế độ chăm sóc phù hợp nhất.',
-    image: '/images/photo-f68608952-960.jpg',
+    imageBase: '/images/photo-f68608952',
     alt: 'Mèo mướp mắt xanh đang thư giãn',
   },
   {
@@ -125,7 +126,7 @@ const CARE_JOURNEY_STEPS = [
     title: 'Chọn sản phẩm & Ca Spa yêu thích',
     detail:
       'Mua sắm thực phẩm an toàn, áp dụng coupon giảm giá và chọn khung giờ Spa cùng chuyên viên Groomer mong muốn.',
-    image: '/images/photo-f31406612-960.jpg',
+    imageBase: '/images/photo-f31406612',
     alt: 'Chuyên viên đang chải tỉa lông cho bé Poodle tại Spa',
   },
   {
@@ -133,7 +134,7 @@ const CARE_JOURNEY_STEPS = [
     title: 'Theo dõi trực tiếp đến khi hoàn tất',
     detail:
       'Cập nhật từng bước làm đẹp tại Spa cũng như lộ trình Shipper giao tận cửa trên bản đồ theo thời gian thực.',
-    image: '/images/photo-f31382266-960.jpg',
+    imageBase: '/images/photo-f31382266',
     alt: 'Chú cún Boston Terrier vui vẻ cùng đồ chơi mới',
   },
 ] as const
@@ -264,7 +265,7 @@ export function HomePage() {
                 <p className="mt-0.5 text-xs text-[#46616A]">Theo dõi Spa &amp; giao hàng trực tiếp</p>
               </div>
               <div>
-                <p className="text-lg font-bold text-[var(--color-accent)] sm:text-xl">09:00–20:00</p>
+                <p className="text-lg font-bold text-[#9A3412] sm:text-xl">09:00–20:00</p>
                 <p className="mt-0.5 text-xs text-[#46616A]">Phục vụ xuyên suốt T2 – Chủ nhật</p>
               </div>
             </div>
@@ -274,11 +275,24 @@ export function HomePage() {
             <div className="group relative overflow-hidden rounded-3xl bg-[var(--color-surface)] p-3 ring-1 ring-[#12303A]/10">
               <SeasonalPhotoBadge seasonId={theme.id} />
               <div className="overflow-hidden rounded-2xl">
-                <img
-                  src="/images/photo-f59315584-1280.jpg"
-                  alt="Chuyên viên Spa đang sấy và chăm sóc lông cho cún cưng tại cửa hàng đầy ánh sáng"
-                  className="photo-zoom aspect-[4/3] w-full object-cover"
-                />
+                <picture className="block w-full">
+                  <source
+                    type="image/webp"
+                    srcSet="/images/photo-f59315584-500.webp 500w, /images/photo-f59315584-960.webp 960w, /images/photo-f59315584-1280.webp 1280w"
+                    sizes="(max-width: 1024px) 100vw, 42vw"
+                  />
+                  <img
+                    src="/images/photo-f59315584-960.jpg"
+                    srcSet="/images/photo-f59315584-500.jpg 500w, /images/photo-f59315584-960.jpg 960w, /images/photo-f59315584-1280.jpg 1280w"
+                    sizes="(max-width: 1024px) 100vw, 42vw"
+                    width={960}
+                    height={638}
+                    {...({ fetchpriority: 'high' } as Record<string, string>)}
+                    decoding="async"
+                    alt="Chuyên viên Spa đang sấy và chăm sóc lông cho cún cưng tại cửa hàng đầy ánh sáng"
+                    className="photo-zoom aspect-[4/3] w-full object-cover"
+                  />
+                </picture>
               </div>
               <div className="mt-3 flex items-center justify-between px-2 pb-1">
                 <span className="text-sm font-semibold text-[#12303A]">
@@ -409,8 +423,12 @@ export function HomePage() {
                     >
                       {product.thumbnailUrl ? (
                         <img
-                          src={product.thumbnailUrl}
+                          src={optimizeCloudinaryImageUrl(product.thumbnailUrl, 480) ?? product.thumbnailUrl}
                           alt={product.name}
+                          width={400}
+                          height={300}
+                          loading="lazy"
+                          decoding="async"
                           className="photo-zoom aspect-[4/3] w-full object-cover"
                         />
                       ) : (
@@ -450,7 +468,7 @@ export function HomePage() {
                           {product.allergenTags.slice(0, 3).map((tag) => (
                             <span
                               key={tag}
-                              className="rounded-full bg-[#FFF0EB] px-2 py-0.5 text-[10px] font-bold text-[var(--color-accent)]"
+                              className="rounded-full bg-[#FFF0EB] px-2 py-0.5 text-[10px] font-bold text-[#9A3412]"
                             >
                               {ALLERGEN_LABELS[tag] ?? tag}
                             </span>
@@ -590,11 +608,24 @@ export function HomePage() {
                   className="card-lift group overflow-hidden rounded-3xl border border-[#12303A]/10 bg-white"
                 >
                   <div className="overflow-hidden bg-[var(--color-surface-alt)]">
-                    <img
-                      src={item.image}
-                      alt={item.alt}
-                      className="photo-zoom aspect-[16/10] w-full object-cover"
-                    />
+                    <picture className="block w-full">
+                      <source
+                        type="image/webp"
+                        srcSet={`${item.imageBase}-500.webp 500w, ${item.imageBase}-960.webp 960w`}
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                      />
+                      <img
+                        src={`${item.imageBase}-960.jpg`}
+                        srcSet={`${item.imageBase}-500.jpg 500w, ${item.imageBase}-960.jpg 960w`}
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        width={960}
+                        height={600}
+                        loading="lazy"
+                        decoding="async"
+                        alt={item.alt}
+                        className="photo-zoom aspect-[16/10] w-full object-cover"
+                      />
+                    </picture>
                   </div>
                   <div className="p-6">
                     <span className="inline-flex rounded-full bg-[var(--color-badge)] px-2.5 py-0.5 font-mono text-xs font-bold text-[#12303A]">
@@ -702,11 +733,18 @@ export function HomePage() {
           <div className="grid gap-8 md:grid-cols-12">
             <div className="md:col-span-5">
               <div className="inline-flex items-center gap-3 rounded-2xl bg-white px-3.5 py-2">
-                <img
-                  src="/logo.png"
-                  alt="Logo Mochi Pet"
-                  className="h-10 w-10 scale-125 object-contain"
-                />
+                <picture className="h-10 w-10">
+                  <source srcSet="/logo-192.webp" type="image/webp" />
+                  <img
+                    src="/logo-192.png"
+                    alt="Logo Mochi Pet"
+                    width={40}
+                    height={40}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-10 w-10 scale-125 object-contain"
+                  />
+                </picture>
                 <span className="text-base font-bold text-[#12303A]">Mochi Pet</span>
               </div>
               <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/80">
@@ -781,13 +819,13 @@ export function HomePage() {
                   mochipet.support@gmail.com
                 </a>
               </p>
-              <p className="text-xs text-white/65">
+              <p className="text-xs text-white/85">
                 Thanh toán COD &amp; PayOS VietQR · Theo dõi giao hàng trực tiếp trên bản đồ · Hỗ trợ CSKH trực tuyến
               </p>
             </div>
           </div>
 
-          <div className="mt-10 border-t border-white/15 pt-6 text-xs text-white/65">
+          <div className="mt-10 border-t border-white/15 pt-6 text-xs text-white/85">
             © 2026 Mochi Pet. Chăm sóc thú cưng an toàn &amp; tận tâm.
           </div>
         </div>

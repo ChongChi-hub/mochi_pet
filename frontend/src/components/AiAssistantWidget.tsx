@@ -204,7 +204,7 @@ export function AiAssistantWidget() {
     <>
       <button
         type="button"
-        aria-label="Trợ lý AI Mochi Pet"
+        aria-label="Mochai — Trợ lý AI Mochi Pet"
         title="Trợ lý AI Mochi Pet"
         onClick={toggleWidget}
         className={`btn-press fixed right-5 ${buttonBottomClass} z-40 inline-flex h-12 items-center gap-2 rounded-full bg-[var(--color-accent)] px-4 text-xs font-bold text-white shadow-lg ring-4 ring-white hover:bg-[var(--color-accent-hover)]`}

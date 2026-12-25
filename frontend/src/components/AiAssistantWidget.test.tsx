@@ -70,7 +70,7 @@ describe('AiAssistantWidget', () => {
 
     renderAiWidget('/')
 
-    const toggleBtn = screen.getByRole('button', { name: 'Trợ lý AI Mochi Pet' })
+    const toggleBtn = screen.getByRole('button', { name: 'Mochai — Trợ lý AI Mochi Pet' })
     expect(toggleBtn.className).toContain('bottom-5')
     fireEvent.click(toggleBtn)
 
@@ -107,18 +107,18 @@ describe('AiAssistantWidget', () => {
     })
 
     const { unmount } = renderAiWidget('/products')
-    const toggleBtn = screen.getByRole('button', { name: 'Trợ lý AI Mochi Pet' })
+    const toggleBtn = screen.getByRole('button', { name: 'Mochai — Trợ lý AI Mochi Pet' })
     expect(toggleBtn.className).toContain('bottom-22')
     unmount()
 
     renderAiWidget('/admin/dashboard')
-    expect(screen.queryByRole('button', { name: 'Trợ lý AI Mochi Pet' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Mochai — Trợ lý AI Mochi Pet' })).toBeNull()
   })
 
   it('hides AI Assistant button on auth routes (/login, /register, /forgot-password)', () => {
     for (const path of ['/login', '/register', '/forgot-password', '/reset-password']) {
       const { unmount } = renderAiWidget(path)
-      expect(screen.queryByRole('button', { name: 'Trợ lý AI Mochi Pet' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Mochai — Trợ lý AI Mochi Pet' })).toBeNull()
       unmount()
     }
   })

@@ -10,11 +10,17 @@ export function BrandLogo({ to = '/' }: { to?: string }) {
       className="group relative inline-flex shrink-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
     >
       <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
-        <img
-          src="/logo.png"
-          alt="Logo Mochi Pet"
-          className="h-full w-full scale-[1.35] object-contain"
-        />
+        <picture className="h-full w-full">
+          <source srcSet="/logo-192.webp" type="image/webp" />
+          <img
+            src="/logo-192.png"
+            alt="Logo Mochi Pet"
+            width={44}
+            height={44}
+            decoding="async"
+            className="h-full w-full scale-[1.35] object-contain"
+          />
+        </picture>
         {theme.logoAccessory !== 'none' && (
           <span
             aria-hidden="true"
