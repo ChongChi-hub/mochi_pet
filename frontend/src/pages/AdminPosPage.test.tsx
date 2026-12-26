@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { adminCatalogApi } from '../lib/adminCatalogApi'
 import { branchApi } from '../lib/branchApi'
 import { catalogApi } from '../lib/catalogApi'
+import * as invoicePdf from '../lib/invoicePdf'
 import { orderApi } from '../lib/orderApi'
 import { voucherApi } from '../lib/voucherApi'
 import { useAuthStore } from '../stores/authStore'
@@ -295,5 +296,20 @@ describe('AdminPosPage', () => {
         }),
       )
     })
+
+    const printSpy = vi.spyOn(invoicePdf, 'printOrderInvoice').mockImplementation(() => {})
+    const pdfSpy = vi.spyOn(invoicePdf, 'downloadOrderInvoicePdf').mockImplementation(() => true)
+
+    fireEvent.click(await screen.findByRole('button', { name: /In hóa đơn/i }))
+    expect(printSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'ORD-20261224-POS3' }),
+      undefined,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Tải PDF/i }))
+    expect(pdfSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'ORD-20261224-POS3' }),
+      undefined,
+    )
   })
 })

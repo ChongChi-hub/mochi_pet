@@ -153,6 +153,26 @@ class ThemeIntegrationTest extends AbstractIntegrationTest {
         mockMvc.perform(get(PUBLIC_THEME))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.activeTheme").value("default"));
+
+        // Admin switches across all expanded holiday themes
+        for (String themeId : List.of(
+                "tet_nguyen_dan",
+                "hung_kings",
+                "national_day",
+                "mid_autumn",
+                "vietnam_culture"
+        )) {
+            mockMvc.perform(put(ADMIN_THEME)
+                            .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("activeTheme", themeId))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.activeTheme").value(themeId));
+
+            mockMvc.perform(get(PUBLIC_THEME))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.activeTheme").value(themeId));
+        }
     }
 
     @Test

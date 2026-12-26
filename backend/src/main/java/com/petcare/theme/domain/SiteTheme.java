@@ -9,8 +9,13 @@ import java.util.Optional;
  */
 public enum SiteTheme {
     DEFAULT("default"),
+    NEW_YEAR("new_year"),
+    TET_NGUYEN_DAN("tet_nguyen_dan"),
     CHRISTMAS("christmas"),
-    NEW_YEAR("new_year");
+    HUNG_KINGS("hung_kings"),
+    NATIONAL_DAY("national_day"),
+    MID_AUTUMN("mid_autumn"),
+    VIETNAM_CULTURE("vietnam_culture");
 
     private final String id;
 

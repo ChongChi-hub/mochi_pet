@@ -4,6 +4,8 @@ export const defaultTheme: SeasonalThemeConfig = {
   id: 'default',
   label: 'Mặc Định Quanh Năm',
   shortLabel: 'Mặc định',
+  calendarHint: 'Quanh năm',
+  previewEmoji: '☀️🐾',
   description:
     'Giao diện tiêu chuẩn thanh lịch của Mochi Pet với tông xanh ngọc – san hô dịu mắt, không hiệu ứng rơi và thanh điều hướng gọn nhẹ.',
   effect: 'none',

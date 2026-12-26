@@ -7,13 +7,16 @@ import {
   ClipboardList,
   CreditCard,
   Eye,
+  FileDown,
   MapPin,
+  Printer,
   Search,
   Store,
   X,
 } from 'lucide-react'
 import { AdminVietQrRefundBox } from '../components/AdminVietQrRefundBox'
 import { DeliveryFailureAlert } from '../components/DeliveryFailureAlert'
+import { downloadOrderInvoicePdf, printOrderInvoice } from '../lib/invoicePdf'
 import { orderApi } from '../lib/orderApi'
 import { paymentApi } from '../lib/paymentApi'
 import { useAuthStore } from '../stores/authStore'
@@ -439,13 +442,35 @@ export function AdminOrdersPage() {
             <h2 className="font-mono text-lg font-bold text-[#12303A]">
               Chi tiết đơn hàng #{selectedCode}
             </h2>
-            <button
-              type="button"
-              onClick={() => setSelectedCode(null)}
-              className="rounded-xl border border-[#12303A]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#12303A]"
-            >
-              Đóng chi tiết
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {detail && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => printOrderInvoice(detail)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    <span>In hóa đơn</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadOrderInvoicePdf(detail)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+                  >
+                    <FileDown className="h-3.5 w-3.5" />
+                    <span>Tải PDF</span>
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedCode(null)}
+                className="rounded-xl border border-[#12303A]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#12303A]"
+              >
+                Đóng chi tiết
+              </button>
+            </div>
           </div>
 
           {detailQuery.isLoading ? (

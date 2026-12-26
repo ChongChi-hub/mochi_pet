@@ -1,10 +1,42 @@
-export type SeasonId = 'default' | 'christmas' | 'new_year'
+export type SeasonId =
+  | 'default'
+  | 'new_year'
+  | 'tet_nguyen_dan'
+  | 'christmas'
+  | 'hung_kings'
+  | 'national_day'
+  | 'mid_autumn'
+  | 'vietnam_culture'
 
-export type SeasonalEffectType = 'none' | 'snow' | 'petals'
+export type SeasonalEffectType =
+  | 'none'
+  | 'snow'
+  | 'petals'
+  | 'countdown-fireworks'
+  | 'gold-embers'
+  | 'confetti-stars'
+  | 'lantern-glow'
+  | 'lotus-petals'
 
-export type SeasonalDecorationStyle = 'none' | 'garland-lights' | 'lanterns'
+export type SeasonalDecorationStyle =
+  | 'none'
+  | 'garland-lights'
+  | 'lanterns'
+  | 'countdown-bunting'
+  | 'hung-kings-flags'
+  | 'national-bunting'
+  | 'star-lanterns'
+  | 'lotus-conical'
 
-export type SeasonalLogoAccessory = 'none' | 'santa-hat' | 'new-year'
+export type SeasonalLogoAccessory =
+  | 'none'
+  | 'santa-hat'
+  | 'new-year'
+  | 'tet-blossom'
+  | 'hung-kings'
+  | 'national-day'
+  | 'mid-autumn'
+  | 'vietnam-culture'
 
 export interface SeasonalTokens {
   primary: string
@@ -25,6 +57,8 @@ export interface SeasonalThemeConfig {
   id: SeasonId
   label: string
   shortLabel: string
+  calendarHint: string
+  previewEmoji: string
   description: string
   dateWindow?: { start: string; end: string }
   effect: SeasonalEffectType

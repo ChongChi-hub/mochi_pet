@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { themeApi } from '../lib/themeApi'
+import { SEASON_LIST } from '../themes/registry'
 import { SeasonalProvider } from '../themes/SeasonalContext'
 import { AdminThemePage } from './AdminThemePage'
 
@@ -25,7 +26,7 @@ describe('AdminThemePage', () => {
     document.documentElement.removeAttribute('data-season')
   })
 
-  it('renders all 3 themes and switches active theme via API', async () => {
+  it('renders all 8 holiday/default themes and switches active theme via API', async () => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       writable: true,
@@ -41,36 +42,38 @@ describe('AdminThemePage', () => {
       updatedAt: null,
     })
     const updateSpy = vi.spyOn(themeApi, 'updateActiveTheme').mockResolvedValue({
-      activeTheme: 'new_year',
-      updatedAt: '2026-12-24T12:00:00Z',
+      activeTheme: 'hung_kings',
+      updatedAt: '2026-12-26T12:00:00Z',
     })
 
     renderAdminThemePage()
 
     expect(screen.getByText('Chủ đề & Không khí lễ hội')).toBeTruthy()
-    expect(screen.getByTestId('theme-card-default')).toBeTruthy()
-    expect(screen.getByTestId('theme-card-christmas')).toBeTruthy()
-    expect(screen.getByTestId('theme-card-new_year')).toBeTruthy()
+    for (const season of SEASON_LIST) {
+      expect(screen.getByTestId(`theme-card-${season.id}`)).toBeTruthy()
+    }
 
     await waitFor(() => {
       expect(document.documentElement.getAttribute('data-season')).toBe('christmas')
     })
 
-    const newYearCard = screen.getByTestId('theme-card-new_year')
-    const applyBtn = newYearCard.querySelector('button')
+    const hungKingsCard = screen.getByTestId('theme-card-hung_kings')
+    const applyBtn = hungKingsCard.querySelector('button')
     expect(applyBtn).toBeTruthy()
     fireEvent.click(applyBtn!)
 
     await waitFor(() => {
-      expect(updateSpy).toHaveBeenCalledWith('new_year')
+      expect(updateSpy).toHaveBeenCalledWith('hung_kings')
     })
 
     await waitFor(() => {
-      expect(document.documentElement.getAttribute('data-season')).toBe('new_year')
+      expect(document.documentElement.getAttribute('data-season')).toBe('hung_kings')
     })
 
     expect(
-      screen.getByText('Đã chuyển toàn bộ giao diện cửa hàng sang chủ đề "Năm Mới Rộn Ràng".'),
+      screen.getByText(
+        'Đã chuyển toàn bộ giao diện cửa hàng sang chủ đề "Giỗ Tổ Hùng Vương (10/3 ÂL)".',
+      ),
     ).toBeTruthy()
   })
 })

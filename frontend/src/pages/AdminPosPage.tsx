@@ -8,8 +8,10 @@ import {
   CheckCircle2,
   CreditCard,
   ExternalLink,
+  FileDown,
   Minus,
   Plus,
+  Printer,
   QrCode,
   Receipt,
   RefreshCw,
@@ -25,6 +27,11 @@ import { adminCatalogApi } from '../lib/adminCatalogApi'
 import { branchApi } from '../lib/branchApi'
 import { catalogApi } from '../lib/catalogApi'
 import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
+import {
+  downloadOrderInvoicePdf,
+  printOrderInvoice,
+  type InvoiceCashDetails,
+} from '../lib/invoicePdf'
 import { orderApi } from '../lib/orderApi'
 import { paymentApi } from '../lib/paymentApi'
 import { voucherApi } from '../lib/voucherApi'
@@ -96,6 +103,7 @@ export function AdminPosPage() {
 
   const [pendingTransfer, setPendingTransfer] = useState<PosCheckoutResponse | null>(null)
   const [completedReceipt, setCompletedReceipt] = useState<OrderDetailResponse | null>(null)
+  const [completedCashMeta, setCompletedCashMeta] = useState<InvoiceCashDetails | null>(null)
   const [actionMsg, setActionMsg] = useState<string | null>(null)
   const [actionErr, setActionErr] = useState<string | null>(null)
 
@@ -227,6 +235,11 @@ export function AdminPosPage() {
         note: note.trim() || undefined,
       }),
     onSuccess: (res) => {
+      const paidCashSnapshot: InvoiceCashDetails | null =
+        paymentMethod === 'CASH' && cashReceivedAmount > 0
+          ? { cashReceived: cashReceivedAmount, changeAmount: Math.max(0, changeAmount) }
+          : null
+
       invalidatePosQueries()
       setActionErr(null)
       setCartLines([])
@@ -240,12 +253,14 @@ export function AdminPosPage() {
 
       if (res.order.status === 'COMPLETED') {
         setPendingTransfer(null)
+        setCompletedCashMeta(paidCashSnapshot)
         setCompletedReceipt(res.order)
         setActionMsg(
           `Đã hoàn tất đơn bán tại quầy ${res.order.code} (${PAYMENT_METHOD_LABELS[res.order.paymentMethod]} · ${formatVnd(res.order.total)}).`,
         )
       } else {
         setCompletedReceipt(null)
+        setCompletedCashMeta(null)
         setPendingTransfer(res)
         setActionMsg(
           `Đã tạo đơn chờ chuyển khoản ${res.order.code}. Vui lòng cho khách quét mã hoặc xác nhận sau khi nhận được tiền.`,
@@ -561,13 +576,36 @@ export function AdminPosPage() {
                 Hóa đơn <span className="font-mono">{completedReceipt.code}</span> đã hoàn tất
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => setCompletedReceipt(null)}
-              className="rounded-xl border border-[#047857]/25 bg-white px-3 py-1.5 text-xs font-semibold text-[#047857]"
-            >
-              Đóng biên nhận
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => printOrderInvoice(completedReceipt, completedCashMeta ?? undefined)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#047857] px-3.5 text-xs font-semibold text-white hover:bg-[#065F46]"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>In hóa đơn</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadOrderInvoicePdf(completedReceipt, completedCashMeta ?? undefined)
+                }
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#047857]/35 bg-white px-3.5 text-xs font-semibold text-[#047857] hover:bg-[#D1FAE5]"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                <span>Tải PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCompletedReceipt(null)
+                  setCompletedCashMeta(null)
+                }}
+                className="rounded-xl border border-[#047857]/25 bg-white px-3 py-1.5 text-xs font-semibold text-[#047857]"
+              >
+                Đóng biên nhận
+              </button>
+            </div>
           </div>
           <div className="grid gap-3 rounded-2xl bg-white p-4 text-xs sm:grid-cols-3">
             <div>
@@ -587,6 +625,36 @@ export function AdminPosPage() {
               <strong className="text-[#047857]">{formatVnd(completedReceipt.total)}</strong>
             </div>
           </div>
+          {completedReceipt.items.length > 0 && (
+            <div className="rounded-2xl bg-white p-4 text-xs space-y-2">
+              <p className="font-bold text-[#12303A]">Chi tiết mặt hàng ({completedReceipt.items.length})</p>
+              <div className="divide-y divide-[#12303A]/8">
+                {completedReceipt.items.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between gap-2 py-1.5">
+                    <span className="text-[#12303A]">
+                      {item.productName} ({item.variantName}) × <strong>{item.quantity}</strong>
+                    </span>
+                    <span className="font-semibold text-[#12303A]">
+                      {formatVnd(item.lineTotal)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              {completedCashMeta?.cashReceived ? (
+                <div className="flex flex-wrap justify-between gap-2 border-t border-[#12303A]/10 pt-2 text-[#4A636C]">
+                  <span>
+                    Khách đưa: <strong className="text-[#12303A]">{formatVnd(completedCashMeta.cashReceived)}</strong>
+                  </span>
+                  <span>
+                    Tiền thối lại:{' '}
+                    <strong className="text-[#047857]">
+                      {formatVnd(completedCashMeta.changeAmount ?? 0)}
+                    </strong>
+                  </span>
+                </div>
+              ) : null}
+            </div>
+          )}
         </section>
       )}
 

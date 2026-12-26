@@ -48,7 +48,7 @@ public class SiteThemeService {
         SiteTheme selected = SiteTheme.fromId(request.activeTheme())
                 .orElseThrow(() -> new AppException(
                         ErrorCode.VALIDATION_ERROR,
-                        "Chủ đề giao diện không hợp lệ. Vui lòng chọn Mặc định, Giáng Sinh hoặc Năm Mới."
+                        "Chủ đề giao diện không hợp lệ. Vui lòng chọn một trong các chủ đề hỗ trợ của hệ thống."
                 ));
 
         SiteSetting setting = siteSettingRepository.findById(ACTIVE_THEME_KEY)

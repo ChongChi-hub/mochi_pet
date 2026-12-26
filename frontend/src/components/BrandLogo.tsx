@@ -1,8 +1,21 @@
 import { Link } from 'react-router-dom'
 import { useSeasonalTheme } from '../themes/SeasonalContext'
+import type { SeasonalLogoAccessory } from '../themes/types'
+
+const ACCESSORY_SYMBOLS: Record<Exclude<SeasonalLogoAccessory, 'none'>, string> = {
+  'santa-hat': '❄',
+  'new-year': '✨',
+  'tet-blossom': '✿',
+  'hung-kings': '✦',
+  'national-day': '★',
+  'mid-autumn': '☾',
+  'vietnam-culture': '✿',
+}
 
 export function BrandLogo({ to = '/' }: { to?: string }) {
   const { theme } = useSeasonalTheme()
+  const accessory =
+    theme.logoAccessory !== 'none' ? ACCESSORY_SYMBOLS[theme.logoAccessory] : null
 
   return (
     <Link
@@ -21,13 +34,13 @@ export function BrandLogo({ to = '/' }: { to?: string }) {
             className="h-full w-full scale-[1.35] object-contain"
           />
         </picture>
-        {theme.logoAccessory !== 'none' && (
+        {accessory && (
           <span
             aria-hidden="true"
             title={theme.label}
             className="absolute -top-0.5 -right-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[var(--color-accent)] text-[9px] font-bold text-white shadow-sm ring-2 ring-white"
           >
-            {theme.logoAccessory === 'new-year' ? '✿' : '❄'}
+            {accessory}
           </span>
         )}
       </div>
