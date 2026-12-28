@@ -26,9 +26,11 @@
         heroPreload.rel = 'preload'
         heroPreload.as = 'image'
         heroPreload.type = 'image/webp'
-        heroPreload.imagesrcset =
+        heroPreload.setAttribute(
+          'imagesrcset',
           '/images/photo-f59315584-500.webp 500w, /images/photo-f59315584-640.webp 640w, /images/photo-f59315584-960.webp 960w, /images/photo-f59315584-1280.webp 1280w'
-        heroPreload.imagesizes = '(max-width: 1024px) 100vw, 480px'
+        )
+        heroPreload.setAttribute('imagesizes', '(max-width: 1024px) 100vw, 480px')
         heroPreload.setAttribute('fetchpriority', 'high')
         document.head.appendChild(heroPreload)
       }
