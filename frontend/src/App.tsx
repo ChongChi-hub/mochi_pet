@@ -8,107 +8,107 @@ import { WebSocketProvider } from './contexts/WebSocketContext'
 import { getDefaultHomeForRole } from './lib/routeAccess'
 import { applyPrivateRouteMeta } from './lib/seo'
 import { useAuthStore } from './stores/authStore'
-import { HomePage } from './pages/HomePage'
-import { ProductDetailPage } from './pages/ProductDetailPage'
+import { HomePage } from './pages/public/HomePage'
+import { ProductDetailPage } from './pages/public/ProductDetailPage'
 
 const SupportWidget = lazy(() =>
   import('./components/SupportWidget').then((m) => ({ default: m.SupportWidget })),
 )
 const AdminBookingsPage = lazy(() =>
-  import('./pages/AdminBookingsPage').then((m) => ({ default: m.AdminBookingsPage })),
+  import('./pages/admin/AdminBookingsPage').then((m) => ({ default: m.AdminBookingsPage })),
 )
 const AdminBranchesPage = lazy(() =>
-  import('./pages/AdminBranchesPage').then((m) => ({ default: m.AdminBranchesPage })),
+  import('./pages/admin/AdminBranchesPage').then((m) => ({ default: m.AdminBranchesPage })),
 )
 const AdminCatalogPage = lazy(() =>
-  import('./pages/AdminCatalogPage').then((m) => ({ default: m.AdminCatalogPage })),
+  import('./pages/admin/AdminCatalogPage').then((m) => ({ default: m.AdminCatalogPage })),
 )
 const AdminDashboardPage = lazy(() =>
-  import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
+  import('./pages/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
 )
 const AdminInventoryPage = lazy(() =>
-  import('./pages/AdminInventoryPage').then((m) => ({ default: m.AdminInventoryPage })),
+  import('./pages/admin/AdminInventoryPage').then((m) => ({ default: m.AdminInventoryPage })),
 )
 const AdminOrdersPage = lazy(() =>
-  import('./pages/AdminOrdersPage').then((m) => ({ default: m.AdminOrdersPage })),
+  import('./pages/admin/AdminOrdersPage').then((m) => ({ default: m.AdminOrdersPage })),
 )
 const AdminPosPage = lazy(() =>
-  import('./pages/AdminPosPage').then((m) => ({ default: m.AdminPosPage })),
+  import('./pages/admin/AdminPosPage').then((m) => ({ default: m.AdminPosPage })),
 )
 const AdminReviewsPage = lazy(() =>
-  import('./pages/AdminReviewsPage').then((m) => ({ default: m.AdminReviewsPage })),
+  import('./pages/admin/AdminReviewsPage').then((m) => ({ default: m.AdminReviewsPage })),
 )
 const AdminServicesPage = lazy(() =>
-  import('./pages/AdminServicesPage').then((m) => ({ default: m.AdminServicesPage })),
+  import('./pages/admin/AdminServicesPage').then((m) => ({ default: m.AdminServicesPage })),
 )
 const AdminSupportPage = lazy(() =>
-  import('./pages/AdminSupportPage').then((m) => ({ default: m.AdminSupportPage })),
+  import('./pages/admin/AdminSupportPage').then((m) => ({ default: m.AdminSupportPage })),
 )
 const AdminThemePage = lazy(() =>
-  import('./pages/AdminThemePage').then((m) => ({ default: m.AdminThemePage })),
+  import('./pages/admin/AdminThemePage').then((m) => ({ default: m.AdminThemePage })),
 )
 const AdminUsersPage = lazy(() =>
-  import('./pages/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })),
+  import('./pages/admin/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })),
 )
 const AdminVouchersPage = lazy(() =>
-  import('./pages/AdminVouchersPage').then((m) => ({ default: m.AdminVouchersPage })),
+  import('./pages/admin/AdminVouchersPage').then((m) => ({ default: m.AdminVouchersPage })),
 )
 const BookingDetailPage = lazy(() =>
-  import('./pages/BookingDetailPage').then((m) => ({ default: m.BookingDetailPage })),
+  import('./pages/customer/BookingDetailPage').then((m) => ({ default: m.BookingDetailPage })),
 )
 const BookingsPage = lazy(() =>
-  import('./pages/BookingsPage').then((m) => ({ default: m.BookingsPage })),
+  import('./pages/customer/BookingsPage').then((m) => ({ default: m.BookingsPage })),
 )
 const BookSpaPage = lazy(() =>
-  import('./pages/BookSpaPage').then((m) => ({ default: m.BookSpaPage })),
+  import('./pages/customer/BookSpaPage').then((m) => ({ default: m.BookSpaPage })),
 )
 const CartPage = lazy(() =>
-  import('./pages/CartPage').then((m) => ({ default: m.CartPage })),
+  import('./pages/customer/CartPage').then((m) => ({ default: m.CartPage })),
 )
 const CatalogPage = lazy(() =>
-  import('./pages/CatalogPage').then((m) => ({ default: m.CatalogPage })),
+  import('./pages/public/CatalogPage').then((m) => ({ default: m.CatalogPage })),
 )
 const CheckoutPage = lazy(() =>
-  import('./pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage })),
+  import('./pages/customer/CheckoutPage').then((m) => ({ default: m.CheckoutPage })),
 )
 const ForgotPasswordPage = lazy(() =>
-  import('./pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })),
+  import('./pages/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })),
 )
 const LoginPage = lazy(() =>
-  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })),
+  import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
 )
 const OrderDetailPage = lazy(() =>
-  import('./pages/OrderDetailPage').then((m) => ({ default: m.OrderDetailPage })),
+  import('./pages/customer/OrderDetailPage').then((m) => ({ default: m.OrderDetailPage })),
 )
 const OrdersPage = lazy(() =>
-  import('./pages/OrdersPage').then((m) => ({ default: m.OrdersPage })),
+  import('./pages/customer/OrdersPage').then((m) => ({ default: m.OrdersPage })),
 )
 const PayosReturnPage = lazy(() =>
-  import('./pages/PayosReturnPage').then((m) => ({ default: m.PayosReturnPage })),
+  import('./pages/customer/PayosReturnPage').then((m) => ({ default: m.PayosReturnPage })),
 )
 const PetDetailPage = lazy(() =>
-  import('./pages/PetDetailPage').then((m) => ({ default: m.PetDetailPage })),
+  import('./pages/customer/PetDetailPage').then((m) => ({ default: m.PetDetailPage })),
 )
 const PetsPage = lazy(() =>
-  import('./pages/PetsPage').then((m) => ({ default: m.PetsPage })),
+  import('./pages/customer/PetsPage').then((m) => ({ default: m.PetsPage })),
 )
 const ProfilePage = lazy(() =>
-  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+  import('./pages/customer/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 )
 const RegisterPage = lazy(() =>
-  import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage })),
+  import('./pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })),
 )
 const ResetPasswordPage = lazy(() =>
-  import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })),
+  import('./pages/auth/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })),
 )
 const ServicesPage = lazy(() =>
-  import('./pages/ServicesPage').then((m) => ({ default: m.ServicesPage })),
+  import('./pages/public/ServicesPage').then((m) => ({ default: m.ServicesPage })),
 )
 const ShipperOrdersPage = lazy(() =>
-  import('./pages/ShipperOrdersPage').then((m) => ({ default: m.ShipperOrdersPage })),
+  import('./pages/staff/ShipperOrdersPage').then((m) => ({ default: m.ShipperOrdersPage })),
 )
 const StaffBookingsPage = lazy(() =>
-  import('./pages/StaffBookingsPage').then((m) => ({ default: m.StaffBookingsPage })),
+  import('./pages/staff/StaffBookingsPage').then((m) => ({ default: m.StaffBookingsPage })),
 )
 
 function RouteLoadingFallback() {
