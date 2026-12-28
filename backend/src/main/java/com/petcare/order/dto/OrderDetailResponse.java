@@ -1,15 +1,14 @@
 package com.petcare.order.dto;
 
 import com.petcare.branch.domain.StoreBranch;
+import com.petcare.common.domain.MembershipTier;
+import com.petcare.common.domain.OrderChannel;
+import com.petcare.common.domain.OrderPaymentStatus;
+import com.petcare.common.domain.OrderStatus;
+import com.petcare.common.domain.PaymentMethod;
+import com.petcare.common.dto.RefundBankInfoResponse;
+import com.petcare.common.port.PaymentPort.PaymentSnapshot;
 import com.petcare.order.domain.Order;
-import com.petcare.order.domain.OrderChannel;
-import com.petcare.order.domain.OrderPaymentStatus;
-import com.petcare.order.domain.OrderStatus;
-import com.petcare.order.domain.PaymentMethod;
-import com.petcare.payment.domain.Payment;
-import com.petcare.payment.dto.RefundBankInfoResponse;
-import com.petcare.user.domain.MembershipTier;
-import com.petcare.user.domain.User;
 import java.time.Instant;
 import java.util.List;
 
@@ -369,10 +368,9 @@ public record OrderDetailResponse(
     public static OrderDetailResponse from(
             Order order,
             List<OrderItemResponse> items,
-            Payment latestPayment,
+            PaymentSnapshot latestPayment,
             boolean canCancel
     ) {
-        User shipper = order.getShipper();
         StoreBranch branch = order.getBranch();
         return new OrderDetailResponse(
                 order.getId(),
@@ -389,17 +387,17 @@ public record OrderDetailResponse(
                 order.getShippingAddress(),
                 order.getNote(),
                 canCancel,
-                latestPayment != null ? latestPayment.getId() : null,
-                latestPayment != null ? latestPayment.getTxnRef() : null,
-                latestPayment != null ? latestPayment.getStatus().name() : null,
+                latestPayment != null ? latestPayment.id() : null,
+                latestPayment != null ? latestPayment.txnRef() : null,
+                latestPayment != null ? latestPayment.status().name() : null,
                 items,
                 order.getCreatedAt(),
                 order.getUpdatedAt(),
-                RefundBankInfoResponse.from(latestPayment),
-                latestPayment != null ? latestPayment.getRefundedAt() : null,
-                shipper != null ? shipper.getId() : null,
-                shipper != null ? shipper.getFullName() : null,
-                shipper != null ? shipper.getPhone() : null,
+                latestPayment != null ? latestPayment.refundBankInfo() : null,
+                latestPayment != null ? latestPayment.refundedAt() : null,
+                order.getShipperId(),
+                order.getShipperName(),
+                order.getShipperPhone(),
                 order.getShipperAssignedAt(),
                 order.getDeliveredAt(),
                 order.getDeliveryFailureReason(),

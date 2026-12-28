@@ -1,6 +1,6 @@
 package com.petcare.booking.controller;
 
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingStatus;
 import com.petcare.booking.dto.BookingDetailResponse;
 import com.petcare.booking.dto.BookingProgressResponse;
 import com.petcare.booking.dto.BookingSummaryResponse;
@@ -10,7 +10,7 @@ import com.petcare.booking.service.BookingService;
 import com.petcare.common.api.ApiMeta;
 import com.petcare.common.api.ApiResponse;
 import com.petcare.common.security.AuthPrincipal;
-import com.petcare.payment.dto.RefundBankInfoRequest;
+import com.petcare.common.dto.RefundBankInfoRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.data.domain.Page;

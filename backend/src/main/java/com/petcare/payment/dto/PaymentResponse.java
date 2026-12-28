@@ -1,11 +1,11 @@
 package com.petcare.payment.dto;
 
-import com.petcare.booking.domain.Booking;
-import com.petcare.order.domain.Order;
+import com.petcare.common.domain.PaymentProvider;
+import com.petcare.common.domain.PaymentStatus;
+import com.petcare.common.domain.PaymentType;
+import com.petcare.common.dto.RefundBankInfoResponse;
 import com.petcare.payment.domain.Payment;
-import com.petcare.payment.domain.PaymentProvider;
-import com.petcare.payment.domain.PaymentStatus;
-import com.petcare.payment.domain.PaymentType;
+import com.petcare.payment.service.PaymentRefundSupport;
 import java.time.Instant;
 
 /**
@@ -28,14 +28,12 @@ public record PaymentResponse(
         Instant refundedAt
 ) {
     public static PaymentResponse from(Payment payment) {
-        Order order = payment.getOrder();
-        Booking booking = payment.getBooking();
         return new PaymentResponse(
                 payment.getId(),
-                order != null ? order.getId() : null,
-                order != null ? order.getCode() : null,
-                booking != null ? booking.getId() : null,
-                booking != null ? booking.getCode() : null,
+                payment.getOrderId(),
+                payment.getOrderCode(),
+                payment.getBookingId(),
+                payment.getBookingCode(),
                 payment.getPaymentType(),
                 payment.getProvider(),
                 payment.getTxnRef(),
@@ -43,7 +41,7 @@ public record PaymentResponse(
                 payment.getStatus(),
                 payment.getPaidAt(),
                 payment.getCreatedAt(),
-                RefundBankInfoResponse.from(payment),
+                PaymentRefundSupport.toRefundBankInfo(payment),
                 payment.getRefundedAt()
         );
     }

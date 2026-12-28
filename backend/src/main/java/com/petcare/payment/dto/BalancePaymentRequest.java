@@ -1,6 +1,6 @@
 package com.petcare.payment.dto;
 
-import com.petcare.payment.domain.PaymentProvider;
+import com.petcare.common.domain.PaymentProvider;
 import jakarta.validation.constraints.NotNull;
 
 /**

@@ -3,16 +3,16 @@ package com.petcare.user.service;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.common.validation.InputValidationSupport;
-import com.petcare.notification.event.BookingNotificationEvent;
-import com.petcare.notification.event.OrderNotificationEvent;
-import com.petcare.user.domain.MembershipSourceType;
-import com.petcare.user.domain.MembershipTier;
+import com.petcare.common.event.BookingNotificationEvent;
+import com.petcare.common.event.OrderNotificationEvent;
+import com.petcare.common.domain.MembershipSourceType;
+import com.petcare.common.domain.MembershipTier;
 import com.petcare.user.domain.MembershipTransaction;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
+import com.petcare.common.dto.PosCustomerLookupResponse;
 import com.petcare.user.dto.MembershipSummaryResponse;
-import com.petcare.user.dto.PosCustomerLookupResponse;
 import com.petcare.user.repository.MembershipTransactionRepository;
 import com.petcare.user.repository.UserRepository;
 import java.util.Arrays;
@@ -168,7 +168,19 @@ public class MembershipService {
                         PageRequest.of(0, 8)
                 )
                 .stream()
-                .map(PosCustomerLookupResponse::from)
+                .map(user -> {
+                    MembershipTier tier = user.getMembershipTier();
+                    return new PosCustomerLookupResponse(
+                            user.getId(),
+                            user.getFullName(),
+                            user.getPhone(),
+                            user.getEmail(),
+                            tier,
+                            tier.getLabelVi(),
+                            tier.getDiscountPercent(),
+                            user.getTotalSpent()
+                    );
+                })
                 .toList();
     }
 

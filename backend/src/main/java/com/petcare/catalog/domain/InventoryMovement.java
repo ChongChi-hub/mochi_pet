@@ -1,6 +1,5 @@
 package com.petcare.catalog.domain;
 
-import com.petcare.user.domain.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -43,9 +42,8 @@ public class InventoryMovement {
     @Column(columnDefinition = "TEXT")
     private String note;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "created_by")
-    private User createdBy;
+    @Column(name = "created_by")
+    private Long createdByUserId;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -101,12 +99,12 @@ public class InventoryMovement {
         this.note = note;
     }
 
-    public User getCreatedBy() {
-        return createdBy;
+    public Long getCreatedByUserId() {
+        return createdByUserId;
     }
 
-    public void setCreatedBy(User createdBy) {
-        this.createdBy = createdBy;
+    public void setCreatedByUserId(Long createdByUserId) {
+        this.createdByUserId = createdByUserId;
     }
 
     public Instant getCreatedAt() {

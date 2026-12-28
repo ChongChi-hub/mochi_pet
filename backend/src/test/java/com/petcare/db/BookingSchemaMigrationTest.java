@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.petcare.booking.domain.Booking;
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingStatus;
 import com.petcare.booking.domain.PriceRuleSpecies;
 import com.petcare.booking.domain.ServiceItem;
 import com.petcare.booking.domain.ServicePriceRule;
@@ -16,18 +16,18 @@ import com.petcare.booking.repository.ServicePriceRuleRepository;
 import com.petcare.booking.repository.StaffShiftRepository;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.payment.domain.Payment;
-import com.petcare.payment.domain.PaymentProvider;
-import com.petcare.payment.domain.PaymentStatus;
-import com.petcare.payment.domain.PaymentType;
+import com.petcare.common.domain.PaymentProvider;
+import com.petcare.common.domain.PaymentStatus;
+import com.petcare.common.domain.PaymentType;
 import com.petcare.payment.dto.PaymentResponse;
 import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.pet.domain.Pet;
-import com.petcare.pet.domain.PetSpecies;
+import com.petcare.common.domain.PetSpecies;
 import com.petcare.pet.repository.PetRepository;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
@@ -205,7 +205,7 @@ class BookingSchemaMigrationTest extends AbstractIntegrationTest {
         ServiceItem service = serviceItemRepository.findByIsActiveTrueOrderByIdAsc().getFirst();
 
         StaffShift shift = new StaffShift();
-        shift.setStaff(groomer);
+        shift.setStaffId(groomer.getId());
         shift.setDayOfWeek((short) 1);
         shift.setStartTime(LocalTime.of(9, 0));
         shift.setEndTime(LocalTime.of(18, 0));
@@ -216,10 +216,17 @@ class BookingSchemaMigrationTest extends AbstractIntegrationTest {
 
         Booking booking = new Booking();
         booking.setCode("BK-TEST-001");
-        booking.setCustomer(customer);
-        booking.setPet(pet);
+        booking.setCustomerId(customer.getId());
+        booking.setCustomerName(customer.getFullName());
+        booking.setCustomerPhone(customer.getPhone());
+        booking.setPetId(pet.getId());
+        booking.setPetName(pet.getName());
+        booking.setPetSpecies(pet.getSpecies());
+        booking.setPetWeightKg(pet.getWeightKg());
         booking.setService(service);
-        booking.setGroomer(groomer);
+        booking.setGroomerId(groomer.getId());
+        booking.setGroomerName(groomer.getFullName());
+        booking.setGroomerEmail(groomer.getEmail());
         booking.setStartTime(start);
         booking.setEndTime(end);
         booking.setStatus(BookingStatus.CONFIRMED);
@@ -230,7 +237,9 @@ class BookingSchemaMigrationTest extends AbstractIntegrationTest {
         booking = bookingRepository.saveAndFlush(booking);
 
         Payment deposit = new Payment();
-        deposit.setBooking(booking);
+        deposit.setBookingId(booking.getId());
+        deposit.setBookingCode(booking.getCode());
+        deposit.setUserId(customer.getId());
         deposit.setPaymentType(PaymentType.BOOKING_DEPOSIT);
         deposit.setProvider(PaymentProvider.PAYOS);
         deposit.setTxnRef("BK-DEP-001");
@@ -240,7 +249,9 @@ class BookingSchemaMigrationTest extends AbstractIntegrationTest {
         deposit = paymentRepository.saveAndFlush(deposit);
 
         Payment pendingBalance = new Payment();
-        pendingBalance.setBooking(booking);
+        pendingBalance.setBookingId(booking.getId());
+        pendingBalance.setBookingCode(booking.getCode());
+        pendingBalance.setUserId(customer.getId());
         pendingBalance.setPaymentType(PaymentType.BOOKING_BALANCE);
         pendingBalance.setProvider(PaymentProvider.PAYOS);
         pendingBalance.setTxnRef("BK-BAL-PENDING");
@@ -250,7 +261,7 @@ class BookingSchemaMigrationTest extends AbstractIntegrationTest {
 
         entityManager.clear();
 
-        assertThat(staffShiftRepository.findByDayOfWeekAndStaffStatusOrderByStaffIdAsc((short) 1, UserStatus.ACTIVE))
+        assertThat(staffShiftRepository.findByDayOfWeekAndStaffIdInOrderByStaffIdAsc((short) 1, List.of(groomer.getId())))
                 .extracting(StaffShift::getId)
                 .contains(shift.getId());
 

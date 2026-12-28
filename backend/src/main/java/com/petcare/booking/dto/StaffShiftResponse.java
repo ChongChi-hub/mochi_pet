@@ -16,7 +16,7 @@ public record StaffShiftResponse(
     public static StaffShiftResponse from(StaffShift shift) {
         return new StaffShiftResponse(
                 shift.getId(),
-                shift.getStaff().getId(),
+                shift.getStaffId(),
                 shift.getDayOfWeek().intValue(),
                 shift.getStartTime(),
                 shift.getEndTime()

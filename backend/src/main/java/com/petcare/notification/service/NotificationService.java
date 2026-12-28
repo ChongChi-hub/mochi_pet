@@ -1,25 +1,25 @@
 package com.petcare.notification.service;
 
-import com.petcare.booking.domain.BookingProgressStep;
+import com.petcare.common.domain.BookingProgressStep;
+import com.petcare.common.domain.NotificationType;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
+import com.petcare.common.event.AdminRefundRequestedEvent;
+import com.petcare.common.event.BookingNotificationEvent;
+import com.petcare.common.event.BookingProgressEvent;
+import com.petcare.common.event.DeliveryFailedAlertEvent;
+import com.petcare.common.event.OrderNotificationEvent;
+import com.petcare.common.event.ReminderNotificationEvent;
+import com.petcare.common.event.ShipperOrderReadyEvent;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.IdentityPort.UserSnapshot;
 import com.petcare.notification.domain.Notification;
-import com.petcare.notification.domain.NotificationType;
 import com.petcare.notification.dto.NotificationResponse;
 import com.petcare.notification.dto.UnreadCountResponse;
-import com.petcare.notification.event.AdminRefundRequestedEvent;
-import com.petcare.notification.event.BookingNotificationEvent;
-import com.petcare.notification.event.BookingProgressEvent;
-import com.petcare.notification.event.DeliveryFailedAlertEvent;
 import com.petcare.notification.event.NotificationPushEvent;
-import com.petcare.notification.event.OrderNotificationEvent;
-import com.petcare.notification.event.ReminderNotificationEvent;
-import com.petcare.notification.event.ShipperOrderReadyEvent;
 import com.petcare.notification.repository.NotificationRepository;
-import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
-import com.petcare.user.repository.UserRepository;
 import java.util.EnumSet;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
@@ -39,16 +39,16 @@ public class NotificationService {
     private static final int MAX_PAGE_SIZE = 50;
 
     private final NotificationRepository notificationRepository;
-    private final UserRepository userRepository;
+    private final IdentityPort identityPort;
     private final ApplicationEventPublisher eventPublisher;
 
     public NotificationService(
             NotificationRepository notificationRepository,
-            UserRepository userRepository,
+            IdentityPort identityPort,
             ApplicationEventPublisher eventPublisher
     ) {
         this.notificationRepository = notificationRepository;
-        this.userRepository = userRepository;
+        this.identityPort = identityPort;
         this.eventPublisher = eventPublisher;
     }
 
@@ -115,7 +115,7 @@ public class NotificationService {
     ) {
         requireUserId(userId);
         Notification notification = new Notification();
-        notification.setUser(userRepository.getReferenceById(userId));
+        notification.setUserId(userId);
         notification.setType(type);
         notification.setTitle(title);
         notification.setContent(content);
@@ -157,9 +157,9 @@ public class NotificationService {
      */
     @EventListener
     public void onAdminRefundRequested(AdminRefundRequestedEvent event) {
-        List<User> activeAdmins = userRepository.findByRoleAndStatus(UserRole.ADMIN, UserStatus.ACTIVE);
-        for (User admin : activeAdmins) {
-            createNotification(admin.getId(), event.type(), event.title(), event.content(), event.link());
+        List<UserSnapshot> activeAdmins = identityPort.findUsersByRoleAndStatus(UserRole.ADMIN, UserStatus.ACTIVE);
+        for (UserSnapshot admin : activeAdmins) {
+            createNotification(admin.id(), event.type(), event.title(), event.content(), event.link());
         }
     }
 
@@ -168,9 +168,9 @@ public class NotificationService {
      */
     @EventListener
     public void onShipperOrderReady(ShipperOrderReadyEvent event) {
-        List<User> activeShippers = userRepository.findByRoleAndStatus(UserRole.SHIPPER, UserStatus.ACTIVE);
-        for (User shipper : activeShippers) {
-            createNotification(shipper.getId(), NotificationType.ORDER, event.title(), event.content(), event.link());
+        List<UserSnapshot> activeShippers = identityPort.findUsersByRoleAndStatus(UserRole.SHIPPER, UserStatus.ACTIVE);
+        for (UserSnapshot shipper : activeShippers) {
+            createNotification(shipper.id(), NotificationType.ORDER, event.title(), event.content(), event.link());
         }
     }
 
@@ -179,16 +179,16 @@ public class NotificationService {
      */
     @EventListener
     public void onDeliveryFailedAlert(DeliveryFailedAlertEvent event) {
-        List<User> recipients = userRepository.findByRoleInAndStatus(
+        List<UserSnapshot> recipients = identityPort.findUsersByRolesAndStatus(
                 EnumSet.of(UserRole.ADMIN, UserRole.SALES),
                 UserStatus.ACTIVE
         );
         String content = "Shipper báo đơn hàng " + event.orderCode()
                 + " giao không thành công: " + event.reason() + ".";
         String link = "/admin/orders?code=" + event.orderCode();
-        for (User recipient : recipients) {
+        for (UserSnapshot recipient : recipients) {
             createNotification(
-                    recipient.getId(),
+                    recipient.id(),
                     NotificationType.ORDER,
                     "Đơn hàng giao không thành công",
                     content,

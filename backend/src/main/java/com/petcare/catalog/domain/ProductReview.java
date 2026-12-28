@@ -1,6 +1,5 @@
 package com.petcare.catalog.domain;
 
-import com.petcare.user.domain.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -29,9 +28,11 @@ public class ProductReview {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "customer_id", nullable = false)
-    private User customer;
+    @Column(name = "customer_id", nullable = false)
+    private Long customerId;
+
+    @Column(name = "author_name", nullable = false, length = 150)
+    private String authorName = "Khách hàng";
 
     @Column(nullable = false)
     private Short rating;
@@ -48,9 +49,8 @@ public class ProductReview {
     @Column(name = "admin_replied_at")
     private Instant adminRepliedAt;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "admin_replied_by")
-    private User adminRepliedBy;
+    @Column(name = "admin_replied_by")
+    private Long adminRepliedById;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -84,12 +84,20 @@ public class ProductReview {
         this.product = product;
     }
 
-    public User getCustomer() {
-        return customer;
+    public Long getCustomerId() {
+        return customerId;
     }
 
-    public void setCustomer(User customer) {
-        this.customer = customer;
+    public void setCustomerId(Long customerId) {
+        this.customerId = customerId;
+    }
+
+    public String getAuthorName() {
+        return authorName;
+    }
+
+    public void setAuthorName(String authorName) {
+        this.authorName = authorName;
     }
 
     public Short getRating() {
@@ -132,12 +140,12 @@ public class ProductReview {
         this.adminRepliedAt = adminRepliedAt;
     }
 
-    public User getAdminRepliedBy() {
-        return adminRepliedBy;
+    public Long getAdminRepliedById() {
+        return adminRepliedById;
     }
 
-    public void setAdminRepliedBy(User adminRepliedBy) {
-        this.adminRepliedBy = adminRepliedBy;
+    public void setAdminRepliedById(Long adminRepliedById) {
+        this.adminRepliedById = adminRepliedById;
     }
 
     public Instant getCreatedAt() {

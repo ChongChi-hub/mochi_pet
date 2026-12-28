@@ -11,15 +11,14 @@ import com.petcare.booking.dto.GroomerOptionResponse;
 import com.petcare.booking.repository.BookingRepository;
 import com.petcare.booking.repository.ServicePriceRuleRepository;
 import com.petcare.booking.repository.StaffShiftRepository;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.IdentityPort.PetSnapshot;
+import com.petcare.common.port.IdentityPort.UserSnapshot;
 import com.petcare.common.security.AuthPrincipal;
-import com.petcare.pet.domain.Pet;
-import com.petcare.pet.service.PetAccessPolicy;
-import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
-import com.petcare.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -52,8 +52,7 @@ public class BookingAvailabilityService {
     private final ServicePriceRuleRepository servicePriceRuleRepository;
     private final StaffShiftRepository staffShiftRepository;
     private final BookingRepository bookingRepository;
-    private final UserRepository userRepository;
-    private final PetAccessPolicy petAccessPolicy;
+    private final IdentityPort identityPort;
     private final ServiceCatalogService serviceCatalogService;
     private final Clock clock;
 
@@ -62,16 +61,14 @@ public class BookingAvailabilityService {
             ServicePriceRuleRepository servicePriceRuleRepository,
             StaffShiftRepository staffShiftRepository,
             BookingRepository bookingRepository,
-            UserRepository userRepository,
-            PetAccessPolicy petAccessPolicy,
+            IdentityPort identityPort,
             ServiceCatalogService serviceCatalogService
     ) {
         this(
                 servicePriceRuleRepository,
                 staffShiftRepository,
                 bookingRepository,
-                userRepository,
-                petAccessPolicy,
+                identityPort,
                 serviceCatalogService,
                 Clock.systemUTC()
         );
@@ -81,16 +78,14 @@ public class BookingAvailabilityService {
             ServicePriceRuleRepository servicePriceRuleRepository,
             StaffShiftRepository staffShiftRepository,
             BookingRepository bookingRepository,
-            UserRepository userRepository,
-            PetAccessPolicy petAccessPolicy,
+            IdentityPort identityPort,
             ServiceCatalogService serviceCatalogService,
             Clock clock
     ) {
         this.servicePriceRuleRepository = servicePriceRuleRepository;
         this.staffShiftRepository = staffShiftRepository;
         this.bookingRepository = bookingRepository;
-        this.userRepository = userRepository;
-        this.petAccessPolicy = petAccessPolicy;
+        this.identityPort = identityPort;
         this.serviceCatalogService = serviceCatalogService;
         this.clock = clock;
     }
@@ -108,21 +103,29 @@ public class BookingAvailabilityService {
     ) {
         ServiceItem service = serviceCatalogService.requireActiveService(serviceId);
         int durationMinutes = resolveDurationMinutes(service, petId, principal);
-        List<GroomerOptionResponse> activeGroomers = userRepository
-                .findByRoleAndStatus(UserRole.GROOMER, UserStatus.ACTIVE)
+        List<UserSnapshot> activeGroomerUsers = identityPort
+                .findUsersByRoleAndStatus(UserRole.GROOMER, UserStatus.ACTIVE)
                 .stream()
-                .sorted(Comparator.comparing(User::getFullName, String.CASE_INSENSITIVE_ORDER)
-                        .thenComparing(User::getId))
+                .sorted(Comparator.comparing(UserSnapshot::fullName, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(UserSnapshot::id))
+                .toList();
+        List<GroomerOptionResponse> activeGroomers = activeGroomerUsers.stream()
                 .map(GroomerOptionResponse::from)
                 .toList();
 
-        List<StaffShift> shifts = findActiveGroomerShiftsForDate(date, groomerId);
+        if (groomerId != null && !identityPort.existsUserById(groomerId)) {
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy nhân viên chăm sóc");
+        }
+
+        Map<Long, UserSnapshot> groomersById = activeGroomerUsers.stream()
+                .collect(Collectors.toMap(UserSnapshot::id, Function.identity()));
+        List<StaffShift> shifts = findActiveGroomerShiftsForDate(date, groomerId, groomersById);
         if (shifts.isEmpty()) {
             return new AvailabilityResponse(date, service.getId(), durationMinutes, List.of(), activeGroomers);
         }
 
         List<Long> groomerIds = shifts.stream()
-                .map(shift -> shift.getStaff().getId())
+                .map(StaffShift::getStaffId)
                 .distinct()
                 .toList();
 
@@ -135,14 +138,17 @@ public class BookingAvailabilityService {
                         dayEnd.plus(durationMinutes, ChronoUnit.MINUTES)
                 )
                 .stream()
-                .collect(Collectors.groupingBy(booking -> booking.getGroomer().getId()));
+                .collect(Collectors.groupingBy(Booking::getGroomerId));
 
         Instant minSlotStart = Instant.now(clock).plus(MIN_LEAD_MINUTES, ChronoUnit.MINUTES);
         Map<Instant, List<GroomerOptionResponse>> slotGroomers = new TreeMap<>();
 
         for (StaffShift shift : shifts) {
-            User groomer = shift.getStaff();
-            List<Booking> groomerBookings = activeBookingsByGroomer.getOrDefault(groomer.getId(), List.of());
+            UserSnapshot groomer = groomersById.get(shift.getStaffId());
+            if (groomer == null) {
+                continue;
+            }
+            List<Booking> groomerBookings = activeBookingsByGroomer.getOrDefault(groomer.id(), List.of());
             LocalDateTime shiftStartDt = date.atTime(shift.getStartTime());
             LocalDateTime shiftEndDt = date.atTime(shift.getEndTime());
 
@@ -178,7 +184,7 @@ public class BookingAvailabilityService {
      * Finds active groomers whose shift covers the requested window and who have no overlapping active bookings.
      */
     @Transactional(readOnly = true)
-    public List<User> findAvailableGroomersForWindow(
+    public List<UserSnapshot> findAvailableGroomersForWindow(
             ServiceItem service,
             Instant startTime,
             Instant endTime,
@@ -187,9 +193,17 @@ public class BookingAvailabilityService {
         if (startTime == null || endTime == null || !endTime.isAfter(startTime)) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Khoảng thời gian đặt lịch không hợp lệ");
         }
+        if (requestedGroomerId != null && !identityPort.existsUserById(requestedGroomerId)) {
+            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy nhân viên chăm sóc");
+        }
+
+        Map<Long, UserSnapshot> groomersById = identityPort
+                .findUsersByRoleAndStatus(UserRole.GROOMER, UserStatus.ACTIVE)
+                .stream()
+                .collect(Collectors.toMap(UserSnapshot::id, Function.identity()));
 
         LocalDate localDate = startTime.atZone(VN_ZONE).toLocalDate();
-        List<StaffShift> candidateShifts = findActiveGroomerShiftsForDate(localDate, requestedGroomerId)
+        List<StaffShift> candidateShifts = findActiveGroomerShiftsForDate(localDate, requestedGroomerId, groomersById)
                 .stream()
                 .filter(shift -> fitsShiftBoundary(service, localDate, shift, startTime, endTime))
                 .toList();
@@ -198,19 +212,19 @@ public class BookingAvailabilityService {
         }
 
         List<Long> candidateIds = candidateShifts.stream()
-                .map(shift -> shift.getStaff().getId())
+                .map(StaffShift::getStaffId)
                 .distinct()
                 .toList();
 
         Set<Long> busyGroomerIds = bookingRepository
                 .findActiveOverlappingForGroomersInWindow(candidateIds, startTime, endTime)
                 .stream()
-                .map(booking -> booking.getGroomer().getId())
+                .map(Booking::getGroomerId)
                 .collect(Collectors.toSet());
 
         return candidateShifts.stream()
-                .map(StaffShift::getStaff)
-                .filter(groomer -> !busyGroomerIds.contains(groomer.getId()))
+                .map(shift -> groomersById.get(shift.getStaffId()))
+                .filter(groomer -> groomer != null && !busyGroomerIds.contains(groomer.id()))
                 .toList();
     }
 
@@ -227,14 +241,20 @@ public class BookingAvailabilityService {
         if (groomerId == null || startTime == null || endTime == null || !endTime.isAfter(startTime)) {
             return false;
         }
+        UserSnapshot groomer = identityPort.findUserById(groomerId).orElse(null);
+        if (groomer == null || groomer.status() != UserStatus.ACTIVE || groomer.role() != UserRole.GROOMER) {
+            return false;
+        }
         LocalDate localDate = startTime.atZone(VN_ZONE).toLocalDate();
-        return findActiveGroomerShiftsForDate(localDate, groomerId).stream()
+        return findActiveGroomerShiftsForDate(localDate, groomerId, Map.of(groomer.id(), groomer))
+                .stream()
                 .anyMatch(shift -> fitsShiftBoundary(service, localDate, shift, startTime, endTime));
     }
 
     private int resolveDurationMinutes(ServiceItem service, Long petId, AuthPrincipal principal) {
         if (petId != null) {
-            Pet pet = petAccessPolicy.requireOwnedPet(petId, principal);
+            Long userId = principal != null ? principal.userId() : null;
+            PetSnapshot pet = identityPort.requireOwnedActivePet(petId, userId);
             ServicePriceRule matchedRule = serviceCatalogService.resolveMatchingRule(service, pet);
             return matchedRule.getDurationMinutes();
         }
@@ -250,18 +270,20 @@ public class BookingAvailabilityService {
                 .orElseThrow();
     }
 
-    private List<StaffShift> findActiveGroomerShiftsForDate(LocalDate date, Long groomerId) {
-        if (groomerId != null && !userRepository.existsById(groomerId)) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy nhân viên chăm sóc");
+    private List<StaffShift> findActiveGroomerShiftsForDate(
+            LocalDate date,
+            Long groomerId,
+            Map<Long, UserSnapshot> activeGroomersById
+    ) {
+        if (activeGroomersById.isEmpty()) {
+            return List.of();
         }
-
+        if (groomerId != null && !activeGroomersById.containsKey(groomerId)) {
+            return List.of();
+        }
         short dayOfWeek = (short) date.getDayOfWeek().getValue();
-        return staffShiftRepository
-                .findByDayOfWeekAndStaffStatusOrderByStaffIdAsc(dayOfWeek, UserStatus.ACTIVE)
-                .stream()
-                .filter(shift -> shift.getStaff().getRole() == UserRole.GROOMER)
-                .filter(shift -> groomerId == null || shift.getStaff().getId().equals(groomerId))
-                .toList();
+        List<Long> targetIds = groomerId != null ? List.of(groomerId) : List.copyOf(activeGroomersById.keySet());
+        return staffShiftRepository.findByDayOfWeekAndStaffIdInOrderByStaffIdAsc(dayOfWeek, targetIds);
     }
 
     private boolean fitsShiftBoundary(
@@ -275,7 +297,6 @@ public class BookingAvailabilityService {
         Instant shiftEnd = shiftDate.atTime(shift.getEndTime()).atZone(VN_ZONE).toInstant();
 
         if (service.getType() == ServiceType.HOTEL) {
-            // Hotel stays only require check-in within the groomer's shift; overlap checks still use full duration.
             return !slotStart.isBefore(shiftStart) && slotStart.isBefore(shiftEnd);
         }
         return !slotStart.isBefore(shiftStart) && !slotEnd.isAfter(shiftEnd);

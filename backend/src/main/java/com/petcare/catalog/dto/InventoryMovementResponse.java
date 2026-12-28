@@ -25,7 +25,7 @@ public record InventoryMovementResponse(
                 movement.getReason(),
                 movement.getRefId(),
                 movement.getNote(),
-                movement.getCreatedBy() != null ? movement.getCreatedBy().getId() : null,
+                movement.getCreatedByUserId(),
                 movement.getCreatedAt()
         );
     }

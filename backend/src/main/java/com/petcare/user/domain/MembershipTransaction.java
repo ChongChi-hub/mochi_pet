@@ -1,5 +1,8 @@
 package com.petcare.user.domain;
 
+import com.petcare.common.domain.MembershipTier;
+import com.petcare.common.domain.MembershipSourceType;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

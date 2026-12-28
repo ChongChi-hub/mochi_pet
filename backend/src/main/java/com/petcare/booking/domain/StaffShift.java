@@ -1,19 +1,15 @@
 package com.petcare.booking.domain;
 
-import com.petcare.user.domain.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalTime;
 
 /**
- * Weekly recurring working shift for a groomer/staff {@link User} (ISO dayOfWeek 1..7).
+ * Weekly recurring working shift for a groomer/staff account (ISO dayOfWeek 1..7).
  */
 @Entity
 @Table(name = "staff_shifts")
@@ -23,9 +19,8 @@ public class StaffShift {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "staff_id", nullable = false)
-    private User staff;
+    @Column(name = "staff_id", nullable = false)
+    private Long staffId;
 
     @Column(name = "day_of_week", nullable = false)
     private Short dayOfWeek;
@@ -40,12 +35,12 @@ public class StaffShift {
         return id;
     }
 
-    public User getStaff() {
-        return staff;
+    public Long getStaffId() {
+        return staffId;
     }
 
-    public void setStaff(User staff) {
-        this.staff = staff;
+    public void setStaffId(Long staffId) {
+        this.staffId = staffId;
     }
 
     public Short getDayOfWeek() {

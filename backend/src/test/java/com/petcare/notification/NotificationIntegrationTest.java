@@ -32,7 +32,7 @@ import com.petcare.catalog.repository.ProductRepository;
 import com.petcare.catalog.repository.ProductVariantRepository;
 import com.petcare.common.security.JwtService;
 import com.petcare.notification.domain.Notification;
-import com.petcare.notification.domain.NotificationType;
+import com.petcare.common.domain.NotificationType;
 import com.petcare.notification.repository.NotificationRepository;
 import com.petcare.order.service.OrderService;
 import com.petcare.payment.config.PayosProperties;
@@ -41,12 +41,12 @@ import com.petcare.payment.dto.PayosWebhookRequest;
 import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.payment.service.PayosService;
 import com.petcare.pet.domain.Pet;
-import com.petcare.pet.domain.PetSpecies;
+import com.petcare.common.domain.PetSpecies;
 import com.petcare.pet.repository.PetRepository;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -733,7 +733,7 @@ class NotificationIntegrationTest extends AbstractIntegrationTest {
 
     private void saveShift(User staff, short dayOfWeek, LocalTime start, LocalTime end) {
         StaffShift shift = new StaffShift();
-        shift.setStaff(staff);
+        shift.setStaffId(staff.getId());
         shift.setDayOfWeek(dayOfWeek);
         shift.setStartTime(start);
         shift.setEndTime(end);

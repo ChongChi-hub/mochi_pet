@@ -1,6 +1,6 @@
 package com.petcare.booking.controller;
 
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingStatus;
 import com.petcare.booking.dto.BookingDetailResponse;
 import com.petcare.booking.dto.BookingProgressResponse;
 import com.petcare.booking.dto.BookingSummaryResponse;

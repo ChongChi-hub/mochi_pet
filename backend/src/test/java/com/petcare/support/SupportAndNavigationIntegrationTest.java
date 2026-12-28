@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petcare.booking.domain.Booking;
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingStatus;
 import com.petcare.booking.domain.ServiceItem;
 import com.petcare.booking.domain.ServiceType;
 import com.petcare.booking.repository.BookingRepository;
@@ -26,25 +26,25 @@ import com.petcare.catalog.repository.ProductRepository;
 import com.petcare.catalog.repository.ProductVariantRepository;
 import com.petcare.common.security.JwtService;
 import com.petcare.notification.domain.Notification;
-import com.petcare.notification.domain.NotificationType;
+import com.petcare.common.domain.NotificationType;
 import com.petcare.notification.repository.NotificationRepository;
 import com.petcare.order.domain.Order;
-import com.petcare.order.domain.OrderPaymentStatus;
-import com.petcare.order.domain.OrderStatus;
-import com.petcare.order.domain.PaymentMethod;
+import com.petcare.common.domain.OrderPaymentStatus;
+import com.petcare.common.domain.OrderStatus;
+import com.petcare.common.domain.PaymentMethod;
 import com.petcare.order.repository.OrderRepository;
 import com.petcare.payment.domain.Payment;
-import com.petcare.payment.domain.PaymentProvider;
-import com.petcare.payment.domain.PaymentStatus;
-import com.petcare.payment.domain.PaymentType;
+import com.petcare.common.domain.PaymentProvider;
+import com.petcare.common.domain.PaymentStatus;
+import com.petcare.common.domain.PaymentType;
 import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.pet.domain.Pet;
-import com.petcare.pet.domain.PetSpecies;
+import com.petcare.common.domain.PetSpecies;
 import com.petcare.pet.repository.PetRepository;
 import com.petcare.support.dto.SupportMessageResponse;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
@@ -684,7 +684,7 @@ class SupportAndNavigationIntegrationTest extends AbstractIntegrationTest {
     private Order createOrder(User customer, OrderStatus status, User shipper) {
         Order order = new Order();
         order.setCode("ORD-NAV-" + UUID.randomUUID().toString().substring(0, 8));
-        order.setUser(customer);
+        order.setUserId(customer.getId());
         order.setStatus(status);
         order.setSubtotal(100_000L);
         order.setShippingFee(20_000L);
@@ -695,7 +695,11 @@ class SupportAndNavigationIntegrationTest extends AbstractIntegrationTest {
         order.setShippingAddress("123 Le Loi, Q1");
         order.setPaymentMethod(PaymentMethod.COD);
         order.setPaymentStatus(OrderPaymentStatus.PENDING);
-        order.setShipper(shipper);
+        if (shipper != null) {
+            order.setShipperId(shipper.getId());
+            order.setShipperName(shipper.getFullName());
+            order.setShipperPhone(shipper.getPhone());
+        }
         Order saved = orderRepository.saveAndFlush(order);
         createdOrderIds.add(saved.getId());
         return saved;
@@ -703,7 +707,9 @@ class SupportAndNavigationIntegrationTest extends AbstractIntegrationTest {
 
     private void createPayment(Order order, PaymentStatus status) {
         Payment payment = new Payment();
-        payment.setOrder(order);
+        payment.setOrderId(order.getId());
+        payment.setOrderCode(order.getCode());
+        payment.setUserId(order.getUserId());
         payment.setPaymentType(PaymentType.ORDER_FULL);
         payment.setProvider(PaymentProvider.PAYOS);
         payment.setTxnRef("TXN-" + UUID.randomUUID().toString().substring(0, 8));
@@ -742,10 +748,17 @@ class SupportAndNavigationIntegrationTest extends AbstractIntegrationTest {
     ) {
         Booking booking = new Booking();
         booking.setCode("BKG-NAV-" + UUID.randomUUID().toString().substring(0, 8));
-        booking.setCustomer(customer);
-        booking.setPet(pet);
+        booking.setCustomerId(customer.getId());
+        booking.setCustomerName(customer.getFullName());
+        booking.setCustomerPhone(customer.getPhone());
+        booking.setPetId(pet.getId());
+        booking.setPetName(pet.getName());
+        booking.setPetSpecies(pet.getSpecies());
+        booking.setPetWeightKg(pet.getWeightKg());
         booking.setService(service);
-        booking.setGroomer(groomer);
+        booking.setGroomerId(groomer.getId());
+        booking.setGroomerName(groomer.getFullName());
+        booking.setGroomerEmail(groomer.getEmail());
         booking.setStartTime(startTime);
         booking.setEndTime(startTime.plus(60, ChronoUnit.MINUTES));
         booking.setStatus(status);
@@ -758,7 +771,7 @@ class SupportAndNavigationIntegrationTest extends AbstractIntegrationTest {
 
     private void createNotification(User user, NotificationType type, boolean read) {
         Notification notification = new Notification();
-        notification.setUser(user);
+        notification.setUserId(user.getId());
         notification.setType(type);
         notification.setTitle("Test " + type.name());
         notification.setContent("Content");

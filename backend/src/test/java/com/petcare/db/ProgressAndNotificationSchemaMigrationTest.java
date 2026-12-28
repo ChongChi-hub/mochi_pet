@@ -7,22 +7,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.petcare.booking.domain.Booking;
 import com.petcare.booking.domain.BookingProgress;
-import com.petcare.booking.domain.BookingProgressStep;
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingProgressStep;
+import com.petcare.common.domain.BookingStatus;
 import com.petcare.booking.domain.ServiceItem;
 import com.petcare.booking.repository.BookingProgressRepository;
 import com.petcare.booking.repository.BookingRepository;
 import com.petcare.booking.repository.ServiceItemRepository;
 import com.petcare.notification.domain.Notification;
-import com.petcare.notification.domain.NotificationType;
+import com.petcare.common.domain.NotificationType;
 import com.petcare.notification.repository.NotificationRepository;
 import com.petcare.pet.domain.Pet;
-import com.petcare.pet.domain.PetSpecies;
+import com.petcare.common.domain.PetSpecies;
 import com.petcare.pet.repository.PetRepository;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
@@ -151,7 +151,7 @@ class ProgressAndNotificationSchemaMigrationTest extends AbstractIntegrationTest
         step1.setBooking(booking1);
         step1.setStep(BookingProgressStep.CHECKED_IN);
         step1.setNote("Be da den quay");
-        step1.setUpdatedBy(groomer);
+        step1.setUpdatedByUserId(groomer.getId());
         step1.setCreatedAt(t0);
         bookingProgressRepository.saveAndFlush(step1);
 
@@ -160,18 +160,18 @@ class ProgressAndNotificationSchemaMigrationTest extends AbstractIntegrationTest
         step2.setStep(BookingProgressStep.BATHING);
         step2.setNote("Dang tam sua tam thao moc");
         step2.setMediaUrl("https://res.cloudinary.com/demo/image/upload/v1/mochi-pet/progress/bath.jpg");
-        step2.setUpdatedBy(null);
+        step2.setUpdatedByUserId(null);
         step2.setCreatedAt(t0.plus(2, ChronoUnit.MINUTES));
         bookingProgressRepository.saveAndFlush(step2);
 
         BookingProgress otherBookingStep = new BookingProgress();
         otherBookingStep.setBooking(booking2);
         otherBookingStep.setStep(BookingProgressStep.DONE);
-        otherBookingStep.setUpdatedBy(groomer);
+        otherBookingStep.setUpdatedByUserId(groomer.getId());
         bookingProgressRepository.saveAndFlush(otherBookingStep);
 
         Notification n1 = new Notification();
-        n1.setUser(customer);
+        n1.setUserId(customer.getId());
         n1.setType(NotificationType.BOOKING);
         n1.setTitle("Dat lich thanh cong");
         n1.setContent("Lich BK-V10-REPO-1 da duoc xac nhan");
@@ -181,7 +181,7 @@ class ProgressAndNotificationSchemaMigrationTest extends AbstractIntegrationTest
         n1 = notificationRepository.saveAndFlush(n1);
 
         Notification n2 = new Notification();
-        n2.setUser(customer);
+        n2.setUserId(customer.getId());
         n2.setType(NotificationType.PROGRESS);
         n2.setTitle("Be dang tam");
         n2.setContent("Groomer da cap nhat tien trinh");
@@ -191,7 +191,7 @@ class ProgressAndNotificationSchemaMigrationTest extends AbstractIntegrationTest
         n2 = notificationRepository.saveAndFlush(n2);
 
         Notification nRead = new Notification();
-        nRead.setUser(customer);
+        nRead.setUserId(customer.getId());
         nRead.setType(NotificationType.ORDER);
         nRead.setTitle("Don hang da giao");
         nRead.setContent("Cam on ban da mua sam");
@@ -200,7 +200,7 @@ class ProgressAndNotificationSchemaMigrationTest extends AbstractIntegrationTest
         notificationRepository.saveAndFlush(nRead);
 
         Notification otherUnread = new Notification();
-        otherUnread.setUser(otherUser);
+        otherUnread.setUserId(otherUser.getId());
         otherUnread.setType(NotificationType.REMINDER);
         otherUnread.setTitle("Nhac lich");
         otherUnread.setContent("Sap den gio hen");
@@ -214,8 +214,8 @@ class ProgressAndNotificationSchemaMigrationTest extends AbstractIntegrationTest
         assertThat(progressForBooking1)
                 .extracting(BookingProgress::getStep)
                 .containsExactly(BookingProgressStep.CHECKED_IN, BookingProgressStep.BATHING);
-        assertThat(progressForBooking1.getFirst().getUpdatedBy().getFullName()).isEqualTo("Nhan Vien Spa");
-        assertThat(progressForBooking1.get(1).getUpdatedBy()).isNull();
+        assertThat(progressForBooking1.getFirst().getUpdatedByUserId()).isEqualTo(groomer.getId());
+        assertThat(progressForBooking1.get(1).getUpdatedByUserId()).isNull();
         assertThat(progressForBooking1.get(1).getMediaUrl()).contains("mochi-pet/progress/bath.jpg");
 
         List<BookingProgress> progressForMultiple =
@@ -276,10 +276,17 @@ class ProgressAndNotificationSchemaMigrationTest extends AbstractIntegrationTest
 
         Booking booking = new Booking();
         booking.setCode(code);
-        booking.setCustomer(customer);
-        booking.setPet(pet);
+        booking.setCustomerId(customer.getId());
+        booking.setCustomerName(customer.getFullName());
+        booking.setCustomerPhone(customer.getPhone());
+        booking.setPetId(pet.getId());
+        booking.setPetName(pet.getName());
+        booking.setPetSpecies(pet.getSpecies());
+        booking.setPetWeightKg(pet.getWeightKg());
         booking.setService(service);
-        booking.setGroomer(groomer);
+        booking.setGroomerId(groomer.getId());
+        booking.setGroomerName(groomer.getFullName());
+        booking.setGroomerEmail(groomer.getEmail());
         booking.setStartTime(start);
         booking.setEndTime(start.plus(60, ChronoUnit.MINUTES));
         booking.setStatus(BookingStatus.IN_PROGRESS);

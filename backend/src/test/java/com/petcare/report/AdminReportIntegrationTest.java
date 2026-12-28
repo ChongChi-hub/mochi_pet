@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petcare.booking.domain.Booking;
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingStatus;
 import com.petcare.booking.domain.ServiceItem;
 import com.petcare.booking.domain.ServiceType;
 import com.petcare.booking.domain.StaffShift;
@@ -27,23 +27,23 @@ import com.petcare.catalog.repository.ProductVariantRepository;
 import com.petcare.common.security.JwtService;
 import com.petcare.order.domain.Order;
 import com.petcare.order.domain.OrderItem;
-import com.petcare.order.domain.OrderPaymentStatus;
-import com.petcare.order.domain.OrderStatus;
-import com.petcare.order.domain.PaymentMethod;
+import com.petcare.common.domain.OrderPaymentStatus;
+import com.petcare.common.domain.OrderStatus;
+import com.petcare.common.domain.PaymentMethod;
 import com.petcare.order.repository.OrderItemRepository;
 import com.petcare.order.repository.OrderRepository;
 import com.petcare.payment.domain.Payment;
-import com.petcare.payment.domain.PaymentProvider;
-import com.petcare.payment.domain.PaymentStatus;
-import com.petcare.payment.domain.PaymentType;
+import com.petcare.common.domain.PaymentProvider;
+import com.petcare.common.domain.PaymentStatus;
+import com.petcare.common.domain.PaymentType;
 import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.pet.domain.Pet;
-import com.petcare.pet.domain.PetSpecies;
+import com.petcare.common.domain.PetSpecies;
 import com.petcare.pet.repository.PetRepository;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -421,7 +421,7 @@ class AdminReportIntegrationTest extends AbstractIntegrationTest {
 
         // 2025-12-01 is Monday (ISO dayOfWeek = 1)
         StaffShift mondayShift = new StaffShift();
-        mondayShift.setStaff(groomerWithShift);
+        mondayShift.setStaffId(groomerWithShift.getId());
         mondayShift.setDayOfWeek((short) 1);
         mondayShift.setStartTime(LocalTime.of(9, 0));
         mondayShift.setEndTime(LocalTime.of(17, 0)); // 480 minutes
@@ -631,7 +631,7 @@ class AdminReportIntegrationTest extends AbstractIntegrationTest {
     ) {
         Order order = new Order();
         order.setCode(code);
-        order.setUser(user);
+        order.setUserId(user.getId());
         order.setStatus(status);
         order.setSubtotal(total);
         order.setShippingFee(0L);
@@ -704,10 +704,17 @@ class AdminReportIntegrationTest extends AbstractIntegrationTest {
             Instant createdAt
     ) {
         Booking booking = new Booking();
-        booking.setCustomer(customer);
-        booking.setPet(pet);
+        booking.setCustomerId(customer.getId());
+        booking.setCustomerName(customer.getFullName());
+        booking.setCustomerPhone(customer.getPhone());
+        booking.setPetId(pet.getId());
+        booking.setPetName(pet.getName());
+        booking.setPetSpecies(pet.getSpecies());
+        booking.setPetWeightKg(pet.getWeightKg());
         booking.setService(service);
-        booking.setGroomer(groomer);
+        booking.setGroomerId(groomer.getId());
+        booking.setGroomerName(groomer.getFullName());
+        booking.setGroomerEmail(groomer.getEmail());
         booking.setCode(code);
         booking.setStatus(status);
         booking.setTotalAmount(totalAmount);
@@ -732,7 +739,9 @@ class AdminReportIntegrationTest extends AbstractIntegrationTest {
             Instant createdAt
     ) {
         Payment payment = new Payment();
-        payment.setOrder(order);
+        payment.setOrderId(order.getId());
+        payment.setOrderCode(order.getCode());
+        payment.setUserId(order.getUserId());
         payment.setPaymentType(type);
         payment.setProvider(provider);
         payment.setTxnRef("TXN-" + System.nanoTime());
@@ -754,7 +763,9 @@ class AdminReportIntegrationTest extends AbstractIntegrationTest {
             Instant createdAt
     ) {
         Payment payment = new Payment();
-        payment.setBooking(booking);
+        payment.setBookingId(booking.getId());
+        payment.setBookingCode(booking.getCode());
+        payment.setUserId(booking.getCustomerId());
         payment.setPaymentType(type);
         payment.setProvider(provider);
         payment.setTxnRef("TXN-" + System.nanoTime());

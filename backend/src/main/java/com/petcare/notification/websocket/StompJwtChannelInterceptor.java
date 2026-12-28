@@ -1,14 +1,14 @@
 package com.petcare.notification.websocket;
 
-import com.petcare.booking.repository.BookingRepository;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.common.exception.AppException;
+import com.petcare.common.port.BookingLifecyclePort;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.IdentityPort.UserSnapshot;
+import com.petcare.common.port.OrderLifecyclePort;
 import com.petcare.common.security.AuthPrincipal;
 import com.petcare.common.security.JwtService;
-import com.petcare.order.repository.OrderRepository;
 import com.petcare.support.repository.SupportTicketRepository;
-import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserStatus;
-import com.petcare.user.repository.UserRepository;
 import java.security.Principal;
 import java.util.List;
 import java.util.Set;
@@ -45,22 +45,22 @@ public class StompJwtChannelInterceptor implements ChannelInterceptor {
     private static final Set<String> STAFF_ROLES = Set.of("ROLE_ADMIN", "ROLE_SALES", "ROLE_GROOMER");
 
     private final JwtService jwtService;
-    private final UserRepository userRepository;
-    private final BookingRepository bookingRepository;
-    private final OrderRepository orderRepository;
+    private final IdentityPort identityPort;
+    private final BookingLifecyclePort bookingLifecyclePort;
+    private final OrderLifecyclePort orderLifecyclePort;
     private final SupportTicketRepository supportTicketRepository;
 
     public StompJwtChannelInterceptor(
             JwtService jwtService,
-            UserRepository userRepository,
-            BookingRepository bookingRepository,
-            OrderRepository orderRepository,
+            IdentityPort identityPort,
+            BookingLifecyclePort bookingLifecyclePort,
+            OrderLifecyclePort orderLifecyclePort,
             SupportTicketRepository supportTicketRepository
     ) {
         this.jwtService = jwtService;
-        this.userRepository = userRepository;
-        this.bookingRepository = bookingRepository;
-        this.orderRepository = orderRepository;
+        this.identityPort = identityPort;
+        this.bookingLifecyclePort = bookingLifecyclePort;
+        this.orderLifecyclePort = orderLifecyclePort;
         this.supportTicketRepository = supportTicketRepository;
     }
 
@@ -100,17 +100,17 @@ public class StompJwtChannelInterceptor implements ChannelInterceptor {
             throw new MessageDeliveryException(message, "Invalid or expired access token", ex);
         }
 
-        User user = userRepository.findById(parsedPrincipal.userId())
+        UserSnapshot user = identityPort.findUserById(parsedPrincipal.userId())
                 .orElseThrow(() -> new MessageDeliveryException(message, "User not found"));
 
-        if (user.getStatus() != UserStatus.ACTIVE) {
+        if (user.status() != UserStatus.ACTIVE) {
             throw new MessageDeliveryException(message, "Account is locked");
         }
 
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                String.valueOf(user.getId()),
+                String.valueOf(user.id()),
                 null,
-                List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
+                List.of(new SimpleGrantedAuthority("ROLE_" + user.role().name()))
         );
         accessor.setUser(authentication);
     }
@@ -155,7 +155,7 @@ public class StompJwtChannelInterceptor implements ChannelInterceptor {
                 return;
             }
             Long userId = parseUserId(message, authentication);
-            if (bookingRepository.findByCodeAndCustomerId(rawCode, userId).isEmpty()) {
+            if (!bookingLifecyclePort.existsBookingOwnedByCustomer(rawCode, userId)) {
                 throw new MessageDeliveryException(message, "Access denied for booking subscription");
             }
             return;
@@ -175,7 +175,7 @@ public class StompJwtChannelInterceptor implements ChannelInterceptor {
                 throw new MessageDeliveryException(message, "Invalid order subscription destination");
             }
             Long userId = parseUserId(message, authentication);
-            if (orderRepository.findByCodeAndUserId(rawCode, userId).isEmpty()) {
+            if (!orderLifecyclePort.existsOrderOwnedByUser(rawCode, userId)) {
                 throw new MessageDeliveryException(message, "Access denied for order location subscription");
             }
             return;

@@ -1,8 +1,8 @@
 package com.petcare.booking.domain;
 
-import com.petcare.pet.domain.Pet;
-import com.petcare.user.domain.MembershipTier;
-import com.petcare.user.domain.User;
+import com.petcare.common.domain.BookingStatus;
+import com.petcare.common.domain.MembershipTier;
+import com.petcare.common.domain.PetSpecies;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -17,6 +17,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
@@ -33,21 +34,40 @@ public class Booking {
     @Column(nullable = false, unique = true, length = 40)
     private String code;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "customer_id", nullable = false)
-    private User customer;
+    @Column(name = "customer_id", nullable = false)
+    private Long customerId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "pet_id", nullable = false)
-    private Pet pet;
+    @Column(name = "customer_name", length = 150)
+    private String customerName;
+
+    @Column(name = "customer_phone", length = 30)
+    private String customerPhone;
+
+    @Column(name = "pet_id", nullable = false)
+    private Long petId;
+
+    @Column(name = "pet_name", length = 120)
+    private String petName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pet_species", length = 20)
+    private PetSpecies petSpecies;
+
+    @Column(name = "pet_weight_kg", precision = 5, scale = 2)
+    private BigDecimal petWeightKg;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "service_id", nullable = false)
     private ServiceItem service;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "groomer_id", nullable = false)
-    private User groomer;
+    @Column(name = "groomer_id", nullable = false)
+    private Long groomerId;
+
+    @Column(name = "groomer_name", length = 150)
+    private String groomerName;
+
+    @Column(name = "groomer_email", length = 255)
+    private String groomerEmail;
 
     @Column(name = "start_time", nullable = false)
     private Instant startTime;
@@ -125,20 +145,60 @@ public class Booking {
         this.code = code;
     }
 
-    public User getCustomer() {
-        return customer;
+    public Long getCustomerId() {
+        return customerId;
     }
 
-    public void setCustomer(User customer) {
-        this.customer = customer;
+    public void setCustomerId(Long customerId) {
+        this.customerId = customerId;
     }
 
-    public Pet getPet() {
-        return pet;
+    public String getCustomerName() {
+        return customerName;
     }
 
-    public void setPet(Pet pet) {
-        this.pet = pet;
+    public void setCustomerName(String customerName) {
+        this.customerName = customerName;
+    }
+
+    public String getCustomerPhone() {
+        return customerPhone;
+    }
+
+    public void setCustomerPhone(String customerPhone) {
+        this.customerPhone = customerPhone;
+    }
+
+    public Long getPetId() {
+        return petId;
+    }
+
+    public void setPetId(Long petId) {
+        this.petId = petId;
+    }
+
+    public String getPetName() {
+        return petName;
+    }
+
+    public void setPetName(String petName) {
+        this.petName = petName;
+    }
+
+    public PetSpecies getPetSpecies() {
+        return petSpecies;
+    }
+
+    public void setPetSpecies(PetSpecies petSpecies) {
+        this.petSpecies = petSpecies;
+    }
+
+    public BigDecimal getPetWeightKg() {
+        return petWeightKg;
+    }
+
+    public void setPetWeightKg(BigDecimal petWeightKg) {
+        this.petWeightKg = petWeightKg;
     }
 
     public ServiceItem getService() {
@@ -149,12 +209,28 @@ public class Booking {
         this.service = service;
     }
 
-    public User getGroomer() {
-        return groomer;
+    public Long getGroomerId() {
+        return groomerId;
     }
 
-    public void setGroomer(User groomer) {
-        this.groomer = groomer;
+    public void setGroomerId(Long groomerId) {
+        this.groomerId = groomerId;
+    }
+
+    public String getGroomerName() {
+        return groomerName;
+    }
+
+    public void setGroomerName(String groomerName) {
+        this.groomerName = groomerName;
+    }
+
+    public String getGroomerEmail() {
+        return groomerEmail;
+    }
+
+    public void setGroomerEmail(String groomerEmail) {
+        this.groomerEmail = groomerEmail;
     }
 
     public Instant getStartTime() {

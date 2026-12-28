@@ -1,6 +1,6 @@
 package com.petcare.order.dto;
 
-import com.petcare.order.domain.OrderStatus;
+import com.petcare.common.domain.OrderStatus;
 import jakarta.validation.constraints.NotNull;
 
 /**

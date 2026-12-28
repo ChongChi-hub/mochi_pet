@@ -11,7 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petcare.booking.domain.Booking;
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingStatus;
 import com.petcare.booking.domain.PriceRuleSpecies;
 import com.petcare.booking.domain.ServiceItem;
 import com.petcare.booking.domain.ServicePriceRule;
@@ -24,15 +24,17 @@ import com.petcare.booking.repository.ServicePriceRuleRepository;
 import com.petcare.booking.repository.StaffShiftRepository;
 import com.petcare.booking.service.BookingAvailabilityService;
 import com.petcare.booking.service.ServiceCatalogService;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.IdentityPort.UserSnapshot;
 import com.petcare.common.security.JwtService;
 import com.petcare.pet.domain.Pet;
-import com.petcare.pet.domain.PetSpecies;
+import com.petcare.common.domain.PetSpecies;
 import com.petcare.pet.repository.PetRepository;
 import com.petcare.pet.service.PetAccessPolicy;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -86,7 +88,7 @@ class ServiceAndAvailabilityIntegrationTest extends AbstractIntegrationTest {
     private BookingRepository bookingRepository;
 
     @Autowired
-    private PetAccessPolicy petAccessPolicy;
+    private IdentityPort identityPort;
 
     @Autowired
     private ServiceCatalogService serviceCatalogService;
@@ -649,8 +651,7 @@ class ServiceAndAvailabilityIntegrationTest extends AbstractIntegrationTest {
                 servicePriceRuleRepository,
                 staffShiftRepository,
                 bookingRepository,
-                userRepository,
-                petAccessPolicy,
+                identityPort,
                 serviceCatalogService,
                 Clock.fixed(fixedNow, VN_ZONE)
         );
@@ -713,14 +714,13 @@ class ServiceAndAvailabilityIntegrationTest extends AbstractIntegrationTest {
                 servicePriceRuleRepository,
                 staffShiftRepository,
                 bookingRepository,
-                userRepository,
-                petAccessPolicy,
+                identityPort,
                 serviceCatalogService,
                 Clock.systemUTC()
         );
         return helperService.findAvailableGroomersForWindow(service, startTime, endTime, requestedGroomerId)
                 .stream()
-                .map(User::getId)
+                .map(UserSnapshot::id)
                 .toList();
     }
 
@@ -755,7 +755,7 @@ class ServiceAndAvailabilityIntegrationTest extends AbstractIntegrationTest {
 
     private StaffShift saveShift(User groomer, short dayOfWeek, LocalTime start, LocalTime end) {
         StaffShift shift = new StaffShift();
-        shift.setStaff(groomer);
+        shift.setStaffId(groomer.getId());
         shift.setDayOfWeek(dayOfWeek);
         shift.setStartTime(start);
         shift.setEndTime(end);
@@ -774,10 +774,17 @@ class ServiceAndAvailabilityIntegrationTest extends AbstractIntegrationTest {
     ) {
         Booking booking = new Booking();
         booking.setCode(code);
-        booking.setCustomer(customer);
-        booking.setPet(pet);
+        booking.setCustomerId(customer.getId());
+        booking.setCustomerName(customer.getFullName());
+        booking.setCustomerPhone(customer.getPhone());
+        booking.setPetId(pet.getId());
+        booking.setPetName(pet.getName());
+        booking.setPetSpecies(pet.getSpecies());
+        booking.setPetWeightKg(pet.getWeightKg());
         booking.setService(service);
-        booking.setGroomer(groomer);
+        booking.setGroomerId(groomer.getId());
+        booking.setGroomerName(groomer.getFullName());
+        booking.setGroomerEmail(groomer.getEmail());
         booking.setStartTime(startTime);
         booking.setEndTime(endTime);
         booking.setStatus(status);

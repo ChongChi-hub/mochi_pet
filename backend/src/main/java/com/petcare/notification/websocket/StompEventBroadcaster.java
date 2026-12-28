@@ -1,13 +1,13 @@
 package com.petcare.notification.websocket;
 
-import com.petcare.booking.dto.BookingProgressResponse;
-import com.petcare.notification.event.BookingProgressEvent;
+import com.petcare.common.dto.BookingProgressWsPayload;
+import com.petcare.common.dto.OrderLocationPayload;
+import com.petcare.common.event.BookingProgressEvent;
 import com.petcare.notification.event.NotificationPushEvent;
-import com.petcare.notification.event.OrderLocationEvent;
-import com.petcare.notification.event.StaffScheduleEvent;
+import com.petcare.common.event.OrderLocationEvent;
+import com.petcare.common.event.StaffScheduleEvent;
 import com.petcare.notification.event.SupportPushEvent;
-import com.petcare.notification.event.ThemePushEvent;
-import com.petcare.order.dto.OrderLocationPayload;
+import com.petcare.common.event.ThemePushEvent;
 import com.petcare.theme.dto.ThemeResponse;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
@@ -46,7 +46,7 @@ public class StompEventBroadcaster {
         messagingTemplate.convertAndSendToUser(
                 String.valueOf(event.customerId()),
                 "/queue/bookings/" + event.bookingCode(),
-                BookingProgressResponse.from(event)
+                BookingProgressWsPayload.from(event)
         );
     }
 

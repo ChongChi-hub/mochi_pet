@@ -1,12 +1,12 @@
 package com.petcare.pet.service;
 
-import com.petcare.booking.repository.BookingRepository;
+import com.petcare.common.domain.UserRole;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
+import com.petcare.common.port.BookingLifecyclePort;
 import com.petcare.common.security.AuthPrincipal;
 import com.petcare.pet.domain.Pet;
 import com.petcare.pet.repository.PetRepository;
-import com.petcare.user.domain.UserRole;
 import org.springframework.stereotype.Component;
 
 /**
@@ -16,11 +16,11 @@ import org.springframework.stereotype.Component;
 public class PetAccessPolicy {
 
     private final PetRepository petRepository;
-    private final BookingRepository bookingRepository;
+    private final BookingLifecyclePort bookingLifecyclePort;
 
-    public PetAccessPolicy(PetRepository petRepository, BookingRepository bookingRepository) {
+    public PetAccessPolicy(PetRepository petRepository, BookingLifecyclePort bookingLifecyclePort) {
         this.petRepository = petRepository;
-        this.bookingRepository = bookingRepository;
+        this.bookingLifecyclePort = bookingLifecyclePort;
     }
 
     /**
@@ -44,13 +44,13 @@ public class PetAccessPolicy {
             return requireOwnedPet(petId, principal);
         }
         if (principal.role() == UserRole.GROOMER) {
-            if (!bookingRepository.existsByPetIdAndGroomerId(petId, principal.userId())) {
+            if (!bookingLifecyclePort.existsBookingForPetAndGroomer(petId, principal.userId())) {
                 throw new AppException(ErrorCode.FORBIDDEN, "Bạn không có quyền truy cập");
             }
             return findActivePetOrThrow(petId);
         }
         if (principal.role() == UserRole.SALES) {
-            if (!bookingRepository.existsByPetId(petId)) {
+            if (!bookingLifecyclePort.existsBookingForPet(petId)) {
                 throw new AppException(ErrorCode.FORBIDDEN, "Bạn không có quyền truy cập");
             }
             return findActivePetOrThrow(petId);

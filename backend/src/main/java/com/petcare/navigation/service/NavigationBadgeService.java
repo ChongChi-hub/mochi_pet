@@ -1,18 +1,18 @@
 package com.petcare.navigation.service;
 
-import com.petcare.booking.domain.BookingStatus;
-import com.petcare.booking.repository.BookingRepository;
-import com.petcare.catalog.repository.ProductVariantRepository;
+import com.petcare.common.domain.BookingStatus;
+import com.petcare.common.domain.NotificationType;
+import com.petcare.common.domain.OrderStatus;
+import com.petcare.common.domain.PaymentStatus;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
+import com.petcare.common.port.BookingLifecyclePort;
+import com.petcare.common.port.CatalogQueryPort;
+import com.petcare.common.port.OrderLifecyclePort;
+import com.petcare.common.port.PaymentPort;
 import com.petcare.common.security.AuthPrincipal;
 import com.petcare.navigation.dto.NavigationBadgesResponse;
-import com.petcare.notification.domain.NotificationType;
 import com.petcare.notification.repository.NotificationRepository;
-import com.petcare.order.domain.OrderStatus;
-import com.petcare.order.repository.OrderRepository;
-import com.petcare.payment.domain.PaymentStatus;
-import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.support.domain.SupportTicketStatus;
 import com.petcare.support.repository.SupportTicketRepository;
 import java.util.EnumSet;
@@ -50,25 +50,25 @@ public class NavigationBadgeService {
             NotificationType.PROGRESS
     );
 
-    private final OrderRepository orderRepository;
-    private final BookingRepository bookingRepository;
-    private final ProductVariantRepository productVariantRepository;
-    private final PaymentRepository paymentRepository;
+    private final OrderLifecyclePort orderLifecyclePort;
+    private final BookingLifecyclePort bookingLifecyclePort;
+    private final CatalogQueryPort catalogQueryPort;
+    private final PaymentPort paymentPort;
     private final SupportTicketRepository supportTicketRepository;
     private final NotificationRepository notificationRepository;
 
     public NavigationBadgeService(
-            OrderRepository orderRepository,
-            BookingRepository bookingRepository,
-            ProductVariantRepository productVariantRepository,
-            PaymentRepository paymentRepository,
+            OrderLifecyclePort orderLifecyclePort,
+            BookingLifecyclePort bookingLifecyclePort,
+            CatalogQueryPort catalogQueryPort,
+            PaymentPort paymentPort,
             SupportTicketRepository supportTicketRepository,
             NotificationRepository notificationRepository
     ) {
-        this.orderRepository = orderRepository;
-        this.bookingRepository = bookingRepository;
-        this.productVariantRepository = productVariantRepository;
-        this.paymentRepository = paymentRepository;
+        this.orderLifecyclePort = orderLifecyclePort;
+        this.bookingLifecyclePort = bookingLifecyclePort;
+        this.catalogQueryPort = catalogQueryPort;
+        this.paymentPort = paymentPort;
         this.supportTicketRepository = supportTicketRepository;
         this.notificationRepository = notificationRepository;
     }
@@ -87,13 +87,13 @@ public class NavigationBadgeService {
 
         return switch (principal.role()) {
             case ADMIN -> {
-                long adminOrders = orderRepository.countByStatusIn(ADMIN_ORDER_STATUSES)
-                        + paymentRepository.countByStatus(PaymentStatus.REFUND_PENDING);
-                long adminBookings = bookingRepository.countByStatusIn(ADMIN_BOOKING_STATUSES);
-                long adminInventory = productVariantRepository.countActiveLowStockVariants(LOW_STOCK_THRESHOLD);
+                long adminOrders = orderLifecyclePort.countOrdersByStatuses(ADMIN_ORDER_STATUSES)
+                        + paymentPort.countByStatus(PaymentStatus.REFUND_PENDING);
+                long adminBookings = bookingLifecyclePort.countBookingsByStatuses(ADMIN_BOOKING_STATUSES);
+                long adminInventory = catalogQueryPort.countActiveLowStockVariants(LOW_STOCK_THRESHOLD);
                 long adminSupport = supportTicketRepository.countByUnreadByAdminTrueOrStatus(SupportTicketStatus.OPEN);
-                long staffBookings = bookingRepository.countByStatusIn(STAFF_BOOKING_STATUSES);
-                long shipperOrders = orderRepository.countByStatusAndShipperIsNull(OrderStatus.READY_FOR_SHIPPING);
+                long staffBookings = bookingLifecyclePort.countBookingsByStatuses(STAFF_BOOKING_STATUSES);
+                long shipperOrders = orderLifecyclePort.countReadyForShippingUnassigned();
                 yield new NavigationBadgesResponse(
                         adminOrders,
                         adminBookings,
@@ -108,9 +108,9 @@ public class NavigationBadgeService {
                 );
             }
             case SALES -> {
-                long adminOrders = orderRepository.countByStatusIn(ADMIN_ORDER_STATUSES);
-                long adminBookings = bookingRepository.countByStatusIn(ADMIN_BOOKING_STATUSES);
-                long adminInventory = productVariantRepository.countActiveLowStockVariants(LOW_STOCK_THRESHOLD);
+                long adminOrders = orderLifecyclePort.countOrdersByStatuses(ADMIN_ORDER_STATUSES);
+                long adminBookings = bookingLifecyclePort.countBookingsByStatuses(ADMIN_BOOKING_STATUSES);
+                long adminInventory = catalogQueryPort.countActiveLowStockVariants(LOW_STOCK_THRESHOLD);
                 yield new NavigationBadgesResponse(
                         adminOrders,
                         adminBookings,
@@ -125,7 +125,7 @@ public class NavigationBadgeService {
                 );
             }
             case GROOMER -> {
-                long staffBookings = bookingRepository.countByGroomerIdAndStatusIn(userId, STAFF_BOOKING_STATUSES);
+                long staffBookings = bookingLifecyclePort.countBookingsByGroomerAndStatuses(userId, STAFF_BOOKING_STATUSES);
                 yield new NavigationBadgesResponse(
                         0L,
                         0L,
@@ -140,8 +140,8 @@ public class NavigationBadgeService {
                 );
             }
             case SHIPPER -> {
-                long shipperOrders = orderRepository.countByStatusAndShipperIsNull(OrderStatus.READY_FOR_SHIPPING)
-                        + orderRepository.countByStatusAndShipperId(OrderStatus.DELIVERY_FAILED, userId);
+                long shipperOrders = orderLifecyclePort.countReadyForShippingUnassigned()
+                        + orderLifecyclePort.countOrdersByStatusAndShipperId(OrderStatus.DELIVERY_FAILED, userId);
                 yield new NavigationBadgesResponse(
                         0L,
                         0L,

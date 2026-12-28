@@ -1,8 +1,11 @@
 package com.petcare.order.domain;
 
+import com.petcare.common.domain.OrderStatus;
+import com.petcare.common.domain.OrderPaymentStatus;
+import com.petcare.common.domain.PaymentMethod;
+import com.petcare.common.domain.OrderChannel;
 import com.petcare.branch.domain.StoreBranch;
-import com.petcare.user.domain.MembershipTier;
-import com.petcare.user.domain.User;
+import com.petcare.common.domain.MembershipTier;
 import com.petcare.voucher.domain.Voucher;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -33,9 +36,8 @@ public class Order {
     @Column(nullable = false, unique = true, length = 40)
     private String code;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
@@ -73,9 +75,14 @@ public class Order {
     @Column(columnDefinition = "TEXT")
     private String note;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "shipper_id")
-    private User shipper;
+    @Column(name = "shipper_id")
+    private Long shipperId;
+
+    @Column(name = "shipper_name", length = 150)
+    private String shipperName;
+
+    @Column(name = "shipper_phone", length = 30)
+    private String shipperPhone;
 
     @Column(name = "shipper_assigned_at")
     private Instant shipperAssignedAt;
@@ -145,9 +152,8 @@ public class Order {
     @Column(name = "member_tier", length = 20)
     private MembershipTier memberTier;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "created_by_staff_id")
-    private User createdByStaff;
+    @Column(name = "created_by_staff_id")
+    private Long createdByStaffId;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -198,12 +204,12 @@ public class Order {
         this.code = code;
     }
 
-    public User getUser() {
-        return user;
+    public Long getUserId() {
+        return userId;
     }
 
-    public void setUser(User user) {
-        this.user = user;
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 
     public OrderStatus getStatus() {
@@ -294,12 +300,28 @@ public class Order {
         this.note = note;
     }
 
-    public User getShipper() {
-        return shipper;
+    public Long getShipperId() {
+        return shipperId;
     }
 
-    public void setShipper(User shipper) {
-        this.shipper = shipper;
+    public void setShipperId(Long shipperId) {
+        this.shipperId = shipperId;
+    }
+
+    public String getShipperName() {
+        return shipperName;
+    }
+
+    public void setShipperName(String shipperName) {
+        this.shipperName = shipperName;
+    }
+
+    public String getShipperPhone() {
+        return shipperPhone;
+    }
+
+    public void setShipperPhone(String shipperPhone) {
+        this.shipperPhone = shipperPhone;
     }
 
     public Instant getShipperAssignedAt() {
@@ -470,12 +492,12 @@ public class Order {
         this.memberTier = memberTier;
     }
 
-    public User getCreatedByStaff() {
-        return createdByStaff;
+    public Long getCreatedByStaffId() {
+        return createdByStaffId;
     }
 
-    public void setCreatedByStaff(User createdByStaff) {
-        this.createdByStaff = createdByStaff;
+    public void setCreatedByStaffId(Long createdByStaffId) {
+        this.createdByStaffId = createdByStaffId;
     }
 
     public Instant getCreatedAt() {

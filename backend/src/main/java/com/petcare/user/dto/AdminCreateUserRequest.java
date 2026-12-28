@@ -1,6 +1,6 @@
 package com.petcare.user.dto;
 
-import com.petcare.user.domain.UserRole;
+import com.petcare.common.domain.UserRole;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

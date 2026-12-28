@@ -1,9 +1,9 @@
 package com.petcare.booking.dto;
 
 import com.petcare.booking.domain.Booking;
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingStatus;
 import com.petcare.booking.domain.ServiceType;
-import com.petcare.user.domain.MembershipTier;
+import com.petcare.common.domain.MembershipTier;
 import java.time.Instant;
 import java.util.List;
 
@@ -64,15 +64,15 @@ public record BookingDetailResponse(
                 booking.getId(),
                 booking.getCode(),
                 booking.getStatus(),
-                booking.getCustomer().getId(),
-                booking.getCustomer().getFullName(),
+                booking.getCustomerId(),
+                booking.getCustomerName(),
                 booking.getService().getId(),
                 booking.getService().getName(),
                 booking.getService().getType(),
-                booking.getPet().getId(),
-                booking.getPet().getName(),
-                booking.getGroomer().getId(),
-                booking.getGroomer().getFullName(),
+                booking.getPetId(),
+                booking.getPetName(),
+                booking.getGroomerId(),
+                booking.getGroomerName(),
                 booking.getStartTime(),
                 booking.getEndTime(),
                 booking.getOriginalAmount(),

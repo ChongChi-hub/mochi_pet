@@ -10,23 +10,23 @@ import com.petcare.order.domain.Cart;
 import com.petcare.order.domain.CartItem;
 import com.petcare.order.domain.Order;
 import com.petcare.order.domain.OrderItem;
-import com.petcare.order.domain.OrderPaymentStatus;
-import com.petcare.order.domain.OrderStatus;
-import com.petcare.order.domain.PaymentMethod;
+import com.petcare.common.domain.OrderPaymentStatus;
+import com.petcare.common.domain.OrderStatus;
+import com.petcare.common.domain.PaymentMethod;
 import com.petcare.order.repository.CartItemRepository;
 import com.petcare.order.repository.CartRepository;
 import com.petcare.order.repository.OrderItemRepository;
 import com.petcare.order.repository.OrderRepository;
 import com.petcare.payment.config.PayosProperties;
 import com.petcare.payment.domain.Payment;
-import com.petcare.payment.domain.PaymentProvider;
-import com.petcare.payment.domain.PaymentStatus;
-import com.petcare.payment.domain.PaymentType;
+import com.petcare.common.domain.PaymentProvider;
+import com.petcare.common.domain.PaymentStatus;
+import com.petcare.common.domain.PaymentType;
 import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -223,7 +223,7 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
         ProductVariant variant = productVariantRepository.findAll().getFirst();
 
         Cart cart = new Cart();
-        cart.setUser(customer);
+        cart.setUserId(customer.getId());
         cart = cartRepository.saveAndFlush(cart);
 
         CartItem cartItem = new CartItem();
@@ -234,7 +234,7 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
 
         Order order = new Order();
         order.setCode("MP-20261219-TEST01");
-        order.setUser(customer);
+        order.setUserId(customer.getId());
         order.setStatus(OrderStatus.PENDING_PAYMENT);
         order.setSubtotal(200_000L);
         order.setShippingFee(30_000L);
@@ -259,7 +259,9 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
         orderItem = orderItemRepository.saveAndFlush(orderItem);
 
         Payment payment = new Payment();
-        payment.setOrder(order);
+        payment.setOrderId(order.getId());
+        payment.setOrderCode(order.getCode());
+        payment.setUserId(customer.getId());
         payment.setPaymentType(PaymentType.ORDER_FULL);
         payment.setProvider(PaymentProvider.PAYOS);
         payment.setTxnRef("1734768000001");
@@ -280,7 +282,7 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
 
         Payment reloadedPayment = paymentRepository.findByTxnRefForUpdate("1734768000001").orElseThrow();
         assertThat(reloadedPayment.getRawResponse()).contains("\"00\"");
-        assertThat(reloadedPayment.getOrder().getId()).isEqualTo(order.getId());
+        assertThat(reloadedPayment.getOrderId()).isEqualTo(order.getId());
     }
 
     @Test
@@ -383,7 +385,7 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
 
         Order order = new Order();
         order.setCode("MP-V15-SHIP-01");
-        order.setUser(customer);
+        order.setUserId(customer.getId());
         order.setStatus(OrderStatus.READY_FOR_SHIPPING);
         order.setSubtotal(100_000L);
         order.setShippingFee(30_000L);
@@ -394,7 +396,9 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
         order.setShippingAddress("123 Le Loi");
         order.setPaymentMethod(PaymentMethod.COD);
         order.setPaymentStatus(OrderPaymentStatus.PENDING);
-        order.setShipper(shipper);
+        order.setShipperId(shipper.getId());
+        order.setShipperName(shipper.getFullName());
+        order.setShipperPhone(shipper.getPhone());
         order.setShipperAssignedAt(Instant.now());
         order = orderRepository.saveAndFlush(order);
 
@@ -402,7 +406,7 @@ class CommerceSchemaMigrationTest extends AbstractIntegrationTest {
 
         Order reloaded = orderRepository.findByCode("MP-V15-SHIP-01").orElseThrow();
         assertThat(reloaded.getStatus()).isEqualTo(OrderStatus.READY_FOR_SHIPPING);
-        assertThat(reloaded.getShipper().getId()).isEqualTo(shipper.getId());
+        assertThat(reloaded.getShipperId()).isEqualTo(shipper.getId());
         assertThat(reloaded.getShipperAssignedAt()).isNotNull();
     }
 

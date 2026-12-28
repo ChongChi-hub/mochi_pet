@@ -22,8 +22,8 @@ import com.petcare.catalog.repository.ProductVariantRepository;
 import com.petcare.common.domain.AllergenTag;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -230,7 +230,7 @@ class CatalogSchemaMigrationTest extends AbstractIntegrationTest {
         movement.setDelta(12);
         movement.setReason(InventoryMovementReason.IMPORT);
         movement.setNote("Nhập kho test");
-        movement.setCreatedBy(admin);
+        movement.setCreatedByUserId(admin.getId());
         inventoryMovementRepository.saveAndFlush(movement);
 
         Integer initialVersion = variant.getVersion();
@@ -252,7 +252,7 @@ class CatalogSchemaMigrationTest extends AbstractIntegrationTest {
                 .findByVariantIdOrderByCreatedAtDescIdDesc(variant.getId());
         assertThat(movements).hasSize(1);
         assertThat(movements.getFirst().getReason()).isEqualTo(InventoryMovementReason.IMPORT);
-        assertThat(movements.getFirst().getCreatedBy().getId()).isEqualTo(admin.getId());
+        assertThat(movements.getFirst().getCreatedByUserId()).isEqualTo(admin.getId());
     }
 
     @Test

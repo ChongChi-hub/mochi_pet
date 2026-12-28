@@ -1,5 +1,7 @@
 package com.petcare.pet.domain;
 
+import com.petcare.common.domain.PetSpecies;
+
 import com.petcare.user.domain.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

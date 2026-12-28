@@ -1,5 +1,9 @@
 package com.petcare.user.domain;
 
+import com.petcare.common.domain.MembershipTier;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
+import com.petcare.common.security.JwtSubject;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -16,7 +20,7 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "users")
-public class User {
+public class User implements JwtSubject {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

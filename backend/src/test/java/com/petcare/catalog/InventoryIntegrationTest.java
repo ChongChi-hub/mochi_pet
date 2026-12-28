@@ -23,8 +23,8 @@ import com.petcare.catalog.repository.ProductVariantRepository;
 import com.petcare.common.security.JwtService;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -444,8 +444,8 @@ class InventoryIntegrationTest extends AbstractIntegrationTest {
         assertThat(movements).allSatisfy(movement -> {
             assertThat(movement.getDelta()).isEqualTo(-2);
             assertThat(movement.getReason()).isEqualTo(InventoryMovementReason.ADJUST);
-            assertThat(movement.getCreatedBy()).isNotNull();
-            assertThat(movement.getCreatedBy().getId()).isEqualTo(salesUser.getId());
+            assertThat(movement.getCreatedByUserId()).isNotNull();
+            assertThat(movement.getCreatedByUserId()).isEqualTo(salesUser.getId());
         });
     }
 

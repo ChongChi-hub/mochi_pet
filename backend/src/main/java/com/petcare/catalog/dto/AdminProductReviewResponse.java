@@ -21,21 +21,18 @@ public record AdminProductReviewResponse(
         Instant createdAt,
         Instant updatedAt
 ) {
-    public static AdminProductReviewResponse from(ProductReview review) {
-        String adminAuthor = review.getAdminRepliedBy() != null
-                ? review.getAdminRepliedBy().getFullName()
-                : null;
+    public static AdminProductReviewResponse from(ProductReview review, String adminReplyAuthorName) {
         return new AdminProductReviewResponse(
                 review.getId(),
                 review.getProduct().getId(),
                 review.getProduct().getName(),
                 review.getProduct().getSlug(),
-                review.getCustomer().getFullName(),
+                review.getAuthorName(),
                 review.getRating(),
                 review.getComment(),
                 review.isVerifiedPurchase(),
                 review.getAdminReply(),
-                adminAuthor,
+                adminReplyAuthorName,
                 review.getAdminRepliedAt(),
                 review.getCreatedAt(),
                 review.getUpdatedAt()

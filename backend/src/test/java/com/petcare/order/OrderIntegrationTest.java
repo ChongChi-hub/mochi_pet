@@ -23,24 +23,24 @@ import com.petcare.catalog.repository.ProductRepository;
 import com.petcare.catalog.repository.ProductVariantRepository;
 import com.petcare.common.security.JwtService;
 import com.petcare.notification.domain.Notification;
-import com.petcare.notification.domain.NotificationType;
+import com.petcare.common.domain.NotificationType;
 import com.petcare.notification.repository.NotificationRepository;
 import com.petcare.order.domain.Order;
-import com.petcare.order.domain.OrderPaymentStatus;
-import com.petcare.order.domain.OrderStatus;
-import com.petcare.order.domain.PaymentMethod;
+import com.petcare.common.domain.OrderPaymentStatus;
+import com.petcare.common.domain.OrderStatus;
+import com.petcare.common.domain.PaymentMethod;
 import com.petcare.order.repository.OrderRepository;
 import com.petcare.order.service.OrderService;
 import com.petcare.payment.domain.Payment;
-import com.petcare.payment.domain.PaymentProvider;
-import com.petcare.payment.domain.PaymentStatus;
-import com.petcare.payment.domain.PaymentType;
+import com.petcare.common.domain.PaymentProvider;
+import com.petcare.common.domain.PaymentStatus;
+import com.petcare.common.domain.PaymentType;
 import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.Address;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.AddressRepository;
 import com.petcare.user.repository.UserRepository;
 import com.petcare.voucher.domain.Voucher;
@@ -239,7 +239,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
         assertThat(movementsA.get(0).getReason()).isEqualTo(InventoryMovementReason.ORDER);
         assertThat(movementsA.get(0).getDelta()).isEqualTo(-2);
         assertThat(movementsA.get(0).getRefId()).isEqualTo(orderId);
-        assertThat(movementsA.get(0).getCreatedBy().getId()).isEqualTo(customer.user().getId());
+        assertThat(movementsA.get(0).getCreatedByUserId()).isEqualTo(customer.user().getId());
 
         // Cart cleared
         mockMvc.perform(get("/api/v1/cart")
@@ -499,7 +499,9 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
         orderRepository.saveAndFlush(payosOrder);
 
         Payment paidPayment = new Payment();
-        paidPayment.setOrder(payosOrder);
+        paidPayment.setOrderId(payosOrder.getId());
+        paidPayment.setOrderCode(payosOrder.getCode());
+        paidPayment.setUserId(payosOrder.getUserId());
         paidPayment.setPaymentType(PaymentType.ORDER_FULL);
         paidPayment.setProvider(PaymentProvider.PAYOS);
         paidPayment.setTxnRef("PAYOS-PAID-" + System.nanoTime());
@@ -655,7 +657,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.deliveredAt").isNotEmpty());
 
         Order completedOrder = orderRepository.findByCode(codCode).orElseThrow();
-        assertThat(completedOrder.getShipper().getId()).isEqualTo(shipper.user().getId());
+        assertThat(completedOrder.getShipperId()).isEqualTo(shipper.user().getId());
         assertThat(completedOrder.getShipperAssignedAt()).isNotNull();
         assertThat(completedOrder.getDeliveredAt()).isNotNull();
 
@@ -802,7 +804,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
 
         // Determine winner & non-winner for remaining ownership checks
         Order claimedFirst = orderRepository.findByCode(firstCode).orElseThrow();
-        TestUser winner = claimedFirst.getShipper().getId().equals(shipper1.user().getId()) ? shipper1 : shipper2;
+        TestUser winner = claimedFirst.getShipperId().equals(shipper1.user().getId()) ? shipper1 : shipper2;
         TestUser otherShipper = winner == shipper1 ? shipper2 : shipper1;
 
         // Duplicate accept by winner also -> 409 CONFLICT
@@ -902,7 +904,9 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
         orderRepository.saveAndFlush(order);
 
         Payment paidPayment = new Payment();
-        paidPayment.setOrder(order);
+        paidPayment.setOrderId(order.getId());
+        paidPayment.setOrderCode(order.getCode());
+        paidPayment.setUserId(order.getUserId());
         paidPayment.setPaymentType(PaymentType.ORDER_FULL);
         paidPayment.setProvider(PaymentProvider.PAYOS);
         paidPayment.setTxnRef("PAYOS-DFAIL-" + System.nanoTime());
@@ -1083,7 +1087,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.shipperAssignedAt").isNotEmpty());
 
         Order reloadedAdminRedeliver = orderRepository.findByCode(adminRedeliverCode).orElseThrow();
-        assertThat(reloadedAdminRedeliver.getShipper().getId()).isEqualTo(shipper1.user().getId());
+        assertThat(reloadedAdminRedeliver.getShipperId()).isEqualTo(shipper1.user().getId());
         assertThat(reloadedAdminRedeliver.getShipperAssignedAt()).isAfterOrEqualTo(initialAssignedAt);
     }
 
@@ -1104,7 +1108,9 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
 
         Order overduePayos = orderRepository.findByCode(overduePayosCode).orElseThrow();
         Payment pendingPayment = new Payment();
-        pendingPayment.setOrder(overduePayos);
+        pendingPayment.setOrderId(overduePayos.getId());
+        pendingPayment.setOrderCode(overduePayos.getCode());
+        pendingPayment.setUserId(overduePayos.getUserId());
         pendingPayment.setPaymentType(PaymentType.ORDER_FULL);
         pendingPayment.setProvider(PaymentProvider.PAYOS);
         pendingPayment.setTxnRef("PAYOS-PEND-" + System.nanoTime());
@@ -1139,7 +1145,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
         assertThat(cancelMovements).hasSize(1);
         assertThat(cancelMovements.get(0).getDelta()).isEqualTo(2);
         assertThat(cancelMovements.get(0).getRefId()).isEqualTo(expiredReloaded.getId());
-        assertThat(cancelMovements.get(0).getCreatedBy()).isNull();
+        assertThat(cancelMovements.get(0).getCreatedByUserId()).isNull();
     }
 
     private void addCartItem(TestUser customer, Long variantId, int quantity) throws Exception {

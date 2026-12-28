@@ -12,8 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.petcare.booking.domain.BookingProgressStep;
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingProgressStep;
+import com.petcare.common.domain.BookingStatus;
 import com.petcare.booking.domain.PriceRuleSpecies;
 import com.petcare.booking.domain.ServiceItem;
 import com.petcare.booking.domain.ServicePriceRule;
@@ -24,20 +24,20 @@ import com.petcare.booking.repository.ServiceItemRepository;
 import com.petcare.booking.repository.ServicePriceRuleRepository;
 import com.petcare.booking.repository.StaffShiftRepository;
 import com.petcare.common.security.JwtService;
-import com.petcare.notification.domain.NotificationType;
+import com.petcare.common.domain.NotificationType;
 import com.petcare.notification.dto.NotificationResponse;
-import com.petcare.notification.event.StaffScheduleEvent;
+import com.petcare.common.event.StaffScheduleEvent;
 import com.petcare.payment.config.PayosProperties;
 import com.petcare.payment.dto.PayosPaymentLinkResult;
 import com.petcare.payment.dto.PayosWebhookRequest;
 import com.petcare.payment.service.PayosService;
 import com.petcare.pet.domain.Pet;
-import com.petcare.pet.domain.PetSpecies;
+import com.petcare.common.domain.PetSpecies;
 import com.petcare.pet.repository.PetRepository;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
@@ -789,7 +789,7 @@ class BookingProgressAndWebSocketIntegrationTest extends AbstractIntegrationTest
 
     private void saveShift(User staff, short dayOfWeek, LocalTime start, LocalTime end) {
         StaffShift shift = new StaffShift();
-        shift.setStaff(staff);
+        shift.setStaffId(staff.getId());
         shift.setDayOfWeek(dayOfWeek);
         shift.setStartTime(start);
         shift.setEndTime(end);

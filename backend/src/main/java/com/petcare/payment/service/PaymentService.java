@@ -2,27 +2,32 @@ package com.petcare.payment.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.petcare.booking.domain.Booking;
-import com.petcare.booking.domain.BookingStatus;
-import com.petcare.booking.repository.BookingRepository;
+import com.petcare.common.domain.BookingStatus;
+import com.petcare.common.domain.OrderChannel;
+import com.petcare.common.domain.OrderPaymentStatus;
+import com.petcare.common.domain.OrderStatus;
+import com.petcare.common.domain.PaymentMethod;
+import com.petcare.common.domain.PaymentProvider;
+import com.petcare.common.domain.PaymentStatus;
+import com.petcare.common.domain.PaymentType;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.dto.PosPaymentInitResult;
+import com.petcare.common.dto.RefundBankInfoRequest;
+import com.petcare.common.event.BookingNotificationEvent;
+import com.petcare.common.event.OrderNotificationEvent;
+import com.petcare.common.event.PaymentFailedEvent;
+import com.petcare.common.event.PaymentRefundedEvent;
+import com.petcare.common.event.PaymentSucceededEvent;
+import com.petcare.common.event.StaffScheduleEvent;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
+import com.petcare.common.outbox.OutboxEventPublisher;
+import com.petcare.common.port.BookingLifecyclePort;
+import com.petcare.common.port.BookingLifecyclePort.BookingContext;
+import com.petcare.common.port.OrderLifecyclePort;
+import com.petcare.common.port.OrderLifecyclePort.OrderContext;
 import com.petcare.common.validation.InputValidationSupport;
-import com.petcare.notification.event.BookingNotificationEvent;
-import com.petcare.notification.event.OrderNotificationEvent;
-import com.petcare.notification.event.StaffScheduleEvent;
-import com.petcare.order.domain.Order;
-import com.petcare.order.domain.OrderChannel;
-import com.petcare.order.domain.OrderPaymentStatus;
-import com.petcare.order.domain.OrderStatus;
-import com.petcare.order.domain.PaymentMethod;
-import com.petcare.order.dto.PosCheckoutResponse;
-import com.petcare.order.repository.OrderRepository;
-import com.petcare.order.service.OrderService;
 import com.petcare.payment.domain.Payment;
-import com.petcare.payment.domain.PaymentProvider;
-import com.petcare.payment.domain.PaymentStatus;
-import com.petcare.payment.domain.PaymentType;
 import com.petcare.payment.dto.BalancePaymentRequest;
 import com.petcare.payment.dto.BalancePaymentResponse;
 import com.petcare.payment.dto.PaymentResponse;
@@ -33,9 +38,7 @@ import com.petcare.payment.dto.PayosPaymentLinkResult;
 import com.petcare.payment.dto.PayosReturnResponse;
 import com.petcare.payment.dto.PayosWebhookRequest;
 import com.petcare.payment.dto.PayosWebhookResponse;
-import com.petcare.payment.dto.RefundBankInfoRequest;
 import com.petcare.payment.repository.PaymentRepository;
-import com.petcare.user.domain.UserRole;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
@@ -45,6 +48,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -69,59 +73,59 @@ public class PaymentService {
     );
 
     private final PaymentRepository paymentRepository;
-    private final OrderRepository orderRepository;
-    private final BookingRepository bookingRepository;
-    private final OrderService orderService;
+    private final OrderLifecyclePort orderLifecyclePort;
+    private final BookingLifecyclePort bookingLifecyclePort;
     private final PayosService payosService;
     private final ObjectMapper objectMapper;
     private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
+    private final OutboxEventPublisher outboxEventPublisher;
     private final TransactionTemplate writeTxTemplate;
     private final TransactionTemplate readOnlyTxTemplate;
 
     @Autowired
     public PaymentService(
             PaymentRepository paymentRepository,
-            OrderRepository orderRepository,
-            BookingRepository bookingRepository,
-            OrderService orderService,
+            OrderLifecyclePort orderLifecyclePort,
+            BookingLifecyclePort bookingLifecyclePort,
             PayosService payosService,
             ObjectMapper objectMapper,
             ApplicationEventPublisher eventPublisher,
+            OutboxEventPublisher outboxEventPublisher,
             PlatformTransactionManager transactionManager
     ) {
         this(
                 paymentRepository,
-                orderRepository,
-                bookingRepository,
-                orderService,
+                orderLifecyclePort,
+                bookingLifecyclePort,
                 payosService,
                 objectMapper,
                 Clock.systemUTC(),
                 eventPublisher,
+                outboxEventPublisher,
                 transactionManager
         );
     }
 
     public PaymentService(
             PaymentRepository paymentRepository,
-            OrderRepository orderRepository,
-            BookingRepository bookingRepository,
-            OrderService orderService,
+            OrderLifecyclePort orderLifecyclePort,
+            BookingLifecyclePort bookingLifecyclePort,
             PayosService payosService,
             ObjectMapper objectMapper,
             Clock clock,
             ApplicationEventPublisher eventPublisher,
+            OutboxEventPublisher outboxEventPublisher,
             PlatformTransactionManager transactionManager
     ) {
         this.paymentRepository = paymentRepository;
-        this.orderRepository = orderRepository;
-        this.bookingRepository = bookingRepository;
-        this.orderService = orderService;
+        this.orderLifecyclePort = orderLifecyclePort;
+        this.bookingLifecyclePort = bookingLifecyclePort;
         this.payosService = payosService;
         this.objectMapper = objectMapper;
         this.clock = clock;
         this.eventPublisher = eventPublisher;
+        this.outboxEventPublisher = outboxEventPublisher;
         if (transactionManager != null) {
             this.writeTxTemplate = new TransactionTemplate(transactionManager);
             this.readOnlyTxTemplate = new TransactionTemplate(transactionManager);
@@ -138,17 +142,17 @@ public class PaymentService {
      * gracefully falling back to manual bank-transfer confirmation if the PayOS gateway is unavailable.
      */
     @Transactional
-    public PosCheckoutResponse createPosPayosPayment(String orderCode) {
-        Order order = orderRepository.findByCodeForUpdate(orderCode)
+    public PosPaymentInitResult createPosPayosPayment(String orderCode) {
+        OrderContext order = orderLifecyclePort.lockOrderByCode(orderCode)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng"));
-        if (order.getOrderChannel() != OrderChannel.POS
-                || order.getPaymentMethod() != PaymentMethod.PAYOS
-                || order.getStatus() != OrderStatus.PENDING_PAYMENT
-                || order.getPaymentStatus() != OrderPaymentStatus.PENDING) {
+        if (order.orderChannel() != OrderChannel.POS
+                || order.paymentMethod() != PaymentMethod.PAYOS
+                || order.status() != OrderStatus.PENDING_PAYMENT
+                || order.paymentStatus() != OrderPaymentStatus.PENDING) {
             throw new AppException(ErrorCode.CONFLICT, "Đơn hàng tại quầy không ở trạng thái chờ chuyển khoản");
         }
 
-        markPendingPaymentsFailed(paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.getId()), null);
+        markPendingPaymentsFailed(paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.id()), null);
 
         long payosOrderCode = generatePayosOrderCode();
         String txnRef = String.valueOf(payosOrderCode);
@@ -159,8 +163,8 @@ public class PaymentService {
         try {
             PayosPaymentLinkResult link = payosService.createPaymentLink(
                     payosOrderCode,
-                    order.getTotal(),
-                    "MochiPet " + order.getCode()
+                    order.total(),
+                    "MochiPet " + order.code()
             );
             paymentUrl = link.checkoutUrl();
             qrCode = link.qrCode();
@@ -171,16 +175,17 @@ public class PaymentService {
         }
 
         Payment payment = new Payment();
-        payment.setOrder(order);
+        payment.setOrderId(order.id());
+        payment.setOrderCode(order.code());
+        payment.setUserId(order.userId());
         payment.setPaymentType(PaymentType.ORDER_FULL);
         payment.setProvider(PaymentProvider.PAYOS);
         payment.setTxnRef(txnRef);
-        payment.setAmount(order.getTotal());
+        payment.setAmount(order.total());
         payment.setStatus(PaymentStatus.PENDING);
         paymentRepository.saveAndFlush(payment);
 
-        return new PosCheckoutResponse(
-                orderService.getAdminOrder(order.getCode()),
+        return new PosPaymentInitResult(
                 paymentUrl,
                 qrCode,
                 txnRef,
@@ -283,7 +288,6 @@ public class PaymentService {
             );
         }
 
-        // Only PayOS authoritative CANCELLED/EXPIRED status settles failure; cancel=true on PENDING stays non-mutating.
         String message = Boolean.TRUE.equals(cancel)
                 ? "Đã ghi nhận yêu cầu hủy thanh toán, đang chờ xác nhận từ cổng thanh toán (" + normalizedStatus + ")"
                 : "Trạng thái thanh toán hiện tại: " + normalizedStatus;
@@ -355,13 +359,13 @@ public class PaymentService {
             throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn");
         }
 
-        Booking booking = bookingRepository.findByCodeForUpdate(normalizedCode)
+        BookingContext booking = bookingLifecyclePort.lockBookingByCode(normalizedCode)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
 
-        if (!ALLOWED_BALANCE_BOOKING_STATUSES.contains(booking.getStatus())) {
+        if (!ALLOWED_BALANCE_BOOKING_STATUSES.contains(booking.status())) {
             throw new AppException(
                     ErrorCode.CONFLICT,
-                    "Không thể thu phần tiền còn lại cho lịch hẹn ở trạng thái: " + booking.getStatus()
+                    "Không thể thu phần tiền còn lại cho lịch hẹn ở trạng thái: " + booking.status()
             );
         }
 
@@ -372,32 +376,36 @@ public class PaymentService {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Thanh toán phần còn lại của lịch hẹn chỉ hỗ trợ tiền mặt (CASH) hoặc PayOS");
         }
 
-        long remaining = booking.getTotalAmount() - paymentRepository.sumSuccessfulAmountByBookingId(booking.getId());
+        long remaining = booking.totalAmount() - paymentRepository.sumSuccessfulAmountByBookingId(booking.id());
         if (remaining <= 0) {
             throw new AppException(ErrorCode.CONFLICT, "Lịch hẹn đã được thanh toán đầy đủ");
         }
 
         markPendingPaymentsFailed(
-                paymentRepository.findByBookingIdOrderByCreatedAtDesc(booking.getId()),
+                paymentRepository.findByBookingIdOrderByCreatedAtDesc(booking.id()),
                 PaymentType.BOOKING_BALANCE
         );
 
         Payment payment = new Payment();
-        payment.setBooking(booking);
+        payment.setBookingId(booking.id());
+        payment.setBookingCode(booking.code());
+        payment.setUserId(booking.customerId());
         payment.setPaymentType(PaymentType.BOOKING_BALANCE);
         payment.setProvider(request.provider());
         payment.setAmount(remaining);
 
         if (request.provider() == PaymentProvider.CASH) {
-            String txnRef = generateCashTxnRef(booking.getCode());
+            String txnRef = generateCashTxnRef(booking.code());
+            Instant now = Instant.now(clock);
             payment.setTxnRef(txnRef);
             payment.setStatus(PaymentStatus.SUCCESS);
-            payment.setPaidAt(Instant.now(clock));
+            payment.setPaidAt(now);
             Payment saved = paymentRepository.saveAndFlush(payment);
+            emitPaymentSucceeded(saved);
             publishBookingNotification(
                     booking,
                     "Đã thanh toán số dư tại quầy",
-                    "Thanh toán tiền mặt số dư cho lịch hẹn " + booking.getCode() + " đã được ghi nhận."
+                    "Thanh toán tiền mặt số dư cho lịch hẹn " + booking.code() + " đã được ghi nhận."
             );
             publishStaffScheduleEvent(booking, "BALANCE_PAID");
             return new BalancePaymentResponse(PaymentResponse.from(saved), null, null);
@@ -412,7 +420,7 @@ public class PaymentService {
         PayosPaymentLinkResult link = payosService.createPaymentLink(
                 payosOrderCode,
                 remaining,
-                "MochiPet " + booking.getCode()
+                "MochiPet " + booking.code()
         );
         return new BalancePaymentResponse(PaymentResponse.from(saved), link.checkoutUrl(), link.qrCode());
     }
@@ -431,13 +439,8 @@ public class PaymentService {
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy giao dịch thanh toán"));
 
         boolean isStaff = role == UserRole.ADMIN || role == UserRole.SALES;
-        boolean isOrderOwner = userId != null
-                && payment.getOrder() != null
-                && payment.getOrder().getUser().getId().equals(userId);
-        boolean isBookingCustomer = userId != null
-                && payment.getBooking() != null
-                && payment.getBooking().getCustomer().getId().equals(userId);
-        if (!isStaff && !isOrderOwner && !isBookingCustomer) {
+        boolean isOwner = isPaymentOwner(userId, payment);
+        if (!isStaff && !isOwner) {
             throw new AppException(ErrorCode.FORBIDDEN, "Bạn không có quyền truy cập");
         }
 
@@ -450,17 +453,9 @@ public class PaymentService {
     @Transactional
     public PaymentResponse updateRefundBankInfo(Long userId, Long paymentId, RefundBankInfoRequest request) {
         LockedPaymentContext context = lockParentAndPayment(paymentId);
-        Order order = context.order();
-        Booking booking = context.booking();
         Payment payment = context.payment();
 
-        boolean isOrderOwner = userId != null
-                && order != null
-                && order.getUser().getId().equals(userId);
-        boolean isBookingCustomer = userId != null
-                && booking != null
-                && booking.getCustomer().getId().equals(userId);
-        if (!isOrderOwner && !isBookingCustomer) {
+        if (!isPaymentOwner(userId, payment, context.order(), context.booking())) {
             throw new AppException(
                     ErrorCode.FORBIDDEN,
                     "Bạn không có quyền cập nhật thông tin hoàn tiền cho giao dịch này"
@@ -476,8 +471,10 @@ public class PaymentService {
 
         PaymentRefundSupport.applyRefundBankInfo(payment, request, Instant.now(clock));
         Payment saved = paymentRepository.saveAndFlush(payment);
-        if (order != null || booking != null) {
-            eventPublisher.publishEvent(PaymentRefundSupport.buildRefundBankUpdatedAlert(order, booking, saved));
+        String orderCode = context.order() != null ? context.order().code() : saved.getOrderCode();
+        String bookingCode = context.booking() != null ? context.booking().code() : saved.getBookingCode();
+        if (orderCode != null || bookingCode != null) {
+            eventPublisher.publishEvent(PaymentRefundSupport.buildRefundBankUpdatedAlert(orderCode, bookingCode, saved));
         }
         return PaymentResponse.from(saved);
     }
@@ -488,8 +485,8 @@ public class PaymentService {
     @Transactional
     public PaymentResponse confirmRefund(Long paymentId) {
         LockedPaymentContext context = lockParentAndPayment(paymentId);
-        Order order = context.order();
-        Booking booking = context.booking();
+        OrderContext order = context.order();
+        BookingContext booking = context.booking();
         Payment payment = context.payment();
 
         if (payment.getStatus() != PaymentStatus.REFUND_PENDING) {
@@ -499,25 +496,45 @@ public class PaymentService {
             );
         }
 
+        Instant refundedAt = Instant.now(clock);
         payment.setStatus(PaymentStatus.REFUNDED);
-        payment.setRefundedAt(Instant.now(clock));
+        payment.setRefundedAt(refundedAt);
         if (order != null) {
-            order.setPaymentStatus(OrderPaymentStatus.REFUNDED);
-            orderRepository.saveAndFlush(order);
+            orderLifecyclePort.markOrderPaymentRefunded(order.id());
         }
 
         Payment saved = paymentRepository.saveAndFlush(payment);
+        if (outboxEventPublisher != null) {
+            outboxEventPublisher.publish(
+                    "PAYMENT",
+                    String.valueOf(saved.getId()),
+                    "PaymentRefunded",
+                    "petcare.payment.events",
+                    new PaymentRefundedEvent(
+                            UUID.randomUUID().toString(),
+                            saved.getId(),
+                            saved.getPaymentType(),
+                            saved.getOrderId(),
+                            order != null ? order.code() : saved.getOrderCode(),
+                            saved.getBookingId(),
+                            booking != null ? booking.code() : saved.getBookingCode(),
+                            saved.getUserId(),
+                            saved.getAmount(),
+                            refundedAt
+                    )
+            );
+        }
         if (order != null) {
             publishOrderNotification(
                     order,
                     "Hoàn tiền đơn hàng thành công",
-                    "Khoản hoàn tiền cho đơn hàng " + order.getCode() + " đã được xác nhận."
+                    "Khoản hoàn tiền cho đơn hàng " + order.code() + " đã được xác nhận."
             );
         } else if (booking != null) {
             publishBookingNotification(
                     booking,
                     "Hoàn tiền cọc lịch hẹn thành công",
-                    "Khoản hoàn tiền cọc cho lịch hẹn " + booking.getCode() + " đã được xác nhận."
+                    "Khoản hoàn tiền cọc cho lịch hẹn " + booking.code() + " đã được xác nhận."
             );
         }
         return PaymentResponse.from(saved);
@@ -528,17 +545,16 @@ public class PaymentService {
             throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy giao dịch thanh toán");
         }
 
-        // Lock parent (Order or Booking) before Payment to enforce canonical lock order.
         Long orderId = paymentRepository.findOrderIdById(paymentId).orElse(null);
         Long bookingId = orderId == null ? paymentRepository.findBookingIdById(paymentId).orElse(null) : null;
 
-        Order order = null;
-        Booking booking = null;
+        OrderContext order = null;
+        BookingContext booking = null;
         if (orderId != null) {
-            order = orderRepository.findByIdForUpdate(orderId)
+            order = orderLifecyclePort.lockOrderById(orderId)
                     .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng"));
         } else if (bookingId != null) {
-            booking = bookingRepository.findByIdForUpdate(bookingId)
+            booking = bookingLifecyclePort.lockBookingById(bookingId)
                     .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
         }
 
@@ -547,42 +563,73 @@ public class PaymentService {
         return new LockedPaymentContext(order, booking, payment);
     }
 
-    private record LockedPaymentContext(Order order, Booking booking, Payment payment) {
+    private record LockedPaymentContext(OrderContext order, BookingContext booking, Payment payment) {
+    }
+
+    private boolean isPaymentOwner(Long userId, Payment payment) {
+        if (userId == null || payment == null) {
+            return false;
+        }
+        if (payment.getUserId() != null) {
+            return payment.getUserId().equals(userId);
+        }
+        if (payment.getOrderCode() != null) {
+            return orderLifecyclePort.existsOrderOwnedByUser(payment.getOrderCode(), userId);
+        }
+        if (payment.getBookingCode() != null) {
+            return bookingLifecyclePort.existsBookingOwnedByCustomer(payment.getBookingCode(), userId);
+        }
+        return false;
+    }
+
+    private boolean isPaymentOwner(Long userId, Payment payment, OrderContext order, BookingContext booking) {
+        if (userId == null) {
+            return false;
+        }
+        if (order != null) {
+            return userId.equals(order.userId());
+        }
+        if (booking != null) {
+            return userId.equals(booking.customerId());
+        }
+        return userId.equals(payment.getUserId());
     }
 
     private PayosCreateResponse createOrderPayosPayment(Long userId, String orderCode) {
-        Order order = orderRepository.findByCodeForUpdate(orderCode)
+        OrderContext order = orderLifecyclePort.lockOrderByCode(orderCode)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng"));
-        if (!order.getUser().getId().equals(userId)) {
+        if (!userId.equals(order.userId())) {
             throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng");
         }
 
-        if (order.getPaymentMethod() != PaymentMethod.PAYOS
-                || order.getStatus() != OrderStatus.PENDING_PAYMENT
-                || order.getPaymentStatus() != OrderPaymentStatus.PENDING) {
+        if (order.paymentMethod() != PaymentMethod.PAYOS
+                || order.status() != OrderStatus.PENDING_PAYMENT
+                || order.paymentStatus() != OrderPaymentStatus.PENDING) {
             throw new AppException(ErrorCode.CONFLICT, "Đơn hàng không đủ điều kiện thanh toán qua PayOS");
         }
-        if (order.getTotal() == null || order.getTotal() <= 0) {
+        if (order.total() == null || order.total() <= 0) {
             throw new AppException(ErrorCode.CONFLICT, "Tổng tiền đơn hàng phải lớn hơn 0");
         }
 
-        markPendingPaymentsFailed(paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.getId()), null);
+        markPendingPaymentsFailed(paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.id()), null);
 
         long payosOrderCode = generatePayosOrderCode();
         String txnRef = String.valueOf(payosOrderCode);
         Payment payment = new Payment();
-        payment.setOrder(order);
+        payment.setOrderId(order.id());
+        payment.setOrderCode(order.code());
+        payment.setUserId(order.userId());
         payment.setPaymentType(PaymentType.ORDER_FULL);
         payment.setProvider(PaymentProvider.PAYOS);
         payment.setTxnRef(txnRef);
-        payment.setAmount(order.getTotal());
+        payment.setAmount(order.total());
         payment.setStatus(PaymentStatus.PENDING);
         paymentRepository.saveAndFlush(payment);
 
         PayosPaymentLinkResult link = payosService.createPaymentLink(
                 payosOrderCode,
-                order.getTotal(),
-                "MochiPet " + order.getCode()
+                order.total(),
+                "MochiPet " + order.code()
         );
         return new PayosCreateResponse(
                 link.checkoutUrl(),
@@ -590,49 +637,51 @@ public class PaymentService {
                 link.paymentLinkId(),
                 txnRef,
                 link.orderCode(),
-                order.getTotal(),
-                order.getCode(),
+                order.total(),
+                order.code(),
                 null
         );
     }
 
     private PayosCreateResponse createBookingDepositPayosPayment(Long userId, String bookingCode) {
-        Booking booking = bookingRepository.findByCodeForUpdate(bookingCode)
+        BookingContext booking = bookingLifecyclePort.lockBookingByCode(bookingCode)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn"));
-        if (!booking.getCustomer().getId().equals(userId)) {
+        if (!userId.equals(booking.customerId())) {
             throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy lịch hẹn");
         }
 
         Instant now = Instant.now(clock);
-        if (booking.getStatus() != BookingStatus.PENDING_DEPOSIT
-                || booking.getHoldExpiresAt() == null
-                || booking.getHoldExpiresAt().isBefore(now)) {
+        if (booking.status() != BookingStatus.PENDING_DEPOSIT
+                || booking.holdExpiresAt() == null
+                || booking.holdExpiresAt().isBefore(now)) {
             throw new AppException(ErrorCode.CONFLICT, "Lịch hẹn không đủ điều kiện thanh toán tiền cọc");
         }
-        if (booking.getDepositAmount() == null || booking.getDepositAmount() <= 0) {
+        if (booking.depositAmount() == null || booking.depositAmount() <= 0) {
             throw new AppException(ErrorCode.CONFLICT, "Số tiền đặt cọc lịch hẹn phải lớn hơn 0");
         }
 
         markPendingPaymentsFailed(
-                paymentRepository.findByBookingIdOrderByCreatedAtDesc(booking.getId()),
+                paymentRepository.findByBookingIdOrderByCreatedAtDesc(booking.id()),
                 PaymentType.BOOKING_DEPOSIT
         );
 
         long payosOrderCode = generatePayosOrderCode();
         String txnRef = String.valueOf(payosOrderCode);
         Payment payment = new Payment();
-        payment.setBooking(booking);
+        payment.setBookingId(booking.id());
+        payment.setBookingCode(booking.code());
+        payment.setUserId(booking.customerId());
         payment.setPaymentType(PaymentType.BOOKING_DEPOSIT);
         payment.setProvider(PaymentProvider.PAYOS);
         payment.setTxnRef(txnRef);
-        payment.setAmount(booking.getDepositAmount());
+        payment.setAmount(booking.depositAmount());
         payment.setStatus(PaymentStatus.PENDING);
         paymentRepository.saveAndFlush(payment);
 
         PayosPaymentLinkResult link = payosService.createPaymentLink(
                 payosOrderCode,
-                booking.getDepositAmount(),
-                "MochiPet " + booking.getCode()
+                booking.depositAmount(),
+                "MochiPet " + booking.code()
         );
         return new PayosCreateResponse(
                 link.checkoutUrl(),
@@ -640,9 +689,9 @@ public class PaymentService {
                 link.paymentLinkId(),
                 txnRef,
                 link.orderCode(),
-                booking.getDepositAmount(),
+                booking.depositAmount(),
                 null,
-                booking.getCode()
+                booking.code()
         );
     }
 
@@ -656,15 +705,14 @@ public class PaymentService {
             String rawResponse,
             String failureReason
     ) {
-        // Resolve scalar parent ID before locking so canonical lock order prevents 40P01 deadlocks.
         Long orderId = paymentRepository.findOrderIdByTxnRef(txnRef).orElse(null);
         Long bookingId = orderId == null ? paymentRepository.findBookingIdByTxnRef(txnRef).orElse(null) : null;
         if (orderId == null && bookingId == null) {
             return SettlementOutcome.NOT_FOUND;
         }
 
-        Order order = orderId != null ? orderRepository.findByIdForUpdate(orderId).orElse(null) : null;
-        Booking booking = bookingId != null ? bookingRepository.findByIdForUpdate(bookingId).orElse(null) : null;
+        OrderContext order = orderId != null ? orderLifecyclePort.lockOrderById(orderId).orElse(null) : null;
+        BookingContext booking = bookingId != null ? bookingLifecyclePort.lockBookingById(bookingId).orElse(null) : null;
         if (order == null && booking == null) {
             return SettlementOutcome.NOT_FOUND;
         }
@@ -685,13 +733,13 @@ public class PaymentService {
     }
 
     private SettlementOutcome settleOrderPayment(
-            Order order,
+            OrderContext order,
             Payment payment,
             boolean gatewaySuccess,
             String rawResponse,
             String failureReason
     ) {
-        if (payment.getStatus() != PaymentStatus.PENDING || order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+        if (payment.getStatus() != PaymentStatus.PENDING || order.status() != OrderStatus.PENDING_PAYMENT) {
             return SettlementOutcome.ALREADY_SETTLED;
         }
 
@@ -701,42 +749,31 @@ public class PaymentService {
             Instant now = Instant.now(clock);
             payment.setStatus(PaymentStatus.SUCCESS);
             payment.setPaidAt(now);
-            if (order.getOrderChannel() == OrderChannel.POS) {
-                order.setStatus(OrderStatus.COMPLETED);
-                if (order.getDeliveredAt() == null) {
-                    order.setDeliveredAt(now);
-                }
+            Payment savedPayment = paymentRepository.saveAndFlush(payment);
+            emitPaymentSucceeded(savedPayment);
+
+            if (order.orderChannel() == OrderChannel.POS) {
+                orderLifecyclePort.completePosPayosPayment(order.id(), now);
             } else {
-                order.setStatus(OrderStatus.CONFIRMED);
-            }
-            order.setPaymentStatus(OrderPaymentStatus.PAID);
-            paymentRepository.saveAndFlush(payment);
-            orderRepository.saveAndFlush(order);
-            if (order.getOrderChannel() == OrderChannel.POS) {
-                orderService.recordOrderMembershipSpend(order);
-            } else {
+                orderLifecyclePort.confirmOnlinePayosPayment(order.id());
                 publishOrderNotification(
                         order,
                         "Thanh toán đơn hàng thành công",
-                        "Đơn hàng " + order.getCode() + " đã thanh toán PayOS thành công và được xác nhận."
+                        "Đơn hàng " + order.code() + " đã thanh toán PayOS thành công và được xác nhận."
                 );
             }
         } else {
             payment.setStatus(PaymentStatus.FAILED);
-            order.setStatus(OrderStatus.CANCELLED);
-            order.setPaymentStatus(OrderPaymentStatus.FAILED);
-            // Flush both entities before restoreStockForOrder invokes clearAutomatically=true bulk stock update.
-            paymentRepository.saveAndFlush(payment);
-            orderRepository.saveAndFlush(order);
-
+            Payment savedPayment = paymentRepository.saveAndFlush(payment);
             String note = "Hủy/thất bại thanh toán PayOS (" + (failureReason != null ? failureReason : "unknown") + ")";
-            orderService.releaseVoucherForOrder(order);
-            orderService.restoreStockForOrder(order, order.getUser(), note);
-            if (order.getOrderChannel() != OrderChannel.POS) {
+            emitPaymentFailed(savedPayment, note);
+
+            orderLifecyclePort.failPayosOrderPayment(order.id(), note);
+            if (order.orderChannel() != OrderChannel.POS) {
                 publishOrderNotification(
                         order,
                         "Thanh toán đơn hàng thất bại",
-                        "Thanh toán PayOS cho đơn hàng " + order.getCode() + " không thành công. Đơn hàng đã được hủy."
+                        "Thanh toán PayOS cho đơn hàng " + order.code() + " không thành công. Đơn hàng đã được hủy."
                 );
             }
         }
@@ -745,7 +782,7 @@ public class PaymentService {
     }
 
     private SettlementOutcome settleBookingPayment(
-            Booking booking,
+            BookingContext booking,
             Payment payment,
             boolean gatewaySuccess,
             String rawResponse
@@ -755,10 +792,10 @@ public class PaymentService {
         }
 
         payment.setRawResponse(rawResponse);
+        BookingContext updatedBooking = booking;
 
         if (payment.getPaymentType() == PaymentType.BOOKING_DEPOSIT) {
-            if (booking.getStatus() != BookingStatus.PENDING_DEPOSIT) {
-                // Never resurrect an EXPIRED or CANCELLED booking on a late deposit callback.
+            if (booking.status() != BookingStatus.PENDING_DEPOSIT) {
                 payment.setStatus(PaymentStatus.FAILED);
                 paymentRepository.saveAndFlush(payment);
                 return SettlementOutcome.ALREADY_SETTLED;
@@ -766,13 +803,16 @@ public class PaymentService {
             if (gatewaySuccess) {
                 payment.setStatus(PaymentStatus.SUCCESS);
                 payment.setPaidAt(Instant.now(clock));
-                booking.setStatus(BookingStatus.CONFIRMED);
+                paymentRepository.saveAndFlush(payment);
+                emitPaymentSucceeded(payment);
+                updatedBooking = bookingLifecyclePort.markBookingDepositPaid(booking.id());
             } else {
-                // Leave booking in PENDING_DEPOSIT so customer can retry before holdExpiresAt.
                 payment.setStatus(PaymentStatus.FAILED);
+                paymentRepository.saveAndFlush(payment);
+                emitPaymentFailed(payment, "BOOKING_DEPOSIT_FAILED");
             }
         } else if (payment.getPaymentType() == PaymentType.BOOKING_BALANCE) {
-            if (!ALLOWED_BALANCE_BOOKING_STATUSES.contains(booking.getStatus())) {
+            if (!ALLOWED_BALANCE_BOOKING_STATUSES.contains(booking.status())) {
                 payment.setStatus(PaymentStatus.FAILED);
                 paymentRepository.saveAndFlush(payment);
                 return SettlementOutcome.ALREADY_SETTLED;
@@ -780,8 +820,12 @@ public class PaymentService {
             if (gatewaySuccess) {
                 payment.setStatus(PaymentStatus.SUCCESS);
                 payment.setPaidAt(Instant.now(clock));
+                paymentRepository.saveAndFlush(payment);
+                emitPaymentSucceeded(payment);
             } else {
                 payment.setStatus(PaymentStatus.FAILED);
+                paymentRepository.saveAndFlush(payment);
+                emitPaymentFailed(payment, "BOOKING_BALANCE_FAILED");
             }
         } else {
             payment.setStatus(PaymentStatus.FAILED);
@@ -789,22 +833,20 @@ public class PaymentService {
             return SettlementOutcome.ALREADY_SETTLED;
         }
 
-        paymentRepository.saveAndFlush(payment);
-        bookingRepository.saveAndFlush(booking);
         if (payment.getPaymentType() == PaymentType.BOOKING_DEPOSIT && gatewaySuccess) {
             publishBookingNotification(
-                    booking,
+                    updatedBooking,
                     "Đặt cọc lịch hẹn thành công",
-                    "Lịch hẹn " + booking.getCode() + " đã được xác nhận sau khi thanh toán tiền cọc."
+                    "Lịch hẹn " + updatedBooking.code() + " đã được xác nhận sau khi thanh toán tiền cọc."
             );
-            publishStaffScheduleEvent(booking, "DEPOSIT_PAID");
+            publishStaffScheduleEvent(updatedBooking, "DEPOSIT_PAID");
         } else if (payment.getPaymentType() == PaymentType.BOOKING_BALANCE && gatewaySuccess) {
             publishBookingNotification(
-                    booking,
+                    updatedBooking,
                     "Thanh toán phần còn lại thành công",
-                    "Số dư lịch hẹn " + booking.getCode() + " đã được thanh toán thành công qua PayOS."
+                    "Số dư lịch hẹn " + updatedBooking.code() + " đã được thanh toán thành công qua PayOS."
             );
-            publishStaffScheduleEvent(booking, "BALANCE_PAID");
+            publishStaffScheduleEvent(updatedBooking, "BALANCE_PAID");
         }
         return SettlementOutcome.SETTLED;
     }
@@ -821,9 +863,7 @@ public class PaymentService {
         if (payment == null) {
             return null;
         }
-        String orderCode = payment.getOrder() != null ? payment.getOrder().getCode() : null;
-        String bookingCode = payment.getBooking() != null ? payment.getBooking().getCode() : null;
-        return new PaymentReturnContext(orderCode, bookingCode, payment.getAmount());
+        return new PaymentReturnContext(payment.getOrderCode(), payment.getBookingCode(), payment.getAmount());
     }
 
     private void runInWriteTransaction(Runnable action) {
@@ -834,30 +874,78 @@ public class PaymentService {
         }
     }
 
-    private void publishOrderNotification(Order order, String title, String content) {
+    private void emitPaymentSucceeded(Payment payment) {
+        if (outboxEventPublisher == null) {
+            return;
+        }
+        outboxEventPublisher.publish(
+                "PAYMENT",
+                String.valueOf(payment.getId()),
+                "PaymentSucceeded",
+                "petcare.payment.events",
+                new PaymentSucceededEvent(
+                        UUID.randomUUID().toString(),
+                        payment.getId(),
+                        payment.getPaymentType(),
+                        payment.getOrderId(),
+                        payment.getOrderCode(),
+                        payment.getBookingId(),
+                        payment.getBookingCode(),
+                        payment.getUserId(),
+                        payment.getAmount(),
+                        payment.getTxnRef(),
+                        payment.getPaidAt()
+                )
+        );
+    }
+
+    private void emitPaymentFailed(Payment payment, String reason) {
+        if (outboxEventPublisher == null) {
+            return;
+        }
+        outboxEventPublisher.publish(
+                "PAYMENT",
+                String.valueOf(payment.getId()),
+                "PaymentFailed",
+                "petcare.payment.events",
+                new PaymentFailedEvent(
+                        UUID.randomUUID().toString(),
+                        payment.getId(),
+                        payment.getPaymentType(),
+                        payment.getOrderId(),
+                        payment.getOrderCode(),
+                        payment.getBookingId(),
+                        payment.getBookingCode(),
+                        payment.getUserId(),
+                        payment.getTxnRef(),
+                        Instant.now(clock)
+                )
+        );
+    }
+
+    private void publishOrderNotification(OrderContext order, String title, String content) {
         eventPublisher.publishEvent(new OrderNotificationEvent(
-                order.getUser().getId(),
+                order.userId(),
                 title,
                 content,
-                "/orders/" + order.getCode()
+                "/orders/" + order.code()
         ));
     }
 
-    private void publishBookingNotification(Booking booking, String title, String content) {
+    private void publishBookingNotification(BookingContext booking, String title, String content) {
         eventPublisher.publishEvent(new BookingNotificationEvent(
-                booking.getCustomer().getId(),
+                booking.customerId(),
                 title,
                 content,
-                "/bookings/" + booking.getCode()
+                "/bookings/" + booking.code()
         ));
     }
 
-    private void publishStaffScheduleEvent(Booking booking, String action) {
-        Long groomerId = booking.getGroomer() != null ? booking.getGroomer().getId() : null;
+    private void publishStaffScheduleEvent(BookingContext booking, String action) {
         eventPublisher.publishEvent(new StaffScheduleEvent(
-                booking.getCode(),
-                groomerId,
-                booking.getStatus(),
+                booking.code(),
+                booking.groomerId(),
+                booking.status(),
                 action,
                 Instant.now(clock)
         ));

@@ -28,9 +28,9 @@ public record SupportTicketResponse(
         return new SupportTicketResponse(
                 ticket.getId(),
                 ticket.getCode(),
-                ticket.getCustomer().getId(),
-                ticket.getCustomer().getFullName(),
-                ticket.getCustomer().getEmail(),
+                ticket.getCustomerId(),
+                ticket.getCustomerName(),
+                ticket.getCustomerEmail(),
                 ticket.getSubject(),
                 ticket.getStatus(),
                 ticket.isUnreadByCustomer(),

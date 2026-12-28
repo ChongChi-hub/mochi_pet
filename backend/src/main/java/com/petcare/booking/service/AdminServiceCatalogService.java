@@ -15,12 +15,12 @@ import com.petcare.booking.repository.BookingRepository;
 import com.petcare.booking.repository.ServiceItemRepository;
 import com.petcare.booking.repository.ServicePriceRuleRepository;
 import com.petcare.booking.repository.StaffShiftRepository;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
-import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
-import com.petcare.user.repository.UserRepository;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.IdentityPort.UserSnapshot;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -28,8 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,20 +42,20 @@ public class AdminServiceCatalogService {
     private final ServiceItemRepository serviceItemRepository;
     private final ServicePriceRuleRepository servicePriceRuleRepository;
     private final StaffShiftRepository staffShiftRepository;
-    private final UserRepository userRepository;
+    private final IdentityPort identityPort;
     private final BookingRepository bookingRepository;
 
     public AdminServiceCatalogService(
             ServiceItemRepository serviceItemRepository,
             ServicePriceRuleRepository servicePriceRuleRepository,
             StaffShiftRepository staffShiftRepository,
-            UserRepository userRepository,
+            IdentityPort identityPort,
             BookingRepository bookingRepository
     ) {
         this.serviceItemRepository = serviceItemRepository;
         this.servicePriceRuleRepository = servicePriceRuleRepository;
         this.staffShiftRepository = staffShiftRepository;
-        this.userRepository = userRepository;
+        this.identityPort = identityPort;
         this.bookingRepository = bookingRepository;
     }
 
@@ -168,13 +166,10 @@ public class AdminServiceCatalogService {
      */
     @Transactional(readOnly = true)
     public List<GroomerOptionResponse> listGroomers() {
-        return userRepository.findByFilters(
-                        UserRole.GROOMER,
-                        UserStatus.ACTIVE,
-                        PageRequest.of(0, MAX_GROOMER_LIST_SIZE, Sort.by(Sort.Direction.ASC, "id"))
-                )
-                .getContent()
+        return identityPort.findUsersByRoleAndStatus(UserRole.GROOMER, UserStatus.ACTIVE)
                 .stream()
+                .sorted(Comparator.comparing(UserSnapshot::id))
+                .limit(MAX_GROOMER_LIST_SIZE)
                 .map(GroomerOptionResponse::from)
                 .toList();
     }
@@ -196,7 +191,7 @@ public class AdminServiceCatalogService {
      */
     @Transactional
     public List<StaffShiftResponse> replaceStaffShifts(Long staffId, UpdateStaffShiftsRequest request) {
-        User groomer = requireGroomerUser(staffId);
+        UserSnapshot groomer = requireGroomerUser(staffId);
 
         Set<Integer> seenDays = new HashSet<>();
         for (StaffShiftItemRequest item : request.shifts()) {
@@ -215,7 +210,7 @@ public class AdminServiceCatalogService {
         List<StaffShift> toSave = new ArrayList<>();
         for (StaffShiftItemRequest item : request.shifts()) {
             StaffShift shift = new StaffShift();
-            shift.setStaff(groomer);
+            shift.setStaffId(groomer.id());
             shift.setDayOfWeek(item.dayOfWeek().shortValue());
             shift.setStartTime(item.startTime());
             shift.setEndTime(item.endTime());
@@ -233,10 +228,10 @@ public class AdminServiceCatalogService {
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy dịch vụ"));
     }
 
-    private User requireGroomerUser(Long staffId) {
-        User user = userRepository.findById(staffId)
+    private UserSnapshot requireGroomerUser(Long staffId) {
+        UserSnapshot user = identityPort.findUserById(staffId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy nhân viên"));
-        if (user.getRole() != UserRole.GROOMER) {
+        if (user.role() != UserRole.GROOMER) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Nhân viên được chọn phải có vai trò nhân viên chăm sóc (GROOMER)");
         }
         return user;

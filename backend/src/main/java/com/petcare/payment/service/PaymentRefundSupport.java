@@ -1,21 +1,33 @@
 package com.petcare.payment.service;
 
-import com.petcare.booking.domain.Booking;
-import com.petcare.notification.domain.NotificationType;
-import com.petcare.notification.event.AdminRefundRequestedEvent;
-import com.petcare.order.domain.Order;
+import com.petcare.common.domain.NotificationType;
+import com.petcare.common.dto.RefundBankInfoRequest;
+import com.petcare.common.dto.RefundBankInfoResponse;
+import com.petcare.common.event.AdminRefundRequestedEvent;
 import com.petcare.payment.domain.Payment;
-import com.petcare.payment.dto.RefundBankInfoRequest;
 import java.text.NumberFormat;
 import java.time.Instant;
 import java.util.Locale;
 
 /**
- * Shared normalization, persistence, and admin-notification helpers for manual refunds on {@link Payment}.
+ * Shared normalization, snapshot conversion, and admin-notification helpers for manual refunds on {@link Payment}.
  */
 public final class PaymentRefundSupport {
 
     private PaymentRefundSupport() {
+    }
+
+    public static RefundBankInfoResponse toRefundBankInfo(Payment payment) {
+        if (payment == null || payment.getRefundAccountNumber() == null) {
+            return null;
+        }
+        return new RefundBankInfoResponse(
+                payment.getRefundBankCode(),
+                payment.getRefundBankName(),
+                payment.getRefundAccountNumber(),
+                payment.getRefundAccountName(),
+                payment.getRefundSubmittedAt()
+        );
     }
 
     public static void applyRefundBankInfo(Payment payment, RefundBankInfoRequest request, Instant submittedAt) {
@@ -31,57 +43,27 @@ public final class PaymentRefundSupport {
         );
     }
 
-    public static AdminRefundRequestedEvent buildOrderRefundAlert(Order order, boolean hasBankInfo) {
-        String bankSuffix = hasBankInfo
-                ? " Khách đã gửi tài khoản nhận hoàn tiền để quét VietQR."
-                : " Đang chờ khách cung cấp tài khoản nhận hoàn tiền.";
-        return new AdminRefundRequestedEvent(
-                NotificationType.ORDER,
-                "Yêu cầu hoàn tiền đơn hàng",
-                "Đơn hàng " + order.getCode() + " đã hủy sau thanh toán, cần hoàn "
-                        + formatVnd(order.getTotal()) + "." + bankSuffix,
-                "/admin/orders?code=" + order.getCode()
-        );
-    }
-
-    public static AdminRefundRequestedEvent buildBookingRefundAlert(
-            Booking booking,
-            long refundAmount,
-            boolean hasBankInfo
-    ) {
-        String bankSuffix = hasBankInfo
-                ? " Khách đã gửi tài khoản nhận hoàn tiền để quét VietQR."
-                : " Đang chờ khách cung cấp tài khoản nhận hoàn tiền.";
-        return new AdminRefundRequestedEvent(
-                NotificationType.BOOKING,
-                "Yêu cầu hoàn tiền cọc lịch Spa",
-                "Lịch hẹn " + booking.getCode() + " đã hủy trước 24h, cần hoàn "
-                        + formatVnd(refundAmount) + "." + bankSuffix,
-                "/admin/bookings?code=" + booking.getCode()
-        );
-    }
-
     public static AdminRefundRequestedEvent buildRefundBankUpdatedAlert(
-            Order order,
-            Booking booking,
+            String orderCode,
+            String bookingCode,
             Payment payment
     ) {
         String bankSummary = payment.getRefundBankName() + " - " + payment.getRefundAccountNumber();
-        if (order != null) {
+        if (orderCode != null) {
             return new AdminRefundRequestedEvent(
                     NotificationType.ORDER,
                     "Khách đã gửi STK hoàn tiền đơn hàng",
-                    "Đơn hàng " + order.getCode() + " đã cập nhật tài khoản nhận hoàn tiền ("
+                    "Đơn hàng " + orderCode + " đã cập nhật tài khoản nhận hoàn tiền ("
                             + bankSummary + ", " + formatVnd(payment.getAmount()) + ").",
-                    "/admin/orders?code=" + order.getCode()
+                    "/admin/orders?code=" + orderCode
             );
         }
         return new AdminRefundRequestedEvent(
                 NotificationType.BOOKING,
                 "Khách đã gửi STK hoàn tiền cọc Spa",
-                "Lịch hẹn " + booking.getCode() + " đã cập nhật tài khoản nhận hoàn tiền ("
+                "Lịch hẹn " + bookingCode + " đã cập nhật tài khoản nhận hoàn tiền ("
                         + bankSummary + ", " + formatVnd(payment.getAmount()) + ").",
-                "/admin/bookings?code=" + booking.getCode()
+                "/admin/bookings?code=" + bookingCode
         );
     }
 

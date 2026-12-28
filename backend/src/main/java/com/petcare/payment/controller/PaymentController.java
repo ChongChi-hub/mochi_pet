@@ -8,7 +8,7 @@ import com.petcare.payment.dto.PayosCreateResponse;
 import com.petcare.payment.dto.PayosReturnResponse;
 import com.petcare.payment.dto.PayosWebhookRequest;
 import com.petcare.payment.dto.PayosWebhookResponse;
-import com.petcare.payment.dto.RefundBankInfoRequest;
+import com.petcare.common.dto.RefundBankInfoRequest;
 import com.petcare.payment.service.PaymentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;

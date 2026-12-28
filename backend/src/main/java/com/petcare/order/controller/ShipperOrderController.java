@@ -3,7 +3,7 @@ package com.petcare.order.controller;
 import com.petcare.common.api.ApiMeta;
 import com.petcare.common.api.ApiResponse;
 import com.petcare.common.security.AuthPrincipal;
-import com.petcare.order.domain.OrderStatus;
+import com.petcare.common.domain.OrderStatus;
 import com.petcare.order.dto.OrderDetailResponse;
 import com.petcare.order.dto.OrderSummaryResponse;
 import com.petcare.order.dto.ShipperDeliveryFailureRequest;

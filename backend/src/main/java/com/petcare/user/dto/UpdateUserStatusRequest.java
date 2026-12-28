@@ -1,6 +1,6 @@
 package com.petcare.user.dto;
 
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserStatus;
 import jakarta.validation.constraints.NotNull;
 
 /**

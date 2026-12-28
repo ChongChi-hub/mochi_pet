@@ -1,8 +1,8 @@
 package com.petcare.user.seed;
 
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.util.Locale;
 import org.slf4j.Logger;

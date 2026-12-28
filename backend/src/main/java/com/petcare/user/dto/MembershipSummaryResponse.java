@@ -1,7 +1,7 @@
 package com.petcare.user.dto;
 
-import com.petcare.user.domain.MembershipSourceType;
-import com.petcare.user.domain.MembershipTier;
+import com.petcare.common.domain.MembershipSourceType;
+import com.petcare.common.domain.MembershipTier;
 import java.time.Instant;
 import java.util.List;
 

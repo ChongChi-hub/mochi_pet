@@ -2,28 +2,21 @@ package com.petcare.ai.service;
 
 import com.petcare.ai.dto.AssistantActionLink;
 import com.petcare.ai.dto.AssistantProductCard;
-import com.petcare.booking.domain.Booking;
-import com.petcare.booking.domain.StaffShift;
-import com.petcare.booking.dto.ServiceSummaryResponse;
-import com.petcare.booking.repository.BookingRepository;
-import com.petcare.booking.repository.StaffShiftRepository;
-import com.petcare.booking.service.ServiceCatalogService;
-import com.petcare.branch.dto.BranchResponse;
-import com.petcare.branch.service.StoreBranchService;
-import com.petcare.catalog.dto.ProductSummaryResponse;
-import com.petcare.catalog.service.PublicCatalogService;
+import com.petcare.common.domain.MembershipTier;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
+import com.petcare.common.port.BookingLifecyclePort;
+import com.petcare.common.port.BookingLifecyclePort.GroomerBusyWindow;
+import com.petcare.common.port.BookingLifecyclePort.GroomerShiftWindow;
+import com.petcare.common.port.BookingLifecyclePort.ServiceSummaryInfo;
+import com.petcare.common.port.CatalogQueryPort;
+import com.petcare.common.port.CatalogQueryPort.BranchSummaryInfo;
+import com.petcare.common.port.CatalogQueryPort.ProductCardInfo;
+import com.petcare.common.port.CatalogQueryPort.VoucherSummaryInfo;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.IdentityPort.UserSnapshot;
+import com.petcare.common.port.OrderLifecyclePort;
 import com.petcare.common.security.AuthPrincipal;
-import com.petcare.order.domain.Order;
-import com.petcare.order.repository.OrderRepository;
-import com.petcare.pet.domain.Pet;
-import com.petcare.pet.repository.PetRepository;
-import com.petcare.user.domain.MembershipTier;
-import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
-import com.petcare.user.repository.UserRepository;
-import com.petcare.voucher.dto.VoucherResponse;
-import com.petcare.voucher.service.VoucherService;
 import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -43,15 +36,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Retrieves real-time PostgreSQL storefront, groomer availability, Vietnam clock,
- * and customer context to ground AI Assistant responses.
+ * Retrieves storefront snapshots, groomer availability, Vietnam clock,
+ * and customer context via bounded-context ports to ground AI Assistant responses.
  */
 @Service
 public class AiGroundingService {
@@ -81,76 +74,43 @@ public class AiGroundingService {
             Map.entry("egg", "trứng")
     );
 
-    private final PublicCatalogService publicCatalogService;
-    private final ServiceCatalogService serviceCatalogService;
-    private final StoreBranchService storeBranchService;
-    private final VoucherService voucherService;
-    private final PetRepository petRepository;
-    private final OrderRepository orderRepository;
-    private final BookingRepository bookingRepository;
-    private final StaffShiftRepository staffShiftRepository;
-    private final UserRepository userRepository;
+    private final CatalogQueryPort catalogQueryPort;
+    private final BookingLifecyclePort bookingLifecyclePort;
+    private final OrderLifecyclePort orderLifecyclePort;
+    private final IdentityPort identityPort;
     private final Clock clock;
 
     @Autowired
     public AiGroundingService(
-            PublicCatalogService publicCatalogService,
-            ServiceCatalogService serviceCatalogService,
-            StoreBranchService storeBranchService,
-            VoucherService voucherService,
-            PetRepository petRepository,
-            OrderRepository orderRepository,
-            BookingRepository bookingRepository,
-            StaffShiftRepository staffShiftRepository,
-            UserRepository userRepository
+            CatalogQueryPort catalogQueryPort,
+            BookingLifecyclePort bookingLifecyclePort,
+            OrderLifecyclePort orderLifecyclePort,
+            IdentityPort identityPort
     ) {
-        this(
-                publicCatalogService,
-                serviceCatalogService,
-                storeBranchService,
-                voucherService,
-                petRepository,
-                orderRepository,
-                bookingRepository,
-                staffShiftRepository,
-                userRepository,
-                Clock.systemUTC()
-        );
+        this(catalogQueryPort, bookingLifecyclePort, orderLifecyclePort, identityPort, Clock.systemUTC());
     }
 
     public AiGroundingService(
-            PublicCatalogService publicCatalogService,
-            ServiceCatalogService serviceCatalogService,
-            StoreBranchService storeBranchService,
-            VoucherService voucherService,
-            PetRepository petRepository,
-            OrderRepository orderRepository,
-            BookingRepository bookingRepository,
-            StaffShiftRepository staffShiftRepository,
-            UserRepository userRepository,
+            CatalogQueryPort catalogQueryPort,
+            BookingLifecyclePort bookingLifecyclePort,
+            OrderLifecyclePort orderLifecyclePort,
+            IdentityPort identityPort,
             Clock clock
     ) {
-        this.publicCatalogService = publicCatalogService;
-        this.serviceCatalogService = serviceCatalogService;
-        this.storeBranchService = storeBranchService;
-        this.voucherService = voucherService;
-        this.petRepository = petRepository;
-        this.orderRepository = orderRepository;
-        this.bookingRepository = bookingRepository;
-        this.staffShiftRepository = staffShiftRepository;
-        this.userRepository = userRepository;
+        this.catalogQueryPort = catalogQueryPort;
+        this.bookingLifecyclePort = bookingLifecyclePort;
+        this.orderLifecyclePort = orderLifecyclePort;
+        this.identityPort = identityPort;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public GroundingSnapshot captureSnapshot(AuthPrincipal principal) {
         ZonedDateTime nowVn = ZonedDateTime.now(clock).withZoneSameInstant(VN_ZONE);
-        List<ProductSummaryResponse> products = publicCatalogService
-                .listProducts(null, null, null, null, null, null, null, null, "newest", 0, 25)
-                .getContent();
-        List<ServiceSummaryResponse> services = serviceCatalogService.listPublicServices(null);
-        List<BranchResponse> branches = storeBranchService.listActiveBranches();
-        List<VoucherResponse> vouchers = voucherService.listAvailableVouchers();
+        List<ProductCardInfo> products = catalogQueryPort.listRecentActiveProducts(25);
+        List<ServiceSummaryInfo> services = bookingLifecyclePort.listPublicServices();
+        List<BranchSummaryInfo> branches = catalogQueryPort.listActiveBranches();
+        List<VoucherSummaryInfo> vouchers = catalogQueryPort.listAvailableVouchers();
         List<DailyGroomerAvailability> groomerAvailability = captureGroomerAvailability(nowVn, services);
 
         boolean isCustomer = principal != null && principal.role() == UserRole.CUSTOMER;
@@ -161,11 +121,11 @@ public class AiGroundingService {
 
         if (isCustomer) {
             Long userId = principal.userId();
-            User customer = userRepository.findById(userId).orElse(null);
+            UserSnapshot customer = identityPort.findUserById(userId).orElse(null);
             if (customer != null) {
-                MembershipTier currentTier = customer.getMembershipTier();
+                MembershipTier currentTier = customer.membershipTier();
                 MembershipTier nextTier = currentTier.nextTier();
-                long totalSpent = customer.getTotalSpent();
+                long totalSpent = customer.totalSpent();
                 long remaining = nextTier != null ? Math.max(0L, nextTier.getMinSpendVnd() - totalSpent) : 0L;
                 membership = new MembershipSnapshot(
                         currentTier.getLabelVi(),
@@ -175,22 +135,20 @@ public class AiGroundingService {
                         remaining
                 );
             }
-            pets = petRepository.findByOwnerIdAndDeletedAtIsNullOrderByCreatedAtDesc(userId).stream()
+            pets = identityPort.findActivePetsByOwnerId(userId).stream()
                     .limit(6)
                     .map(AiGroundingService::toPetSnapshot)
                     .toList();
-            orders = orderRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId, PageRequest.of(0, 5))
-                    .getContent().stream()
-                    .map(o -> new OrderSnapshot(o.getCode(), o.getStatus().name(), o.getTotal()))
+            orders = orderLifecyclePort.listRecentCustomerOrders(userId, 5).stream()
+                    .map(o -> new OrderSnapshot(o.code(), o.status(), o.total()))
                     .toList();
-            bookings = bookingRepository.findByCustomerIdOrderByStartTimeDescIdDesc(userId, PageRequest.of(0, 5))
-                    .getContent().stream()
+            bookings = bookingLifecyclePort.listRecentCustomerBookings(userId, 5).stream()
                     .map(b -> new BookingSnapshot(
-                            b.getCode(),
-                            b.getService().getName(),
-                            b.getPet().getName(),
-                            b.getStatus().name(),
-                            VN_TIME_FORMATTER.format(b.getStartTime())
+                            b.code(),
+                            b.serviceName(),
+                            b.petName(),
+                            b.status(),
+                            VN_TIME_FORMATTER.format(b.startTime())
                     ))
                     .toList();
         }
@@ -245,7 +203,7 @@ public class AiGroundingService {
         if (snapshot.products().isEmpty()) {
             sb.append("- Hiện chưa có sản phẩm nào đang mở bán.\n");
         } else {
-            for (ProductSummaryResponse p : snapshot.products()) {
+            for (ProductCardInfo p : snapshot.products()) {
                 double rating = p.averageRating() != null ? p.averageRating() : 5.0d;
                 long reviews = p.reviewCount() != null ? p.reviewCount() : 0L;
                 sb.append("- ").append(p.name())
@@ -268,7 +226,7 @@ public class AiGroundingService {
         if (snapshot.services().isEmpty()) {
             sb.append("- Hiện chưa có dịch vụ đang mở.\n");
         } else {
-            for (ServiceSummaryResponse s : snapshot.services()) {
+            for (ServiceSummaryInfo s : snapshot.services()) {
                 sb.append("- ").append(s.name())
                         .append(" (").append(s.type())
                         .append(", giá: ").append(formatPriceRange(s.minPrice(), s.maxPrice()))
@@ -305,17 +263,17 @@ public class AiGroundingService {
         if (snapshot.vouchers().isEmpty()) {
             sb.append("- Hiện chưa có mã giảm giá đang mở.\n");
         } else {
-            for (VoucherResponse v : snapshot.vouchers()) {
-                String scopeLabel = v.voucherScope() == com.petcare.voucher.domain.VoucherScope.SHIPPING
+            for (VoucherSummaryInfo v : snapshot.vouchers()) {
+                String scopeLabel = "SHIPPING".equalsIgnoreCase(v.voucherType())
                         ? "[Mã vận chuyển]"
                         : "[Giảm giá đơn]";
                 sb.append("- ").append(v.code()).append(" ").append(scopeLabel).append(": ").append(v.name())
-                        .append(" (còn ").append(v.remainingCount()).append(" lượt)\n");
+                        .append(" (còn ").append(v.remainingQty()).append(" lượt)\n");
             }
         }
 
         sb.append("\n[Hệ thống chi nhánh]\n");
-        for (BranchResponse b : snapshot.branches()) {
+        for (BranchSummaryInfo b : snapshot.branches()) {
             sb.append("- ").append(b.name());
             if (b.isHeadquarters()) sb.append(" [Cơ sở chính]");
             sb.append(": ").append(b.address()).append(" · ĐT: ").append(b.phone()).append("\n");
@@ -373,11 +331,12 @@ public class AiGroundingService {
         String lower = userQuery == null ? "" : userQuery.toLowerCase(Locale.ROOT);
         Map<String, AssistantActionLink> links = new LinkedHashMap<>();
 
-        for (ProductSummaryResponse p : snapshot.products()) {
+        for (ProductCardInfo p : snapshot.products()) {
             String pNameLower = p.name().toLowerCase(Locale.ROOT);
+            String species = p.targetSpecies() != null ? p.targetSpecies() : "";
             if (containsAnyKeyword(lower, pNameLower)
-                    || (lower.contains("mèo") && p.targetSpecies().name().contains("CAT"))
-                    || (lower.contains("chó") && p.targetSpecies().name().contains("DOG"))) {
+                    || (lower.contains("mèo") && species.contains("CAT"))
+                    || (lower.contains("chó") && species.contains("DOG"))) {
                 links.putIfAbsent("/products/" + p.slug(),
                         new AssistantActionLink("Xem: " + truncate(p.name(), 28), "/products/" + p.slug()));
                 if (links.size() >= 2) break;
@@ -401,17 +360,13 @@ public class AiGroundingService {
         }
 
         if (links.isEmpty()) {
-            links.put("/products", new AssistantActionLink("Khám phá Cửa hàng", "/products"));
-            links.put("/services", new AssistantActionLink("Dịch vụ Spa", "/services"));
+            links.put("/catalog", new AssistantActionLink("Khám phá cửa hàng", "/catalog"));
+            links.put("/services", new AssistantActionLink("Đặt lịch Spa", "/services"));
         }
 
-        return links.values().stream().limit(3).toList();
+        return new ArrayList<>(links.values());
     }
 
-    /**
-     * Builds visual product cards for products explicitly mentioned in the AI reply
-     * (preserving mention order) or matched against the user's product query.
-     */
     public List<AssistantProductCard> suggestProductCards(
             String userQuery,
             String replyText,
@@ -427,7 +382,7 @@ public class AiGroundingService {
         List<AssistantProductCard> mentionedCards = new ArrayList<>();
         Map<Long, Integer> mentionOffsets = new LinkedHashMap<>();
 
-        for (ProductSummaryResponse p : snapshot.products()) {
+        for (ProductCardInfo p : snapshot.products()) {
             String lowerName = p.name().toLowerCase(Locale.ROOT);
             int idx = lowerReply.indexOf(lowerName);
             if (idx < 0 && p.slug() != null) {
@@ -476,7 +431,7 @@ public class AiGroundingService {
         return snapshot.products().stream()
                 .filter(p -> p.totalStock() != null && p.totalStock() > 0)
                 .filter(p -> scoreProductMatch(p, lowerQuery) > 0)
-                .sorted(Comparator.comparingInt((ProductSummaryResponse p) -> scoreProductMatch(p, lowerQuery)).reversed())
+                .sorted(Comparator.comparingInt((ProductCardInfo p) -> scoreProductMatch(p, lowerQuery)).reversed())
                 .limit(4)
                 .map(AssistantProductCard::from)
                 .toList();
@@ -547,11 +502,11 @@ public class AiGroundingService {
             } else {
                 reply.append("Các mã giảm giá đang áp dụng tại Mochi Pet:\n");
                 snapshot.vouchers().stream().limit(4).forEach(v -> {
-                    String scopeLabel = v.voucherScope() == com.petcare.voucher.domain.VoucherScope.SHIPPING
+                    String scopeLabel = "SHIPPING".equalsIgnoreCase(v.voucherType())
                             ? "Phí vận chuyển"
                             : "Đơn hàng";
                     reply.append("• ").append(v.code()).append(" [").append(scopeLabel).append("] — ").append(v.name())
-                            .append(" (còn ").append(v.remainingCount()).append(" lượt)\n");
+                            .append(" (còn ").append(v.remainingQty()).append(" lượt)\n");
                 });
             }
             return reply.toString().trim();
@@ -565,7 +520,6 @@ public class AiGroundingService {
             return reply.toString().trim();
         }
 
-        // Default product & allergy recommendation based on DB catalog + customer pet allergens
         List<String> excludedTags = new ArrayList<>();
         for (Map.Entry<String, String> entry : ALLERGEN_ALIASES.entrySet()) {
             if (lower.contains("dị ứng " + entry.getKey()) || lower.contains("không " + entry.getKey())) {
@@ -579,14 +533,14 @@ public class AiGroundingService {
             }
         }
 
-        List<ProductSummaryResponse> eligible = snapshot.products().stream()
+        List<ProductCardInfo> eligible = snapshot.products().stream()
                 .filter(p -> p.totalStock() != null && p.totalStock() > 0)
                 .filter(p -> !hasMatchingAllergen(p.allergenTags(), excludedTags))
                 .toList();
 
-        List<ProductSummaryResponse> scoredMatches = eligible.stream()
+        List<ProductCardInfo> scoredMatches = eligible.stream()
                 .filter(p -> scoreProductMatch(p, lower) > 0)
-                .sorted(Comparator.comparingInt((ProductSummaryResponse p) -> scoreProductMatch(p, lower)).reversed())
+                .sorted(Comparator.comparingInt((ProductCardInfo p) -> scoreProductMatch(p, lower)).reversed())
                 .limit(4)
                 .toList();
 
@@ -605,13 +559,13 @@ public class AiGroundingService {
             );
         }
 
-        List<ProductSummaryResponse> matches = scoredMatches.isEmpty()
+        List<ProductCardInfo> matches = scoredMatches.isEmpty()
                 ? eligible.stream().limit(4).toList()
                 : scoredMatches;
 
         if (!matches.isEmpty()) {
             reply.append("Gợi ý sản phẩm phù hợp và còn hàng tại Mochi Pet:\n");
-            for (ProductSummaryResponse p : matches) {
+            for (ProductCardInfo p : matches) {
                 reply.append("• ").append(p.name()).append(" — ")
                         .append(formatPriceRange(p.minPrice(), p.maxPrice()))
                         .append(" (còn ").append(p.totalStock()).append(")\n");
@@ -627,29 +581,32 @@ public class AiGroundingService {
 
     private List<DailyGroomerAvailability> captureGroomerAvailability(
             ZonedDateTime nowVn,
-            List<ServiceSummaryResponse> services
+            List<ServiceSummaryInfo> services
     ) {
-        if (staffShiftRepository == null || bookingRepository == null) {
+        if (bookingLifecyclePort == null || identityPort == null) {
             return List.of();
         }
         int minServiceDuration = Math.max(
                 SLOT_STEP_MINUTES,
                 services.stream()
-                        .map(ServiceSummaryResponse::minDurationMinutes)
+                        .map(ServiceSummaryInfo::minDurationMinutes)
                         .filter(Objects::nonNull)
                         .min(Integer::compareTo)
                         .orElse(60)
         );
         Instant minBookableInstant = nowVn.toInstant().plus(MIN_BOOKING_LEAD_MINUTES, ChronoUnit.MINUTES);
+        Map<Long, UserSnapshot> activeGroomersById = identityPort
+                .findUsersByRoleAndStatus(UserRole.GROOMER, UserStatus.ACTIVE)
+                .stream()
+                .collect(Collectors.toMap(UserSnapshot::id, Function.identity()));
         List<DailyGroomerAvailability> days = new ArrayList<>();
 
         for (int offset = 0; offset <= 1; offset++) {
             LocalDate date = nowVn.toLocalDate().plusDays(offset);
             short dayOfWeek = (short) date.getDayOfWeek().getValue();
-            List<StaffShift> shifts = staffShiftRepository
-                    .findByDayOfWeekAndStaffStatusOrderByStaffIdAsc(dayOfWeek, UserStatus.ACTIVE)
+            List<GroomerShiftWindow> shifts = bookingLifecyclePort.listShiftsByDayOfWeek(dayOfWeek)
                     .stream()
-                    .filter(s -> s.getStaff().getRole() == UserRole.GROOMER)
+                    .filter(s -> activeGroomersById.containsKey(s.staffId()))
                     .toList();
 
             if (shifts.isEmpty()) {
@@ -663,20 +620,23 @@ public class AiGroundingService {
             }
 
             List<Long> groomerIds = shifts.stream()
-                    .map(shift -> shift.getStaff().getId())
+                    .map(GroomerShiftWindow::staffId)
                     .distinct()
                     .toList();
             Instant dayStart = date.atStartOfDay(VN_ZONE).toInstant();
             Instant dayEnd = date.plusDays(1).atStartOfDay(VN_ZONE).toInstant();
-            Map<Long, List<Booking>> activeBookingsByGroomer = bookingRepository
-                    .findActiveOverlappingForGroomersInWindow(groomerIds, dayStart, dayEnd)
+            Map<Long, List<GroomerBusyWindow>> activeBookingsByGroomer = bookingLifecyclePort
+                    .listActiveOverlappingBookings(groomerIds, dayStart, dayEnd)
                     .stream()
-                    .collect(Collectors.groupingBy(booking -> booking.getGroomer().getId()));
+                    .collect(Collectors.groupingBy(GroomerBusyWindow::groomerId));
 
             List<GroomerDaySchedule> schedules = new ArrayList<>();
-            for (StaffShift shift : shifts) {
-                User groomer = shift.getStaff();
-                List<Booking> groomerBookings = activeBookingsByGroomer.getOrDefault(groomer.getId(), List.of());
+            for (GroomerShiftWindow shift : shifts) {
+                UserSnapshot groomer = activeGroomersById.get(shift.staffId());
+                if (groomer == null) {
+                    continue;
+                }
+                List<GroomerBusyWindow> groomerBookings = activeBookingsByGroomer.getOrDefault(groomer.id(), List.of());
                 List<String> freeWindows = extractFreeWindows(
                         date,
                         shift,
@@ -684,9 +644,9 @@ public class AiGroundingService {
                         minBookableInstant,
                         minServiceDuration
                 );
-                String shiftWindow = VN_CLOCK_FORMATTER.format(shift.getStartTime())
-                        + "-" + VN_CLOCK_FORMATTER.format(shift.getEndTime());
-                schedules.add(new GroomerDaySchedule(groomer.getFullName(), shiftWindow, freeWindows));
+                String shiftWindow = VN_CLOCK_FORMATTER.format(shift.startTime())
+                        + "-" + VN_CLOCK_FORMATTER.format(shift.endTime());
+                schedules.add(new GroomerDaySchedule(groomer.fullName(), shiftWindow, freeWindows));
             }
             days.add(new DailyGroomerAvailability(
                     VN_DATE_FORMATTER.format(date),
@@ -701,13 +661,13 @@ public class AiGroundingService {
 
     private static List<String> extractFreeWindows(
             LocalDate date,
-            StaffShift shift,
-            List<Booking> groomerBookings,
+            GroomerShiftWindow shift,
+            List<GroomerBusyWindow> groomerBookings,
             Instant minBookableInstant,
             int minServiceDurationMinutes
     ) {
-        LocalDateTime shiftStart = date.atTime(shift.getStartTime());
-        LocalDateTime shiftEnd = date.atTime(shift.getEndTime());
+        LocalDateTime shiftStart = date.atTime(shift.startTime());
+        LocalDateTime shiftEnd = date.atTime(shift.endTime());
         List<String> windows = new ArrayList<>();
         LocalTime runStart = null;
         LocalTime runEnd = null;
@@ -740,9 +700,9 @@ public class AiGroundingService {
         return windows;
     }
 
-    private static boolean hasOverlappingBooking(List<Booking> bookings, Instant slotStart, Instant slotEnd) {
+    private static boolean hasOverlappingBooking(List<GroomerBusyWindow> bookings, Instant slotStart, Instant slotEnd) {
         return bookings.stream()
-                .anyMatch(b -> b.getStartTime().isBefore(slotEnd) && b.getEndTime().isAfter(slotStart));
+                .anyMatch(b -> b.startTime().isBefore(slotEnd) && b.endTime().isAfter(slotStart));
     }
 
     private static void appendGroomerAvailabilityReply(StringBuilder reply, GroundingSnapshot snapshot) {
@@ -811,18 +771,19 @@ public class AiGroundingService {
         return false;
     }
 
-    private static int scoreProductMatch(ProductSummaryResponse p, String lowerQuery) {
+    private static int scoreProductMatch(ProductCardInfo p, String lowerQuery) {
         if (lowerQuery == null || lowerQuery.isBlank()) {
             return 0;
         }
         int score = 0;
         String haystack = (p.name() + " " + p.categoryName() + " "
                 + (p.brandName() != null ? p.brandName() : "")).toLowerCase(Locale.ROOT);
+        String species = p.targetSpecies() != null ? p.targetSpecies() : "";
 
-        if (lowerQuery.contains("mèo") && p.targetSpecies().name().contains("CAT")) {
+        if (lowerQuery.contains("mèo") && species.contains("CAT")) {
             score += 3;
         }
-        if (lowerQuery.contains("chó") && p.targetSpecies().name().contains("DOG")) {
+        if (lowerQuery.contains("chó") && species.contains("DOG")) {
             score += 3;
         }
         if (lowerQuery.contains("đồ chơi")
@@ -865,19 +826,19 @@ public class AiGroundingService {
         return false;
     }
 
-    private static PetSnapshot toPetSnapshot(Pet pet) {
+    private static PetSnapshot toPetSnapshot(IdentityPort.PetSnapshot pet) {
         List<String> allergens = new ArrayList<>();
-        if (pet.getAllergenTags() != null) {
-            allergens.addAll(pet.getAllergenTags());
+        if (pet.allergenTags() != null) {
+            allergens.addAll(pet.allergenTags());
         }
-        if (pet.getAllergies() != null && !pet.getAllergies().isBlank()) {
-            allergens.add(pet.getAllergies());
+        if (pet.allergies() != null && !pet.allergies().isBlank()) {
+            allergens.add(pet.allergies());
         }
         return new PetSnapshot(
-                pet.getName(),
-                pet.getSpecies().name(),
-                pet.getBreed(),
-                pet.getWeightKg() != null ? pet.getWeightKg().toPlainString() : null,
+                pet.name(),
+                pet.species() != null ? pet.species().name() : "",
+                pet.breed(),
+                pet.weightKg() != null ? pet.weightKg().toPlainString() : null,
                 Set.copyOf(allergens).stream().toList()
         );
     }
@@ -950,10 +911,10 @@ public class AiGroundingService {
 
     public record GroundingSnapshot(
             ZonedDateTime currentVnTime,
-            List<ProductSummaryResponse> products,
-            List<ServiceSummaryResponse> services,
-            List<BranchResponse> branches,
-            List<VoucherResponse> vouchers,
+            List<ProductCardInfo> products,
+            List<ServiceSummaryInfo> services,
+            List<BranchSummaryInfo> branches,
+            List<VoucherSummaryInfo> vouchers,
             List<DailyGroomerAvailability> groomerAvailability,
             boolean isCustomer,
             MembershipSnapshot membership,
@@ -962,10 +923,10 @@ public class AiGroundingService {
             List<BookingSnapshot> bookings
     ) {
         public GroundingSnapshot(
-                List<ProductSummaryResponse> products,
-                List<ServiceSummaryResponse> services,
-                List<BranchResponse> branches,
-                List<VoucherResponse> vouchers,
+                List<ProductCardInfo> products,
+                List<ServiceSummaryInfo> services,
+                List<BranchSummaryInfo> branches,
+                List<VoucherSummaryInfo> vouchers,
                 boolean isCustomer,
                 MembershipSnapshot membership,
                 List<PetSnapshot> pets,
@@ -976,10 +937,10 @@ public class AiGroundingService {
         }
 
         public GroundingSnapshot(
-                List<ProductSummaryResponse> products,
-                List<ServiceSummaryResponse> services,
-                List<BranchResponse> branches,
-                List<VoucherResponse> vouchers,
+                List<ProductCardInfo> products,
+                List<ServiceSummaryInfo> services,
+                List<BranchSummaryInfo> branches,
+                List<VoucherSummaryInfo> vouchers,
                 boolean isCustomer,
                 List<PetSnapshot> pets,
                 List<OrderSnapshot> orders,

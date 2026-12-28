@@ -31,8 +31,6 @@ import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.common.security.AuthPrincipal;
 import com.petcare.common.validation.InputValidationSupport;
-import com.petcare.user.domain.User;
-import com.petcare.user.repository.UserRepository;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -64,7 +62,6 @@ public class AdminCatalogService {
     private final ProductImageRepository productImageRepository;
     private final InventoryMovementRepository inventoryMovementRepository;
     private final AdminProductSearchRepository adminProductSearchRepository;
-    private final UserRepository userRepository;
 
     public AdminCatalogService(
             CategoryRepository categoryRepository,
@@ -73,8 +70,7 @@ public class AdminCatalogService {
             ProductVariantRepository productVariantRepository,
             ProductImageRepository productImageRepository,
             InventoryMovementRepository inventoryMovementRepository,
-            AdminProductSearchRepository adminProductSearchRepository,
-            UserRepository userRepository
+            AdminProductSearchRepository adminProductSearchRepository
     ) {
         this.categoryRepository = categoryRepository;
         this.brandRepository = brandRepository;
@@ -83,7 +79,6 @@ public class AdminCatalogService {
         this.productImageRepository = productImageRepository;
         this.inventoryMovementRepository = inventoryMovementRepository;
         this.adminProductSearchRepository = adminProductSearchRepository;
-        this.userRepository = userRepository;
     }
 
     @Transactional
@@ -235,13 +230,13 @@ public class AdminCatalogService {
 
         ProductVariant saved = saveVariantWithConflictGuard(variant);
         if (initialStock > 0) {
-            User actor = principal != null ? userRepository.findById(principal.userId()).orElse(null) : null;
+            Long actorId = principal != null ? principal.userId() : null;
             InventoryMovement movement = new InventoryMovement();
             movement.setVariant(saved);
             movement.setDelta(initialStock);
             movement.setReason(InventoryMovementReason.IMPORT);
             movement.setNote("Initial stock on variant creation");
-            movement.setCreatedBy(actor);
+            movement.setCreatedByUserId(actorId);
             inventoryMovementRepository.save(movement);
         }
         return ProductVariantResponse.from(saved);

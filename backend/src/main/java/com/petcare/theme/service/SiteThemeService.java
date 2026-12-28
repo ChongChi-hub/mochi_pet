@@ -2,7 +2,7 @@ package com.petcare.theme.service;
 
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
-import com.petcare.notification.event.ThemePushEvent;
+import com.petcare.common.event.ThemePushEvent;
 import com.petcare.theme.domain.SiteSetting;
 import com.petcare.theme.domain.SiteTheme;
 import com.petcare.theme.dto.ThemeResponse;

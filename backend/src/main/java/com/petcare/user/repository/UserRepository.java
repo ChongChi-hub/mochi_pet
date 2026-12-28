@@ -1,8 +1,8 @@
 package com.petcare.user.repository;
 
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;

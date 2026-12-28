@@ -20,8 +20,8 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
             SELECT COUNT(oi.id) > 0
             FROM OrderItem oi
             WHERE oi.variant.product.id = :productId
-              AND oi.order.user.id = :customerId
-              AND oi.order.status = com.petcare.order.domain.OrderStatus.COMPLETED
+              AND oi.order.userId = :customerId
+              AND oi.order.status = com.petcare.common.domain.OrderStatus.COMPLETED
             """)
     boolean existsCompletedPurchase(@Param("productId") Long productId, @Param("customerId") Long customerId);
 }

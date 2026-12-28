@@ -14,7 +14,6 @@ public interface SupportMessageRepository extends JpaRepository<SupportMessage, 
 
     @Query("""
             SELECT m FROM SupportMessage m
-            JOIN FETCH m.sender
             WHERE m.ticket.id = :ticketId
             ORDER BY m.createdAt ASC, m.id ASC
             """)

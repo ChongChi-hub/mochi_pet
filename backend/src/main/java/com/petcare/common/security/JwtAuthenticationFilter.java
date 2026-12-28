@@ -2,9 +2,6 @@ package com.petcare.common.security;
 
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
-import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserStatus;
-import com.petcare.user.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,7 +18,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Extracts Bearer JWT tokens, validates them, verifies active account status,
+ * Extracts Bearer JWT tokens, validates them, checks active account status via {@link ActiveAccountVerifier},
  * and populates the Spring Security context with {@link AuthPrincipal}.
  */
 @Component
@@ -30,16 +27,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtService jwtService;
-    private final UserRepository userRepository;
+    private final ActiveAccountVerifier activeAccountVerifier;
     private final SecurityErrorHandlers securityErrorHandlers;
 
     public JwtAuthenticationFilter(
             JwtService jwtService,
-            UserRepository userRepository,
+            ActiveAccountVerifier activeAccountVerifier,
             SecurityErrorHandlers securityErrorHandlers
     ) {
         this.jwtService = jwtService;
-        this.userRepository = userRepository;
+        this.activeAccountVerifier = activeAccountVerifier;
         this.securityErrorHandlers = securityErrorHandlers;
     }
 
@@ -70,14 +67,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        User user = userRepository.findById(parsedPrincipal.userId()).orElse(null);
-        if (user == null) {
+        ActiveAccountVerifier.AccountVerificationResult verification =
+                activeAccountVerifier.verify(parsedPrincipal.userId());
+        if (verification.status() == ActiveAccountVerifier.Status.NOT_FOUND) {
             SecurityContextHolder.clearContext();
             filterChain.doFilter(request, response);
             return;
         }
 
-        if (user.getStatus() != UserStatus.ACTIVE) {
+        if (verification.status() == ActiveAccountVerifier.Status.LOCKED) {
             SecurityContextHolder.clearContext();
             securityErrorHandlers.writeError(
                     response,
@@ -88,7 +86,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        AuthPrincipal effectivePrincipal = new AuthPrincipal(user.getId(), user.getEmail(), user.getRole());
+        AuthPrincipal effectivePrincipal = verification.principal();
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                 effectivePrincipal,
                 null,

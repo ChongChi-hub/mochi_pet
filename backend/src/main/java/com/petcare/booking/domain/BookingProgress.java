@@ -1,6 +1,6 @@
 package com.petcare.booking.domain;
 
-import com.petcare.user.domain.User;
+import com.petcare.common.domain.BookingProgressStep;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -40,9 +40,8 @@ public class BookingProgress {
     @Column(name = "media_url", columnDefinition = "TEXT")
     private String mediaUrl;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "updated_by")
-    private User updatedBy;
+    @Column(name = "updated_by")
+    private Long updatedByUserId;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -90,12 +89,12 @@ public class BookingProgress {
         this.mediaUrl = mediaUrl;
     }
 
-    public User getUpdatedBy() {
-        return updatedBy;
+    public Long getUpdatedByUserId() {
+        return updatedByUserId;
     }
 
-    public void setUpdatedBy(User updatedBy) {
-        this.updatedBy = updatedBy;
+    public void setUpdatedByUserId(Long updatedByUserId) {
+        this.updatedByUserId = updatedByUserId;
     }
 
     public Instant getCreatedAt() {

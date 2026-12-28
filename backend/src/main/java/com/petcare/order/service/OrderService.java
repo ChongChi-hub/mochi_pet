@@ -9,22 +9,37 @@ import com.petcare.catalog.domain.ProductStatus;
 import com.petcare.catalog.domain.ProductVariant;
 import com.petcare.catalog.repository.InventoryMovementRepository;
 import com.petcare.catalog.repository.ProductVariantRepository;
+import com.petcare.common.domain.MembershipSourceType;
+import com.petcare.common.domain.MembershipTier;
+import com.petcare.common.domain.NotificationType;
+import com.petcare.common.domain.OrderChannel;
+import com.petcare.common.domain.OrderPaymentStatus;
+import com.petcare.common.domain.OrderStatus;
+import com.petcare.common.domain.PaymentMethod;
+import com.petcare.common.domain.PaymentProvider;
+import com.petcare.common.domain.PaymentStatus;
+import com.petcare.common.domain.PaymentType;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
+import com.petcare.common.dto.RefundBankInfoRequest;
+import com.petcare.common.event.AdminRefundRequestedEvent;
+import com.petcare.common.event.DeliveryFailedAlertEvent;
+import com.petcare.common.event.OrderLocationEvent;
+import com.petcare.common.event.OrderNotificationEvent;
+import com.petcare.common.event.ShipperOrderReadyEvent;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.IdentityPort.AddressSnapshot;
+import com.petcare.common.port.IdentityPort.UserSnapshot;
+import com.petcare.common.port.PaymentPort;
+import com.petcare.common.port.PaymentPort.PaymentSnapshot;
 import com.petcare.common.security.AuthPrincipal;
 import com.petcare.common.validation.InputValidationSupport;
-import com.petcare.notification.event.DeliveryFailedAlertEvent;
-import com.petcare.notification.event.OrderLocationEvent;
-import com.petcare.notification.event.OrderNotificationEvent;
-import com.petcare.notification.event.ShipperOrderReadyEvent;
 import com.petcare.order.domain.Cart;
 import com.petcare.order.domain.CartItem;
 import com.petcare.order.domain.Order;
-import com.petcare.order.domain.OrderChannel;
 import com.petcare.order.domain.OrderItem;
-import com.petcare.order.domain.OrderPaymentStatus;
-import com.petcare.order.domain.OrderStatus;
-import com.petcare.order.domain.PaymentMethod;
 import com.petcare.order.dto.CheckoutRequest;
 import com.petcare.order.dto.OrderDetailResponse;
 import com.petcare.order.dto.OrderItemResponse;
@@ -40,22 +55,6 @@ import com.petcare.order.repository.CartItemRepository;
 import com.petcare.order.repository.CartRepository;
 import com.petcare.order.repository.OrderItemRepository;
 import com.petcare.order.repository.OrderRepository;
-import com.petcare.payment.domain.Payment;
-import com.petcare.payment.domain.PaymentProvider;
-import com.petcare.payment.domain.PaymentStatus;
-import com.petcare.payment.domain.PaymentType;
-import com.petcare.payment.dto.RefundBankInfoRequest;
-import com.petcare.payment.repository.PaymentRepository;
-import com.petcare.payment.service.PaymentRefundSupport;
-import com.petcare.user.domain.Address;
-import com.petcare.user.domain.MembershipSourceType;
-import com.petcare.user.domain.MembershipTier;
-import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
-import com.petcare.user.repository.AddressRepository;
-import com.petcare.user.repository.UserRepository;
-import com.petcare.user.service.MembershipService;
 import com.petcare.voucher.domain.VoucherScope;
 import com.petcare.voucher.dto.VoucherClaimResult;
 import com.petcare.voucher.service.VoucherService;
@@ -63,6 +62,7 @@ import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.security.SecureRandom;
+import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -122,14 +122,12 @@ public class OrderService {
     private final CartItemRepository cartItemRepository;
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
-    private final PaymentRepository paymentRepository;
+    private final PaymentPort paymentPort;
     private final ProductVariantRepository productVariantRepository;
     private final InventoryMovementRepository inventoryMovementRepository;
-    private final AddressRepository addressRepository;
-    private final UserRepository userRepository;
+    private final IdentityPort identityPort;
     private final StoreBranchRepository storeBranchRepository;
     private final VoucherService voucherService;
-    private final MembershipService membershipService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Autowired
@@ -138,28 +136,24 @@ public class OrderService {
             CartItemRepository cartItemRepository,
             OrderRepository orderRepository,
             OrderItemRepository orderItemRepository,
-            PaymentRepository paymentRepository,
+            PaymentPort paymentPort,
             ProductVariantRepository productVariantRepository,
             InventoryMovementRepository inventoryMovementRepository,
-            AddressRepository addressRepository,
-            UserRepository userRepository,
+            IdentityPort identityPort,
             StoreBranchRepository storeBranchRepository,
             VoucherService voucherService,
-            MembershipService membershipService,
             ApplicationEventPublisher eventPublisher
     ) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
-        this.paymentRepository = paymentRepository;
+        this.paymentPort = paymentPort;
         this.productVariantRepository = productVariantRepository;
         this.inventoryMovementRepository = inventoryMovementRepository;
-        this.addressRepository = addressRepository;
-        this.userRepository = userRepository;
+        this.identityPort = identityPort;
         this.storeBranchRepository = storeBranchRepository;
         this.voucherService = voucherService;
-        this.membershipService = membershipService;
         this.eventPublisher = eventPublisher;
     }
 
@@ -185,7 +179,7 @@ public class OrderService {
     @Transactional
     public OrderDetailResponse checkout(Long userId, CheckoutRequest request) {
         requireUserId(userId);
-        User customer = userRepository.findById(userId)
+        UserSnapshot customer = identityPort.findUserById(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục"));
 
         ShippingSnapshot shipping = resolveShippingSnapshot(userId, request);
@@ -271,7 +265,7 @@ public class OrderService {
             }
         }
 
-        MembershipTier customerTier = customer.getMembershipTier();
+        MembershipTier customerTier = customer.membershipTier();
         long memberDiscount = MembershipTier.computeDiscountAmount(customerTier, subtotal);
         long voucherDiscount = orderVoucherClaim != null ? orderVoucherClaim.discountAmount() : 0L;
         long shippingDiscount = shippingVoucherClaim != null ? shippingVoucherClaim.discountAmount() : 0L;
@@ -281,10 +275,9 @@ public class OrderService {
                 effectiveShippingFee
         );
 
-        User customerRef = userRepository.getReferenceById(userId);
         Order order = new Order();
         order.setCode(generateOrderCode());
-        order.setUser(customerRef);
+        order.setUserId(userId);
         order.setStatus(request.paymentMethod() == PaymentMethod.COD
                 ? OrderStatus.CONFIRMED
                 : OrderStatus.PENDING_PAYMENT);
@@ -336,7 +329,7 @@ public class OrderService {
             movement.setReason(InventoryMovementReason.ORDER);
             movement.setRefId(savedOrder.getId());
             movement.setNote("Order " + savedOrder.getCode());
-            movement.setCreatedBy(customerRef);
+            movement.setCreatedByUserId(userId);
             movements.add(movement);
         }
 
@@ -439,16 +432,16 @@ public class OrderService {
         }
 
         StoreBranch branch = resolvePosBranch(request.branchId());
-        User linkedCustomer = null;
+        UserSnapshot linkedCustomer = null;
         if (request.customerId() != null) {
-            linkedCustomer = userRepository.findById(request.customerId())
+            linkedCustomer = identityPort.findUserById(request.customerId())
                     .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy tài khoản thành viên"));
-            if (linkedCustomer.getRole() != UserRole.CUSTOMER || linkedCustomer.getStatus() != UserStatus.ACTIVE) {
+            if (linkedCustomer.role() != UserRole.CUSTOMER || linkedCustomer.status() != UserStatus.ACTIVE) {
                 throw new AppException(ErrorCode.VALIDATION_ERROR, "Tài khoản được chọn không phải khách hàng đang hoạt động");
             }
         }
 
-        MembershipTier memberTier = linkedCustomer != null ? linkedCustomer.getMembershipTier() : null;
+        MembershipTier memberTier = linkedCustomer != null ? linkedCustomer.membershipTier() : null;
         long memberDiscount = linkedCustomer != null
                 ? MembershipTier.computeDiscountAmount(memberTier, subtotal)
                 : 0L;
@@ -458,22 +451,21 @@ public class OrderService {
 
         String customerName = InputValidationSupport.normalizeOptionalText(request.customerName());
         if (customerName == null && linkedCustomer != null) {
-            customerName = linkedCustomer.getFullName();
+            customerName = linkedCustomer.fullName();
         }
         String customerPhone = InputValidationSupport.normalizeOptionalText(request.customerPhone());
         if (customerPhone == null && linkedCustomer != null) {
-            customerPhone = InputValidationSupport.normalizeOptionalText(linkedCustomer.getPhone());
+            customerPhone = InputValidationSupport.normalizeOptionalText(linkedCustomer.phone());
         }
         String shippingAddress = branch != null
                 ? "Mua tại quầy - " + branch.getName()
                 : "Mua trực tiếp tại quầy Mochi Pet";
 
         Instant now = Instant.now();
-        User staffRef = userRepository.getReferenceById(staffUserId);
         Order order = new Order();
         order.setCode(generateOrderCode());
-        order.setUser(linkedCustomer != null ? linkedCustomer : staffRef);
-        order.setCreatedByStaff(staffRef);
+        order.setUserId(linkedCustomer != null ? linkedCustomer.id() : staffUserId);
+        order.setCreatedByStaffId(staffUserId);
         order.setOrderChannel(OrderChannel.POS);
         order.setStatus(settleImmediately ? OrderStatus.COMPLETED : OrderStatus.PENDING_PAYMENT);
         order.setSubtotal(subtotal);
@@ -519,24 +511,26 @@ public class OrderService {
             movement.setReason(InventoryMovementReason.ORDER);
             movement.setRefId(savedOrder.getId());
             movement.setNote("POS Order " + savedOrder.getCode());
-            movement.setCreatedBy(staffRef);
+            movement.setCreatedByUserId(staffUserId);
             movements.add(movement);
         }
 
         List<OrderItem> savedItems = orderItemRepository.saveAllAndFlush(orderItems);
         inventoryMovementRepository.saveAllAndFlush(movements);
 
-        Payment savedPayment = null;
+        PaymentSnapshot savedPayment = null;
         if (settleImmediately && total > 0) {
-            Payment payment = new Payment();
-            payment.setOrder(savedOrder);
-            payment.setPaymentType(PaymentType.ORDER_FULL);
-            payment.setProvider(request.paymentMethod() == PaymentMethod.CASH ? PaymentProvider.CASH : PaymentProvider.PAYOS);
-            payment.setTxnRef(generatePosCashTxnRef(savedOrder.getCode()));
-            payment.setAmount(total);
-            payment.setStatus(PaymentStatus.SUCCESS);
-            payment.setPaidAt(now);
-            savedPayment = paymentRepository.saveAndFlush(payment);
+            savedPayment = paymentPort.recordOrderPayment(
+                    savedOrder.getId(),
+                    savedOrder.getCode(),
+                    savedOrder.getUserId(),
+                    PaymentType.ORDER_FULL,
+                    request.paymentMethod() == PaymentMethod.CASH ? PaymentProvider.CASH : PaymentProvider.PAYOS,
+                    generatePosCashTxnRef(savedOrder.getCode()),
+                    total,
+                    PaymentStatus.SUCCESS,
+                    now
+            );
         }
 
         if (settleImmediately) {
@@ -572,27 +566,14 @@ public class OrderService {
         }
 
         Instant now = Instant.now();
-        List<Payment> existingPayments = paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.getId());
-        Payment pendingPayment = existingPayments.stream()
-                .filter(p -> p.getStatus() == PaymentStatus.PENDING)
-                .findFirst()
-                .orElse(null);
-
-        if (pendingPayment != null) {
-            pendingPayment.setStatus(PaymentStatus.SUCCESS);
-            pendingPayment.setPaidAt(now);
-            paymentRepository.saveAndFlush(pendingPayment);
-        } else if (order.getTotal() != null && order.getTotal() > 0) {
-            Payment payment = new Payment();
-            payment.setOrder(order);
-            payment.setPaymentType(PaymentType.ORDER_FULL);
-            payment.setProvider(PaymentProvider.PAYOS);
-            payment.setTxnRef(generatePosCashTxnRef(order.getCode()));
-            payment.setAmount(order.getTotal());
-            payment.setStatus(PaymentStatus.SUCCESS);
-            payment.setPaidAt(now);
-            paymentRepository.saveAndFlush(payment);
-        }
+        paymentPort.settlePendingPosPayment(
+                order.getId(),
+                order.getCode(),
+                order.getUserId(),
+                order.getTotal() != null ? order.getTotal() : 0L,
+                generatePosCashTxnRef(order.getCode()),
+                now
+        );
 
         order.setStatus(OrderStatus.COMPLETED);
         order.setPaymentStatus(OrderPaymentStatus.PAID);
@@ -618,8 +599,12 @@ public class OrderService {
             );
         }
 
-        User actor = userRepository.getReferenceById(principal.userId());
-        return cancelOrderInternal(order, actor, "Hủy đơn chờ chuyển khoản tại quầy " + order.getCode(), null);
+        return cancelOrderInternal(
+                order,
+                principal.userId(),
+                "Hủy đơn chờ chuyển khoản tại quầy " + order.getCode(),
+                null
+        );
     }
 
     private StoreBranch resolvePosBranch(Long branchId) {
@@ -693,8 +678,12 @@ public class OrderService {
             );
         }
 
-        User actor = userRepository.getReferenceById(userId);
-        return cancelOrderInternal(order, actor, "Customer cancelled order " + order.getCode(), refundBankInfo);
+        return cancelOrderInternal(
+                order,
+                userId,
+                "Customer cancelled order " + order.getCode(),
+                refundBankInfo
+        );
     }
 
     /**
@@ -769,12 +758,10 @@ public class OrderService {
             );
         }
 
-        User actor = (principal != null && principal.userId() != null)
-                ? userRepository.getReferenceById(principal.userId())
-                : null;
+        Long actorId = principal != null ? principal.userId() : null;
 
         if (targetStatus == OrderStatus.CANCELLED) {
-            return cancelOrderInternal(order, actor, "Staff cancelled order " + order.getCode(), null);
+            return cancelOrderInternal(order, actorId, "Staff cancelled order " + order.getCode(), null);
         }
 
         Instant now = Instant.now();
@@ -835,9 +822,9 @@ public class OrderService {
             List<Predicate> predicates = new ArrayList<>();
             if (isAvailableScope) {
                 predicates.add(cb.equal(root.get("status"), OrderStatus.READY_FOR_SHIPPING));
-                predicates.add(cb.isNull(root.get("shipper")));
+                predicates.add(cb.isNull(root.get("shipperId")));
             } else {
-                predicates.add(cb.equal(root.get("shipper").get("id"), principal.userId()));
+                predicates.add(cb.equal(root.get("shipperId"), principal.userId()));
             }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
@@ -860,7 +847,7 @@ public class OrderService {
         Order order = orderRepository.findByCode(normalizeCode(code))
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng"));
 
-        boolean isAvailable = order.getStatus() == OrderStatus.READY_FOR_SHIPPING && order.getShipper() == null;
+        boolean isAvailable = order.getStatus() == OrderStatus.READY_FOR_SHIPPING && order.getShipperId() == null;
         if (!isAvailable) {
             verifyShipperOwnershipOrAdmin(order, principal, "Bạn không có quyền xem đơn hàng này");
         }
@@ -877,22 +864,24 @@ public class OrderService {
         Order order = orderRepository.findByCodeForUpdate(normalizeCode(code))
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng"));
 
-        if (order.getStatus() != OrderStatus.READY_FOR_SHIPPING || order.getShipper() != null) {
+        if (order.getStatus() != OrderStatus.READY_FOR_SHIPPING || order.getShipperId() != null) {
             throw new AppException(
                     ErrorCode.CONFLICT,
                     "Đơn hàng chưa sẵn sàng giao hoặc đã có nhân viên giao hàng khác tiếp nhận"
             );
         }
 
-        User shipper = userRepository.findById(principal.userId())
+        UserSnapshot shipper = identityPort.findUserById(principal.userId())
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy tài khoản shipper"));
 
-        order.setShipper(shipper);
+        order.setShipperId(shipper.id());
+        order.setShipperName(shipper.fullName());
+        order.setShipperPhone(shipper.phone());
         order.setShipperAssignedAt(Instant.now());
         order.setStatus(OrderStatus.SHIPPING);
 
         Order saved = orderRepository.saveAndFlush(order);
-        String shipperInfo = formatShipperInfo(shipper);
+        String shipperInfo = formatShipperInfo(shipper.fullName(), shipper.phone());
         publishOrderNotification(
                 saved,
                 "Đơn hàng đang giao",
@@ -944,11 +933,10 @@ public class OrderService {
      */
     @Transactional
     public void recordOrderMembershipSpend(Order order) {
-        if (membershipService == null
-                || order == null
+        if (order == null
                 || order.getStatus() != OrderStatus.COMPLETED
                 || order.getPaymentStatus() != OrderPaymentStatus.PAID
-                || order.getUser() == null) {
+                || order.getUserId() == null) {
             return;
         }
         long effectiveShippingFee = Math.max(0L, order.getShippingFee() - order.getShippingDiscount());
@@ -959,8 +947,8 @@ public class OrderService {
         MembershipSourceType sourceType = order.getOrderChannel() == OrderChannel.POS
                 ? MembershipSourceType.ORDER_POS
                 : MembershipSourceType.ORDER_ONLINE;
-        membershipService.recordSpend(
-                order.getUser().getId(),
+        identityPort.recordMembershipSpend(
+                order.getUserId(),
                 sourceType,
                 order.getId(),
                 order.getCode(),
@@ -1040,10 +1028,15 @@ public class OrderService {
         order.setShipperAssignedAt(Instant.now());
 
         Order saved = orderRepository.saveAndFlush(order);
-        User shipper = saved.getShipper() != null
-                ? saved.getShipper()
-                : userRepository.findById(principal.userId()).orElse(null);
-        String shipperInfo = formatShipperInfo(shipper);
+        String shipperInfo;
+        if (saved.getShipperName() != null) {
+            shipperInfo = formatShipperInfo(saved.getShipperName(), saved.getShipperPhone());
+        } else {
+            UserSnapshot fallbackShipper = identityPort.findUserById(principal.userId()).orElse(null);
+            shipperInfo = fallbackShipper != null
+                    ? formatShipperInfo(fallbackShipper.fullName(), fallbackShipper.phone())
+                    : "Mochi Pet";
+        }
         publishOrderNotification(
                 saved,
                 "Đơn hàng đang được giao lại",
@@ -1090,7 +1083,7 @@ public class OrderService {
 
         Order saved = orderRepository.saveAndFlush(order);
         eventPublisher.publishEvent(new OrderLocationEvent(
-                saved.getUser().getId(),
+                saved.getUserId(),
                 saved.getCode(),
                 saved.getShipperLat(),
                 saved.getShipperLng(),
@@ -1121,9 +1114,8 @@ public class OrderService {
      * Reused by cancellation, overdue PayOS expiration, and failed PayOS webhook/return callbacks.
      */
     @Transactional
-    public void restoreStockForOrder(Order order, User actor, String note) {
+    public void restoreStockForOrder(Order order, Long actorId, String note) {
         Long orderId = order.getId();
-        Long actorId = actor != null ? actor.getId() : null;
         List<OrderItem> orderItems = orderItemRepository.findByOrderIdOrderByIdAsc(orderId);
         if (orderItems.isEmpty()) {
             return;
@@ -1138,7 +1130,6 @@ public class OrderService {
             productVariantRepository.incrementStock(vq.variantId(), vq.quantity());
         }
 
-        User actorRef = actorId != null ? userRepository.getReferenceById(actorId) : null;
         String normalizedNote = InputValidationSupport.normalizeOptionalText(note);
         List<InventoryMovement> movements = new ArrayList<>(variantQuantities.size());
         for (VariantQty vq : variantQuantities) {
@@ -1148,7 +1139,7 @@ public class OrderService {
             movement.setReason(InventoryMovementReason.CANCEL);
             movement.setRefId(orderId);
             movement.setNote(normalizedNote);
-            movement.setCreatedBy(actorRef);
+            movement.setCreatedByUserId(actorId);
             movements.add(movement);
         }
         inventoryMovementRepository.saveAllAndFlush(movements);
@@ -1198,7 +1189,7 @@ public class OrderService {
 
     private OrderDetailResponse cancelOrderInternal(
             Order order,
-            User actor,
+            Long actorId,
             String note,
             RefundBankInfoRequest refundBankInfo
     ) {
@@ -1207,20 +1198,11 @@ public class OrderService {
         boolean hasRefundPendingPayment = false;
 
         if (currentPaymentStatus == OrderPaymentStatus.PAID) {
-            List<Payment> payments = paymentRepository.findByOrderIdOrderByCreatedAtDesc(orderId);
-            List<Payment> toUpdate = new ArrayList<>();
-            Instant now = Instant.now();
-            for (Payment payment : payments) {
-                if (payment.getStatus() == PaymentStatus.SUCCESS) {
-                    payment.setStatus(PaymentStatus.REFUND_PENDING);
-                    PaymentRefundSupport.applyRefundBankInfo(payment, refundBankInfo, now);
-                    toUpdate.add(payment);
-                }
-            }
-            if (!toUpdate.isEmpty()) {
-                paymentRepository.saveAllAndFlush(toUpdate);
-                hasRefundPendingPayment = true;
-            }
+            hasRefundPendingPayment = paymentPort.transitionOrderPaymentsToRefundPending(
+                    orderId,
+                    refundBankInfo,
+                    Instant.now()
+            );
         } else if (currentPaymentStatus == OrderPaymentStatus.PENDING) {
             markPendingPaymentsFailed(orderId);
             order.setPaymentStatus(OrderPaymentStatus.FAILED);
@@ -1231,15 +1213,24 @@ public class OrderService {
         Order savedOrder = orderRepository.saveAndFlush(order);
 
         releaseVoucherForOrder(savedOrder);
-        restoreStockForOrder(savedOrder, actor, note);
+        restoreStockForOrder(savedOrder, actorId, note);
         String cancelContent = currentPaymentStatus == OrderPaymentStatus.PAID
                 ? "Đơn hàng " + savedOrder.getCode() + " đã được hủy và đang chờ hoàn tiền."
                 : "Đơn hàng " + savedOrder.getCode() + " đã được hủy.";
         publishOrderNotification(savedOrder, "Đơn hàng đã bị hủy", cancelContent);
         if (hasRefundPendingPayment) {
-            eventPublisher.publishEvent(
-                    PaymentRefundSupport.buildOrderRefundAlert(savedOrder, refundBankInfo != null)
-            );
+            String bankSuffix = refundBankInfo != null
+                    ? " Khách đã gửi tài khoản nhận hoàn tiền để quét VietQR."
+                    : " Đang chờ khách cung cấp tài khoản nhận hoàn tiền.";
+            String formattedAmount = NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"))
+                    .format(savedOrder.getTotal()) + " đ";
+            eventPublisher.publishEvent(new AdminRefundRequestedEvent(
+                    NotificationType.ORDER,
+                    "Yêu cầu hoàn tiền đơn hàng",
+                    "Đơn hàng " + savedOrder.getCode() + " đã hủy sau thanh toán, cần hoàn "
+                            + formattedAmount + "." + bankSuffix,
+                    "/admin/orders?code=" + savedOrder.getCode()
+            ));
         }
         // restoreStockForOrder invokes clearAutomatically=true bulk stock update, detaching savedOrder.
         Order refreshedOrder = orderRepository.findById(savedOrder.getId()).orElse(savedOrder);
@@ -1251,15 +1242,17 @@ public class OrderService {
                 && order.getPaymentStatus() != OrderPaymentStatus.PAID) {
             order.setPaymentStatus(OrderPaymentStatus.PAID);
 
-            Payment codPayment = new Payment();
-            codPayment.setOrder(order);
-            codPayment.setPaymentType(PaymentType.ORDER_FULL);
-            codPayment.setProvider(PaymentProvider.COD);
-            codPayment.setTxnRef("COD-" + order.getCode());
-            codPayment.setAmount(order.getTotal());
-            codPayment.setStatus(PaymentStatus.SUCCESS);
-            codPayment.setPaidAt(now);
-            paymentRepository.saveAndFlush(codPayment);
+            paymentPort.recordOrderPayment(
+                    order.getId(),
+                    order.getCode(),
+                    order.getUserId(),
+                    PaymentType.ORDER_FULL,
+                    PaymentProvider.COD,
+                    "COD-" + order.getCode(),
+                    order.getTotal(),
+                    PaymentStatus.SUCCESS,
+                    now
+            );
         }
     }
 
@@ -1303,7 +1296,7 @@ public class OrderService {
 
     private void publishOrderNotification(Order order, String title, String content) {
         eventPublisher.publishEvent(new OrderNotificationEvent(
-                order.getUser().getId(),
+                order.getUserId(),
                 title,
                 content,
                 "/orders/" + order.getCode()
@@ -1311,17 +1304,7 @@ public class OrderService {
     }
 
     private void markPendingPaymentsFailed(Long orderId) {
-        List<Payment> payments = paymentRepository.findByOrderIdOrderByCreatedAtDesc(orderId);
-        List<Payment> toUpdate = new ArrayList<>();
-        for (Payment payment : payments) {
-            if (payment.getStatus() == PaymentStatus.PENDING) {
-                payment.setStatus(PaymentStatus.FAILED);
-                toUpdate.add(payment);
-            }
-        }
-        if (!toUpdate.isEmpty()) {
-            paymentRepository.saveAllAndFlush(toUpdate);
-        }
+        paymentPort.markPendingOrderPaymentsFailed(orderId);
     }
 
     private Page<OrderSummaryResponse> toOrderSummaryPage(Page<Order> orderPage) {
@@ -1337,9 +1320,12 @@ public class OrderService {
         }
 
         Set<Long> refundPendingOrderIds = new java.util.HashSet<>();
-        for (Payment payment : paymentRepository.findByOrderIdInOrderByCreatedAtDesc(orderIds)) {
-            if (payment.getStatus() == PaymentStatus.REFUND_PENDING && payment.getOrder() != null) {
-                refundPendingOrderIds.add(payment.getOrder().getId());
+        Map<Long, List<PaymentSnapshot>> paymentsByOrder = paymentPort.findByOrderIds(orderIds);
+        for (Map.Entry<Long, List<PaymentSnapshot>> entry : paymentsByOrder.entrySet()) {
+            boolean hasRefundPending = entry.getValue().stream()
+                    .anyMatch(p -> p.status() == PaymentStatus.REFUND_PENDING);
+            if (hasRefundPending) {
+                refundPendingOrderIds.add(entry.getKey());
             }
         }
 
@@ -1354,8 +1340,8 @@ public class OrderService {
         List<OrderItemResponse> itemResponses = orderItemRepository.findByOrderIdOrderByIdAsc(order.getId()).stream()
                 .map(OrderItemResponse::from)
                 .toList();
-        Payment latestPayment = paymentRepository.findByOrderIdOrderByCreatedAtDesc(order.getId()).stream()
-                .max(Comparator.comparing(Payment::getCreatedAt).thenComparing(Payment::getId))
+        PaymentSnapshot latestPayment = paymentPort.findByOrderId(order.getId()).stream()
+                .max(Comparator.comparing(PaymentSnapshot::createdAt).thenComparing(PaymentSnapshot::id))
                 .orElse(null);
         return OrderDetailResponse.from(
                 order,
@@ -1370,24 +1356,24 @@ public class OrderService {
         Double explicitLng = InputValidationSupport.validateOptionalLongitude(request.shippingLongitude());
 
         if (request.addressId() != null) {
-            Address address = addressRepository.findByIdAndUserId(request.addressId(), userId)
+            AddressSnapshot address = identityPort.findAddressByIdAndUserId(request.addressId(), userId)
                     .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy địa chỉ giao hàng"));
             String fullAddress = String.join(
                     ", ",
-                    address.getStreet().trim(),
-                    address.getWard().trim(),
-                    address.getDistrict().trim(),
-                    address.getProvince().trim()
+                    address.street().trim(),
+                    address.ward().trim(),
+                    address.district().trim(),
+                    address.province().trim()
             );
             Coordinates coords = selectCoordinates(
                     explicitLat,
                     explicitLng,
-                    address.getLatitude(),
-                    address.getLongitude()
+                    address.latitude(),
+                    address.longitude()
             );
             return new ShippingSnapshot(
-                    address.getReceiverName().trim(),
-                    address.getPhone().trim(),
+                    address.receiverName().trim(),
+                    address.phone().trim(),
                     fullAddress,
                     coords.latitude(),
                     coords.longitude()
@@ -1419,9 +1405,9 @@ public class OrderService {
             return new Coordinates(explicitLat, explicitLng);
         }
         if (addressId != null) {
-            Address address = addressRepository.findByIdAndUserId(addressId, userId)
+            AddressSnapshot address = identityPort.findAddressByIdAndUserId(addressId, userId)
                     .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy địa chỉ giao hàng"));
-            return selectCoordinates(null, null, address.getLatitude(), address.getLongitude());
+            return selectCoordinates(null, null, address.latitude(), address.longitude());
         }
         return new Coordinates(null, null);
     }
@@ -1495,20 +1481,20 @@ public class OrderService {
             String forbiddenMessage
     ) {
         boolean isAdmin = principal.role() == UserRole.ADMIN;
-        boolean isAssignedShipper = order.getShipper() != null
-                && order.getShipper().getId().equals(principal.userId());
+        boolean isAssignedShipper = order.getShipperId() != null
+                && order.getShipperId().equals(principal.userId());
         if (!isAdmin && !isAssignedShipper) {
             throw new AppException(ErrorCode.FORBIDDEN, forbiddenMessage);
         }
     }
 
-    private static String formatShipperInfo(User shipper) {
-        if (shipper == null) {
+    private static String formatShipperInfo(String fullName, String phone) {
+        if (fullName == null || fullName.isBlank()) {
             return "Mochi Pet";
         }
-        return (shipper.getPhone() != null && !shipper.getPhone().isBlank())
-                ? shipper.getFullName() + " (SĐT: " + shipper.getPhone().trim() + ")"
-                : shipper.getFullName();
+        return (phone != null && !phone.isBlank())
+                ? fullName + " (SĐT: " + phone.trim() + ")"
+                : fullName;
     }
 
     private static boolean isCustomerCancellable(OrderStatus status) {

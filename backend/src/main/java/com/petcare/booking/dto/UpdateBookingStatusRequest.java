@@ -1,6 +1,6 @@
 package com.petcare.booking.dto;
 
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingStatus;
 import jakarta.validation.constraints.NotNull;
 
 /**

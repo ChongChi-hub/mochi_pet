@@ -14,7 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petcare.booking.domain.Booking;
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingStatus;
 import com.petcare.booking.domain.PriceRuleSpecies;
 import com.petcare.booking.domain.ServiceItem;
 import com.petcare.booking.domain.ServicePriceRule;
@@ -27,21 +27,21 @@ import com.petcare.booking.repository.StaffShiftRepository;
 import com.petcare.common.security.JwtService;
 import com.petcare.payment.config.PayosProperties;
 import com.petcare.payment.domain.Payment;
-import com.petcare.payment.domain.PaymentProvider;
-import com.petcare.payment.domain.PaymentStatus;
-import com.petcare.payment.domain.PaymentType;
+import com.petcare.common.domain.PaymentProvider;
+import com.petcare.common.domain.PaymentStatus;
+import com.petcare.common.domain.PaymentType;
 import com.petcare.payment.dto.PayosPaymentInfo;
 import com.petcare.payment.dto.PayosPaymentLinkResult;
 import com.petcare.payment.dto.PayosWebhookRequest;
 import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.payment.service.PayosService;
 import com.petcare.pet.domain.Pet;
-import com.petcare.pet.domain.PetSpecies;
+import com.petcare.common.domain.PetSpecies;
 import com.petcare.pet.repository.PetRepository;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -574,7 +574,9 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
         long lateOrderCode = 179999999900001L;
         String txnRef = String.valueOf(lateOrderCode);
         Payment pendingDeposit = new Payment();
-        pendingDeposit.setBooking(overdueBooking);
+        pendingDeposit.setBookingId(overdueBooking.getId());
+        pendingDeposit.setBookingCode(overdueBooking.getCode());
+        pendingDeposit.setUserId(overdueBooking.getCustomerId());
         pendingDeposit.setPaymentType(PaymentType.BOOKING_DEPOSIT);
         pendingDeposit.setProvider(PaymentProvider.PAYOS);
         pendingDeposit.setTxnRef(txnRef);
@@ -739,10 +741,17 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
     ) {
         Booking booking = new Booking();
         booking.setCode(code);
-        booking.setCustomer(customer);
-        booking.setPet(pet);
+        booking.setCustomerId(customer.getId());
+        booking.setCustomerName(customer.getFullName());
+        booking.setCustomerPhone(customer.getPhone());
+        booking.setPetId(pet.getId());
+        booking.setPetName(pet.getName());
+        booking.setPetSpecies(pet.getSpecies());
+        booking.setPetWeightKg(pet.getWeightKg());
         booking.setService(service);
-        booking.setGroomer(groomer);
+        booking.setGroomerId(groomer.getId());
+        booking.setGroomerName(groomer.getFullName());
+        booking.setGroomerEmail(groomer.getEmail());
         booking.setStartTime(startTime);
         booking.setEndTime(endTime);
         booking.setStatus(status);
@@ -778,7 +787,7 @@ class BookingPaymentIntegrationTest extends AbstractIntegrationTest {
 
     private StaffShift saveShift(User groomer, short dayOfWeek, LocalTime start, LocalTime end) {
         StaffShift shift = new StaffShift();
-        shift.setStaff(groomer);
+        shift.setStaffId(groomer.getId());
         shift.setDayOfWeek(dayOfWeek);
         shift.setStartTime(start);
         shift.setEndTime(end);

@@ -1,8 +1,8 @@
 package com.petcare.order.repository;
 
 import com.petcare.order.domain.Order;
-import com.petcare.order.domain.OrderStatus;
-import com.petcare.order.domain.PaymentMethod;
+import com.petcare.common.domain.OrderStatus;
+import com.petcare.common.domain.PaymentMethod;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
@@ -30,7 +30,7 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
     Optional<Order> findByCodeForUpdate(@Param("code") String code);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT o FROM Order o WHERE o.code = :code AND o.user.id = :userId")
+    @Query("SELECT o FROM Order o WHERE o.code = :code AND o.userId = :userId")
     Optional<Order> findByCodeAndUserIdForUpdate(@Param("code") String code, @Param("userId") Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -53,7 +53,9 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
 
     long countByStatusIn(Collection<OrderStatus> statuses);
 
-    long countByStatusAndShipperIsNull(OrderStatus status);
+    long countByStatusAndShipperIdIsNull(OrderStatus status);
 
     long countByStatusAndShipperId(OrderStatus status, Long shipperId);
+
+    boolean existsByCodeAndUserId(String code, Long userId);
 }

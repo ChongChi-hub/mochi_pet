@@ -1,6 +1,6 @@
 package com.petcare.pet.service;
 
-import com.petcare.notification.event.ReminderNotificationEvent;
+import com.petcare.common.event.ReminderNotificationEvent;
 import com.petcare.pet.domain.Pet;
 import com.petcare.pet.domain.PetVaccination;
 import com.petcare.pet.domain.Reminder;

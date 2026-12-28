@@ -2,20 +2,17 @@ package com.petcare.booking.seed;
 
 import com.petcare.booking.domain.StaffShift;
 import com.petcare.booking.repository.StaffShiftRepository;
-import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
-import com.petcare.user.repository.UserRepository;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.IdentityPort.UserSnapshot;
 import java.time.LocalTime;
 import java.util.List;
-import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,20 +33,17 @@ public class DemoGroomerShiftSeeder implements ApplicationRunner {
             new SeedGroomer("groomer2@mochipet.local", "Minh Tuyết (Groomer)", "0908333444")
     );
 
-    private final UserRepository userRepository;
+    private final IdentityPort identityPort;
     private final StaffShiftRepository staffShiftRepository;
-    private final PasswordEncoder passwordEncoder;
     private final String defaultPassword;
 
     public DemoGroomerShiftSeeder(
-            UserRepository userRepository,
+            IdentityPort identityPort,
             StaffShiftRepository staffShiftRepository,
-            PasswordEncoder passwordEncoder,
             @Value("${app.admin.password:}") String defaultPassword
     ) {
-        this.userRepository = userRepository;
+        this.identityPort = identityPort;
         this.staffShiftRepository = staffShiftRepository;
-        this.passwordEncoder = passwordEncoder;
         this.defaultPassword = defaultPassword;
     }
 
@@ -57,46 +51,29 @@ public class DemoGroomerShiftSeeder implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         for (SeedGroomer spec : DEMO_GROOMERS) {
-            User groomer = ensureGroomerExists(spec);
-            ensureWeeklyShiftsExist(groomer);
+            UserSnapshot groomer = identityPort.ensureGroomerAccount(
+                    spec.email(),
+                    spec.fullName(),
+                    spec.phone(),
+                    defaultPassword
+            );
+            ensureWeeklyShiftsExist(groomer.id());
         }
     }
 
-    private User ensureGroomerExists(SeedGroomer spec) {
-        String normalizedEmail = spec.email().trim().toLowerCase(Locale.ROOT);
-        return userRepository.findByEmailIgnoreCase(normalizedEmail)
-                .orElseGet(() -> {
-                    if (defaultPassword == null || defaultPassword.isBlank()) {
-                        throw new IllegalStateException(
-                                "app.admin.password must be configured to seed demo groomer accounts"
-                        );
-                    }
-                    User groomer = new User();
-                    groomer.setEmail(normalizedEmail);
-                    groomer.setPasswordHash(passwordEncoder.encode(defaultPassword));
-                    groomer.setFullName(spec.fullName());
-                    groomer.setPhone(spec.phone());
-                    groomer.setRole(UserRole.GROOMER);
-                    groomer.setStatus(UserStatus.ACTIVE);
-                    User saved = userRepository.save(groomer);
-                    log.info("Seeded dev groomer account email={}", normalizedEmail);
-                    return saved;
-                });
-    }
-
-    private void ensureWeeklyShiftsExist(User groomer) {
-        if (!staffShiftRepository.findByStaffIdOrderByDayOfWeekAsc(groomer.getId()).isEmpty()) {
+    private void ensureWeeklyShiftsExist(Long groomerId) {
+        if (!staffShiftRepository.findByStaffIdOrderByDayOfWeekAsc(groomerId).isEmpty()) {
             return;
         }
         for (short day = 1; day <= 7; day++) {
             StaffShift shift = new StaffShift();
-            shift.setStaff(groomer);
+            shift.setStaffId(groomerId);
             shift.setDayOfWeek(day);
             shift.setStartTime(SHIFT_START);
             shift.setEndTime(SHIFT_END);
             staffShiftRepository.save(shift);
         }
-        log.info("Seeded Mon-Sun shifts (09:00-18:00) for groomerId={}", groomer.getId());
+        log.info("Seeded Mon-Sun shifts (09:00-18:00) for groomerId={}", groomerId);
     }
 
     private record SeedGroomer(String email, String fullName, String phone) {

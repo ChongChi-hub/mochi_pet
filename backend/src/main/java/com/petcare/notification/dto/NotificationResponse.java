@@ -1,7 +1,7 @@
 package com.petcare.notification.dto;
 
 import com.petcare.notification.domain.Notification;
-import com.petcare.notification.domain.NotificationType;
+import com.petcare.common.domain.NotificationType;
 import java.time.Instant;
 
 /**

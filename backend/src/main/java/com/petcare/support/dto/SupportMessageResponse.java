@@ -1,7 +1,7 @@
 package com.petcare.support.dto;
 
 import com.petcare.support.domain.SupportMessage;
-import com.petcare.user.domain.UserRole;
+import com.petcare.common.domain.UserRole;
 import java.time.Instant;
 
 /**
@@ -20,8 +20,8 @@ public record SupportMessageResponse(
         return new SupportMessageResponse(
                 message.getId(),
                 message.getTicket().getId(),
-                message.getSender().getId(),
-                message.getSender().getFullName(),
+                message.getSenderId(),
+                message.getSenderName(),
                 message.getSenderRole(),
                 message.getContent(),
                 message.getCreatedAt()

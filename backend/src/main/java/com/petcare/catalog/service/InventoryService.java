@@ -14,8 +14,6 @@ import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
 import com.petcare.common.security.AuthPrincipal;
 import com.petcare.common.validation.InputValidationSupport;
-import com.petcare.user.domain.User;
-import com.petcare.user.repository.UserRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -33,18 +31,15 @@ public class InventoryService {
     private final ProductVariantRepository productVariantRepository;
     private final InventoryMovementRepository inventoryMovementRepository;
     private final InventorySearchRepository inventorySearchRepository;
-    private final UserRepository userRepository;
 
     public InventoryService(
             ProductVariantRepository productVariantRepository,
             InventoryMovementRepository inventoryMovementRepository,
-            InventorySearchRepository inventorySearchRepository,
-            UserRepository userRepository
+            InventorySearchRepository inventorySearchRepository
     ) {
         this.productVariantRepository = productVariantRepository;
         this.inventoryMovementRepository = inventoryMovementRepository;
         this.inventorySearchRepository = inventorySearchRepository;
-        this.userRepository = userRepository;
     }
 
     /**
@@ -139,7 +134,7 @@ public class InventoryService {
         movement.setDelta(delta);
         movement.setReason(reason);
         movement.setNote(note);
-        movement.setCreatedBy(resolveActor(principal));
+        movement.setCreatedByUserId(principal != null ? principal.userId() : null);
         inventoryMovementRepository.save(movement);
 
         return InventoryItemResponse.from(savedVariant);
@@ -163,13 +158,6 @@ public class InventoryService {
         if (variant.getProduct().getDeletedAt() != null) {
             throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy phân loại sản phẩm");
         }
-    }
-
-    private User resolveActor(AuthPrincipal principal) {
-        if (principal == null) {
-            return null;
-        }
-        return userRepository.findById(principal.userId()).orElse(null);
     }
 
     private Pageable buildPageable(int page, int size) {

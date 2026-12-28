@@ -1,6 +1,6 @@
 package com.petcare.ai.dto;
 
-import com.petcare.catalog.dto.ProductSummaryResponse;
+import com.petcare.common.port.CatalogQueryPort.ProductCardInfo;
 import java.util.List;
 
 /**
@@ -20,7 +20,7 @@ public record AssistantProductCard(
         Long reviewCount,
         List<String> allergenTags
 ) {
-    public static AssistantProductCard from(ProductSummaryResponse p) {
+    public static AssistantProductCard from(ProductCardInfo p) {
         return new AssistantProductCard(
                 p.id(),
                 p.slug(),

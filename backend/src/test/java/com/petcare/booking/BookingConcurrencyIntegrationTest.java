@@ -15,12 +15,12 @@ import com.petcare.booking.repository.ServicePriceRuleRepository;
 import com.petcare.booking.repository.StaffShiftRepository;
 import com.petcare.common.security.JwtService;
 import com.petcare.pet.domain.Pet;
-import com.petcare.pet.domain.PetSpecies;
+import com.petcare.common.domain.PetSpecies;
 import com.petcare.pet.repository.PetRepository;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -126,7 +126,7 @@ class BookingConcurrencyIntegrationTest extends AbstractIntegrationTest {
 
         LocalDate targetDate = LocalDate.now(VN_ZONE).plusDays(3);
         StaffShift shift = new StaffShift();
-        shift.setStaff(groomer);
+        shift.setStaffId(groomer.getId());
         shift.setDayOfWeek((short) targetDate.getDayOfWeek().getValue());
         shift.setStartTime(LocalTime.of(8, 0));
         shift.setEndTime(LocalTime.of(20, 0));

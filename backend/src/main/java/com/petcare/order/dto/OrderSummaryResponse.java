@@ -2,12 +2,11 @@ package com.petcare.order.dto;
 
 import com.petcare.branch.domain.StoreBranch;
 import com.petcare.order.domain.Order;
-import com.petcare.order.domain.OrderChannel;
-import com.petcare.order.domain.OrderPaymentStatus;
-import com.petcare.order.domain.OrderStatus;
-import com.petcare.order.domain.PaymentMethod;
-import com.petcare.user.domain.MembershipTier;
-import com.petcare.user.domain.User;
+import com.petcare.common.domain.OrderChannel;
+import com.petcare.common.domain.OrderPaymentStatus;
+import com.petcare.common.domain.OrderStatus;
+import com.petcare.common.domain.PaymentMethod;
+import com.petcare.common.domain.MembershipTier;
 import java.time.Instant;
 
 /**
@@ -205,7 +204,6 @@ public record OrderSummaryResponse(
     }
 
     public static OrderSummaryResponse from(Order order, int itemCount, boolean refundPending) {
-        User shipper = order.getShipper();
         StoreBranch branch = order.getBranch();
         return new OrderSummaryResponse(
                 order.getId(),
@@ -218,9 +216,9 @@ public record OrderSummaryResponse(
                 order.getReceiverName(),
                 order.getReceiverPhone(),
                 order.getCreatedAt(),
-                shipper != null ? shipper.getId() : null,
-                shipper != null ? shipper.getFullName() : null,
-                shipper != null ? shipper.getPhone() : null,
+                order.getShipperId(),
+                order.getShipperName(),
+                order.getShipperPhone(),
                 order.getDeliveryFailureReason(),
                 order.getDeliveryFailedAt(),
                 order.getDeliveryAttemptCount(),

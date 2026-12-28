@@ -9,15 +9,14 @@ import com.petcare.booking.dto.ServiceQuoteResponse;
 import com.petcare.booking.dto.ServiceSummaryResponse;
 import com.petcare.booking.repository.ServiceItemRepository;
 import com.petcare.booking.repository.ServicePriceRuleRepository;
+import com.petcare.common.domain.MembershipTier;
+import com.petcare.common.domain.PetSpecies;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.IdentityPort.PetSnapshot;
+import com.petcare.common.port.IdentityPort.UserSnapshot;
 import com.petcare.common.security.AuthPrincipal;
-import com.petcare.pet.domain.Pet;
-import com.petcare.pet.domain.PetSpecies;
-import com.petcare.pet.service.PetAccessPolicy;
-import com.petcare.user.domain.MembershipTier;
-import com.petcare.user.domain.User;
-import com.petcare.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -36,28 +35,17 @@ public class ServiceCatalogService {
 
     private final ServiceItemRepository serviceItemRepository;
     private final ServicePriceRuleRepository servicePriceRuleRepository;
-    private final PetAccessPolicy petAccessPolicy;
-    private final UserRepository userRepository;
+    private final IdentityPort identityPort;
 
     @Autowired
     public ServiceCatalogService(
             ServiceItemRepository serviceItemRepository,
             ServicePriceRuleRepository servicePriceRuleRepository,
-            PetAccessPolicy petAccessPolicy,
-            UserRepository userRepository
+            IdentityPort identityPort
     ) {
         this.serviceItemRepository = serviceItemRepository;
         this.servicePriceRuleRepository = servicePriceRuleRepository;
-        this.petAccessPolicy = petAccessPolicy;
-        this.userRepository = userRepository;
-    }
-
-    public ServiceCatalogService(
-            ServiceItemRepository serviceItemRepository,
-            ServicePriceRuleRepository servicePriceRuleRepository,
-            PetAccessPolicy petAccessPolicy
-    ) {
-        this(serviceItemRepository, servicePriceRuleRepository, petAccessPolicy, null);
+        this.identityPort = identityPort;
     }
 
     /**
@@ -102,16 +90,17 @@ public class ServiceCatalogService {
      */
     @Transactional(readOnly = true)
     public ServiceQuoteResponse quoteForCustomerPet(Long serviceId, Long petId, AuthPrincipal principal) {
-        Pet pet = petAccessPolicy.requireOwnedPet(petId, principal);
+        Long userId = principal != null ? principal.userId() : null;
+        PetSnapshot pet = identityPort.requireOwnedActivePet(petId, userId);
         ServiceItem service = requireActiveService(serviceId);
         ServicePriceRule matchedRule = resolveMatchingRule(service, pet);
 
         long originalPrice = matchedRule.getPrice();
         MembershipTier tier = MembershipTier.BRONZE;
-        if (userRepository != null && principal != null && principal.userId() != null) {
-            User customer = userRepository.findById(principal.userId()).orElse(null);
+        if (userId != null) {
+            UserSnapshot customer = identityPort.findUserById(userId).orElse(null);
             if (customer != null) {
-                tier = customer.getMembershipTier();
+                tier = customer.membershipTier();
             }
         }
         long memberDiscount = MembershipTier.computeDiscountAmount(tier, originalPrice);
@@ -123,10 +112,10 @@ public class ServiceCatalogService {
                 service.getId(),
                 service.getName(),
                 service.getType(),
-                pet.getId(),
-                pet.getName(),
-                pet.getSpecies(),
-                pet.getWeightKg(),
+                pet.id(),
+                pet.name(),
+                pet.species(),
+                pet.weightKg(),
                 originalPrice,
                 memberDiscount,
                 tier,
@@ -155,8 +144,8 @@ public class ServiceCatalogService {
      * Resolves the matching pricing rule for a pet's species (exact DOG/CAT before ALL fallback) and weight.
      */
     @Transactional(readOnly = true)
-    public ServicePriceRule resolveMatchingRule(ServiceItem service, Pet pet) {
-        BigDecimal weight = pet.getWeightKg();
+    public ServicePriceRule resolveMatchingRule(ServiceItem service, PetSnapshot pet) {
+        BigDecimal weight = pet.weightKg();
         if (weight == null) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Vui lòng cập nhật cân nặng của thú cưng để tính giá dịch vụ");
         }
@@ -168,7 +157,7 @@ public class ServiceCatalogService {
                         && rule.getMaxWeightKg().compareTo(weight) >= 0)
                 .toList();
 
-        PriceRuleSpecies preferredSpecies = toPreferredSpecies(pet.getSpecies());
+        PriceRuleSpecies preferredSpecies = toPreferredSpecies(pet.species());
         if (preferredSpecies != null) {
             for (ServicePriceRule rule : weightMatchedRules) {
                 if (rule.getSpecies() == preferredSpecies) {

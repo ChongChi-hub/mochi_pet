@@ -2,18 +2,19 @@ package com.petcare.order.controller;
 
 import com.petcare.common.api.ApiMeta;
 import com.petcare.common.api.ApiResponse;
+import com.petcare.common.dto.PosCustomerLookupResponse;
+import com.petcare.common.dto.PosPaymentInitResult;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.PaymentPort;
 import com.petcare.common.security.AuthPrincipal;
-import com.petcare.order.domain.OrderStatus;
-import com.petcare.order.domain.PaymentMethod;
+import com.petcare.common.domain.OrderStatus;
+import com.petcare.common.domain.PaymentMethod;
 import com.petcare.order.dto.OrderDetailResponse;
 import com.petcare.order.dto.OrderSummaryResponse;
 import com.petcare.order.dto.PosCheckoutRequest;
 import com.petcare.order.dto.PosCheckoutResponse;
 import com.petcare.order.dto.UpdateOrderStatusRequest;
 import com.petcare.order.service.OrderService;
-import com.petcare.payment.service.PaymentService;
-import com.petcare.user.dto.PosCustomerLookupResponse;
-import com.petcare.user.service.MembershipService;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -39,24 +40,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminOrderController {
 
     private final OrderService orderService;
-    private final PaymentService paymentService;
-    private final MembershipService membershipService;
+    private final PaymentPort paymentPort;
+    private final IdentityPort identityPort;
 
     public AdminOrderController(
             OrderService orderService,
-            PaymentService paymentService,
-            MembershipService membershipService
+            PaymentPort paymentPort,
+            IdentityPort identityPort
     ) {
         this.orderService = orderService;
-        this.paymentService = paymentService;
-        this.membershipService = membershipService;
+        this.paymentPort = paymentPort;
+        this.identityPort = identityPort;
     }
 
     @GetMapping("/pos/customers")
     public ResponseEntity<ApiResponse<List<PosCustomerLookupResponse>>> searchPosCustomers(
             @RequestParam(required = false, defaultValue = "") String q
     ) {
-        return ResponseEntity.ok(ApiResponse.ok(membershipService.searchCustomersForPos(q)));
+        return ResponseEntity.ok(ApiResponse.ok(identityPort.searchCustomersForPos(q)));
     }
 
     @PostMapping("/pos")
@@ -70,8 +71,17 @@ public class AdminOrderController {
                     new PosCheckoutResponse(created, null, null, created.latestPaymentTxnRef(), false)
             ));
         }
-        PosCheckoutResponse response = paymentService.createPosPayosPayment(created.code());
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(response));
+        PosPaymentInitResult paymentInit = paymentPort.createPosPayosPayment(created.code());
+        OrderDetailResponse updated = orderService.getAdminOrder(created.code());
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(
+                new PosCheckoutResponse(
+                        updated,
+                        paymentInit.paymentUrl(),
+                        paymentInit.qrCode(),
+                        paymentInit.txnRef(),
+                        paymentInit.payosLinkAvailable()
+                )
+        ));
     }
 
     @PostMapping("/{code}/confirm-pos-transfer")

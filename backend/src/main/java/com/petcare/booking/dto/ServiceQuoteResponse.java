@@ -1,8 +1,8 @@
 package com.petcare.booking.dto;
 
 import com.petcare.booking.domain.ServiceType;
-import com.petcare.pet.domain.PetSpecies;
-import com.petcare.user.domain.MembershipTier;
+import com.petcare.common.domain.PetSpecies;
+import com.petcare.common.domain.MembershipTier;
 import java.math.BigDecimal;
 
 /**

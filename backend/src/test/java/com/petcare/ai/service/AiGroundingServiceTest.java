@@ -2,37 +2,29 @@ package com.petcare.ai.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.petcare.ai.service.AiGroundingService.GroundingSnapshot;
-import com.petcare.booking.domain.Booking;
-import com.petcare.booking.domain.ServiceType;
-import com.petcare.booking.domain.StaffShift;
-import com.petcare.booking.dto.ServiceSummaryResponse;
-import com.petcare.booking.repository.BookingRepository;
-import com.petcare.booking.repository.StaffShiftRepository;
-import com.petcare.booking.service.ServiceCatalogService;
-import com.petcare.branch.service.StoreBranchService;
-import com.petcare.catalog.domain.TargetAgeGroup;
-import com.petcare.catalog.domain.TargetSpecies;
-import com.petcare.catalog.dto.ProductSummaryResponse;
-import com.petcare.catalog.service.PublicCatalogService;
-import com.petcare.pet.repository.PetRepository;
-import com.petcare.order.repository.OrderRepository;
-import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
-import com.petcare.user.repository.UserRepository;
-import com.petcare.voucher.service.VoucherService;
+import com.petcare.common.domain.MembershipTier;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
+import com.petcare.common.port.BookingLifecyclePort;
+import com.petcare.common.port.BookingLifecyclePort.GroomerBusyWindow;
+import com.petcare.common.port.BookingLifecyclePort.GroomerShiftWindow;
+import com.petcare.common.port.BookingLifecyclePort.ServiceSummaryInfo;
+import com.petcare.common.port.CatalogQueryPort;
+import com.petcare.common.port.CatalogQueryPort.ProductCardInfo;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.IdentityPort.UserSnapshot;
+import com.petcare.common.port.OrderLifecyclePort;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.test.util.ReflectionTestUtils;
 
 class AiGroundingServiceTest {
 
@@ -44,83 +36,57 @@ class AiGroundingServiceTest {
         Instant fixedNow = Instant.parse("2026-12-25T05:30:00Z");
         Clock fixedClock = Clock.fixed(fixedNow, ZoneId.of("UTC"));
 
-        PublicCatalogService publicCatalogService = mock(PublicCatalogService.class);
-        ServiceCatalogService serviceCatalogService = mock(ServiceCatalogService.class);
-        StoreBranchService storeBranchService = mock(StoreBranchService.class);
-        VoucherService voucherService = mock(VoucherService.class);
-        PetRepository petRepository = mock(PetRepository.class);
-        OrderRepository orderRepository = mock(OrderRepository.class);
-        BookingRepository bookingRepository = mock(BookingRepository.class);
-        StaffShiftRepository staffShiftRepository = mock(StaffShiftRepository.class);
-        UserRepository userRepository = mock(UserRepository.class);
+        CatalogQueryPort catalogQueryPort = mock(CatalogQueryPort.class);
+        BookingLifecyclePort bookingLifecyclePort = mock(BookingLifecyclePort.class);
+        OrderLifecyclePort orderLifecyclePort = mock(OrderLifecyclePort.class);
+        IdentityPort identityPort = mock(IdentityPort.class);
 
-        ProductSummaryResponse dogFood = new ProductSummaryResponse(
-                1L, "Hạt Royal Canin", "hat-royal-canin", 1L, "Thức ăn", "thuc-an",
-                1L, "Royal Canin", TargetSpecies.DOG, TargetAgeGroup.ADULT,
-                true, List.of(), 120_000L, 120_000L, 10, 5.0, 2L,
-                null, List.of(), List.of(), fixedNow
+        ProductCardInfo dogFood = new ProductCardInfo(
+                1L, "hat-royal-canin", "Hạt Royal Canin", "Thức ăn", "Royal Canin",
+                "DOG", "ADULT", null, 120_000L, 120_000L, 10, 5.0, 2L, List.of()
         );
-        when(publicCatalogService.listProducts(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(Integer.class), any(Integer.class)))
-                .thenReturn(new PageImpl<>(List.of(dogFood)));
+        when(catalogQueryPort.listRecentActiveProducts(25)).thenReturn(List.of(dogFood));
+        when(catalogQueryPort.listActiveBranches()).thenReturn(List.of());
+        when(catalogQueryPort.listAvailableVouchers()).thenReturn(List.of());
 
-        ServiceSummaryResponse spaService = new ServiceSummaryResponse(
-                10L, "Tắm Spa Thư Giãn", ServiceType.SPA, "Mô tả", true,
-                100_000L, 200_000L, 60, 1
+        ServiceSummaryInfo spaService = new ServiceSummaryInfo(
+                10L, "Tắm Spa Thư Giãn", "SPA", 100_000L, 200_000L, 60
         );
-        when(serviceCatalogService.listPublicServices(null)).thenReturn(List.of(spaService));
-        when(storeBranchService.listActiveBranches()).thenReturn(List.of());
-        when(voucherService.listAvailableVouchers()).thenReturn(List.of());
+        when(bookingLifecyclePort.listPublicServices()).thenReturn(List.of(spaService));
 
-        User groomer = new User();
-        ReflectionTestUtils.setField(groomer, "id", 7L);
-        groomer.setFullName("Groomer Lan Anh");
-        groomer.setRole(UserRole.GROOMER);
-        groomer.setStatus(UserStatus.ACTIVE);
+        UserSnapshot groomer = new UserSnapshot(
+                7L, "lananh@mochipet.local", "Groomer Lan Anh", "0900000000",
+                UserRole.GROOMER, UserStatus.ACTIVE, MembershipTier.BRONZE, 0L
+        );
+        when(identityPort.findUsersByRoleAndStatus(UserRole.GROOMER, UserStatus.ACTIVE))
+                .thenReturn(List.of(groomer));
 
-        StaffShift shiftToday = new StaffShift();
-        shiftToday.setStaff(groomer);
-        shiftToday.setDayOfWeek((short) 5);
-        shiftToday.setStartTime(LocalTime.of(9, 0));
-        shiftToday.setEndTime(LocalTime.of(17, 0));
-
-        StaffShift shiftTomorrow = new StaffShift();
-        shiftTomorrow.setStaff(groomer);
-        shiftTomorrow.setDayOfWeek((short) 6);
-        shiftTomorrow.setStartTime(LocalTime.of(9, 0));
-        shiftTomorrow.setEndTime(LocalTime.of(17, 0));
-
-        when(staffShiftRepository.findByDayOfWeekAndStaffStatusOrderByStaffIdAsc((short) 5, UserStatus.ACTIVE))
-                .thenReturn(List.of(shiftToday));
-        when(staffShiftRepository.findByDayOfWeekAndStaffStatusOrderByStaffIdAsc((short) 6, UserStatus.ACTIVE))
-                .thenReturn(List.of(shiftTomorrow));
+        GroomerShiftWindow shiftWindow = new GroomerShiftWindow(7L, LocalTime.of(9, 0), LocalTime.of(17, 0));
+        when(bookingLifecyclePort.listShiftsByDayOfWeek((short) 5)).thenReturn(List.of(shiftWindow));
+        when(bookingLifecyclePort.listShiftsByDayOfWeek((short) 6)).thenReturn(List.of(shiftWindow));
 
         // Booking on Dec 25 from 14:00 to 15:00 VN time blocks 14:00-15:00; 12:30+15m = 12:45 -> 13:00-14:00 & 15:00-17:00 stay free
-        Booking existingToday = new Booking();
-        existingToday.setGroomer(groomer);
-        existingToday.setStartTime(Instant.parse("2026-12-25T07:00:00Z"));
-        existingToday.setEndTime(Instant.parse("2026-12-25T08:00:00Z"));
-
-        when(bookingRepository.findActiveOverlappingForGroomersInWindow(
-                List.of(7L),
-                fixedNow.atZone(VN_ZONE).toLocalDate().atStartOfDay(VN_ZONE).toInstant(),
-                fixedNow.atZone(VN_ZONE).toLocalDate().plusDays(1).atStartOfDay(VN_ZONE).toInstant()
-        )).thenReturn(List.of(existingToday));
-        when(bookingRepository.findActiveOverlappingForGroomersInWindow(
-                List.of(7L),
-                fixedNow.atZone(VN_ZONE).toLocalDate().plusDays(1).atStartOfDay(VN_ZONE).toInstant(),
-                fixedNow.atZone(VN_ZONE).toLocalDate().plusDays(2).atStartOfDay(VN_ZONE).toInstant()
+        GroomerBusyWindow busyToday = new GroomerBusyWindow(
+                7L,
+                Instant.parse("2026-12-25T07:00:00Z"),
+                Instant.parse("2026-12-25T08:00:00Z")
+        );
+        when(bookingLifecyclePort.listActiveOverlappingBookings(
+                eq(List.of(7L)),
+                eq(fixedNow.atZone(VN_ZONE).toLocalDate().atStartOfDay(VN_ZONE).toInstant()),
+                any(Instant.class)
+        )).thenReturn(List.of(busyToday));
+        when(bookingLifecyclePort.listActiveOverlappingBookings(
+                eq(List.of(7L)),
+                eq(fixedNow.atZone(VN_ZONE).toLocalDate().plusDays(1).atStartOfDay(VN_ZONE).toInstant()),
+                any(Instant.class)
         )).thenReturn(List.of());
 
         AiGroundingService service = new AiGroundingService(
-                publicCatalogService,
-                serviceCatalogService,
-                storeBranchService,
-                voucherService,
-                petRepository,
-                orderRepository,
-                bookingRepository,
-                staffShiftRepository,
-                userRepository,
+                catalogQueryPort,
+                bookingLifecyclePort,
+                orderLifecyclePort,
+                identityPort,
                 fixedClock
         );
 

@@ -15,18 +15,14 @@ public interface ProductReviewRepository extends JpaRepository<ProductReview, Lo
 
     @Query("""
             SELECT r FROM ProductReview r
-            JOIN FETCH r.customer
-            LEFT JOIN FETCH r.adminRepliedBy
             WHERE r.product.id = :productId
             ORDER BY r.updatedAt DESC, r.id DESC
             """)
-    List<ProductReview> findWithCustomerByProductIdOrderByUpdatedAtDescIdDesc(@Param("productId") Long productId);
+    List<ProductReview> findByProductIdOrderByUpdatedAtDescIdDesc(@Param("productId") Long productId);
 
     @Query("""
             SELECT r FROM ProductReview r
             JOIN FETCH r.product
-            JOIN FETCH r.customer
-            LEFT JOIN FETCH r.adminRepliedBy
             WHERE (:unrepliedOnly = false OR r.adminReply IS NULL)
             ORDER BY r.updatedAt DESC, r.id DESC
             """)
@@ -35,8 +31,6 @@ public interface ProductReviewRepository extends JpaRepository<ProductReview, Lo
     @Query("""
             SELECT r FROM ProductReview r
             JOIN FETCH r.product
-            JOIN FETCH r.customer
-            LEFT JOIN FETCH r.adminRepliedBy
             WHERE r.id = :id
             """)
     Optional<ProductReview> findDetailedById(@Param("id") Long id);

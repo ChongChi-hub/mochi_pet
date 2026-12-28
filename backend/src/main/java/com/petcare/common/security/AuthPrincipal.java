@@ -1,6 +1,6 @@
 package com.petcare.common.security;
 
-import com.petcare.user.domain.UserRole;
+import com.petcare.common.domain.UserRole;
 
 /**
  * Authenticated user claims extracted from a validated JWT access token.

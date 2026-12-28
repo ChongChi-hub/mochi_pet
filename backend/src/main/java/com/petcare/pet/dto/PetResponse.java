@@ -3,7 +3,7 @@ package com.petcare.pet.dto;
 import com.petcare.pet.domain.CoatType;
 import com.petcare.pet.domain.Pet;
 import com.petcare.pet.domain.PetGender;
-import com.petcare.pet.domain.PetSpecies;
+import com.petcare.common.domain.PetSpecies;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;

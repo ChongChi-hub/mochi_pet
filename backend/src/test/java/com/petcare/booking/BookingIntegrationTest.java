@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petcare.booking.domain.Booking;
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingStatus;
 import com.petcare.booking.domain.PriceRuleSpecies;
 import com.petcare.booking.domain.ServiceItem;
 import com.petcare.booking.domain.ServicePriceRule;
@@ -23,17 +23,17 @@ import com.petcare.booking.repository.StaffShiftRepository;
 import com.petcare.booking.service.BookingService;
 import com.petcare.common.security.JwtService;
 import com.petcare.payment.domain.Payment;
-import com.petcare.payment.domain.PaymentProvider;
-import com.petcare.payment.domain.PaymentStatus;
-import com.petcare.payment.domain.PaymentType;
+import com.petcare.common.domain.PaymentProvider;
+import com.petcare.common.domain.PaymentStatus;
+import com.petcare.common.domain.PaymentType;
 import com.petcare.payment.repository.PaymentRepository;
 import com.petcare.pet.domain.Pet;
-import com.petcare.pet.domain.PetSpecies;
+import com.petcare.common.domain.PetSpecies;
 import com.petcare.pet.repository.PetRepository;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -306,10 +306,17 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         Instant nearSlot = Instant.now().plus(3, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MINUTES);
         Booking nearBooking = new Booking();
         nearBooking.setCode("BKG-NEAR-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase());
-        nearBooking.setCustomer(customer.user());
-        nearBooking.setPet(pet);
+        nearBooking.setCustomerId(customer.user().getId());
+        nearBooking.setCustomerName(customer.user().getFullName());
+        nearBooking.setCustomerPhone(customer.user().getPhone());
+        nearBooking.setPetId(pet.getId());
+        nearBooking.setPetName(pet.getName());
+        nearBooking.setPetSpecies(pet.getSpecies());
+        nearBooking.setPetWeightKg(pet.getWeightKg());
         nearBooking.setService(service);
-        nearBooking.setGroomer(groomer.user());
+        nearBooking.setGroomerId(groomer.user().getId());
+        nearBooking.setGroomerName(groomer.user().getFullName());
+        nearBooking.setGroomerEmail(groomer.user().getEmail());
         nearBooking.setStartTime(nearSlot);
         nearBooking.setEndTime(nearSlot.plus(60, ChronoUnit.MINUTES));
         nearBooking.setStatus(BookingStatus.CONFIRMED);
@@ -753,7 +760,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
 
     private StaffShift saveShift(User groomer, short dayOfWeek, LocalTime start, LocalTime end) {
         StaffShift shift = new StaffShift();
-        shift.setStaff(groomer);
+        shift.setStaffId(groomer.getId());
         shift.setDayOfWeek(dayOfWeek);
         shift.setStartTime(start);
         shift.setEndTime(end);
@@ -774,10 +781,17 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     ) {
         Booking booking = new Booking();
         booking.setCode(code);
-        booking.setCustomer(customer);
-        booking.setPet(pet);
+        booking.setCustomerId(customer.getId());
+        booking.setCustomerName(customer.getFullName());
+        booking.setCustomerPhone(customer.getPhone());
+        booking.setPetId(pet.getId());
+        booking.setPetName(pet.getName());
+        booking.setPetSpecies(pet.getSpecies());
+        booking.setPetWeightKg(pet.getWeightKg());
         booking.setService(service);
-        booking.setGroomer(groomer);
+        booking.setGroomerId(groomer.getId());
+        booking.setGroomerName(groomer.getFullName());
+        booking.setGroomerEmail(groomer.getEmail());
         booking.setStartTime(startTime);
         booking.setEndTime(endTime);
         booking.setStatus(status);
@@ -795,7 +809,9 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
             PaymentStatus status
     ) {
         Payment payment = new Payment();
-        payment.setBooking(booking);
+        payment.setBookingId(booking.getId());
+        payment.setBookingCode(booking.getCode());
+        payment.setUserId(booking.getCustomerId());
         payment.setPaymentType(type);
         payment.setProvider(provider);
         payment.setTxnRef("TXN-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());

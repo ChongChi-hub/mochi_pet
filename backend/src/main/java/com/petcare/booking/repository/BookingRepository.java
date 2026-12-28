@@ -1,7 +1,7 @@
 package com.petcare.booking.repository;
 
 import com.petcare.booking.domain.Booking;
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingStatus;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
@@ -33,8 +33,10 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     Optional<Booking> findByCodeAndCustomerId(String code, Long customerId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT b FROM Booking b WHERE b.code = :code AND b.customer.id = :customerId")
+    @Query("SELECT b FROM Booking b WHERE b.code = :code AND b.customerId = :customerId")
     Optional<Booking> findByCodeAndCustomerIdForUpdate(@Param("code") String code, @Param("customerId") Long customerId);
+
+    boolean existsByCodeAndCustomerId(String code, Long customerId);
 
     Page<Booking> findByCustomerIdOrderByStartTimeDescIdDesc(Long customerId, Pageable pageable);
 
@@ -44,12 +46,12 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
 
     @Query("""
             SELECT b FROM Booking b
-            WHERE b.groomer.id = :groomerId
+            WHERE b.groomerId = :groomerId
               AND b.status IN (
-                  com.petcare.booking.domain.BookingStatus.PENDING_DEPOSIT,
-                  com.petcare.booking.domain.BookingStatus.CONFIRMED,
-                  com.petcare.booking.domain.BookingStatus.CHECKED_IN,
-                  com.petcare.booking.domain.BookingStatus.IN_PROGRESS
+                  com.petcare.common.domain.BookingStatus.PENDING_DEPOSIT,
+                  com.petcare.common.domain.BookingStatus.CONFIRMED,
+                  com.petcare.common.domain.BookingStatus.CHECKED_IN,
+                  com.petcare.common.domain.BookingStatus.IN_PROGRESS
               )
               AND b.startTime < :windowEnd
               AND b.endTime > :windowStart
@@ -63,12 +65,12 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
 
     @Query("""
             SELECT b FROM Booking b
-            WHERE b.groomer.id IN :groomerIds
+            WHERE b.groomerId IN :groomerIds
               AND b.status IN (
-                  com.petcare.booking.domain.BookingStatus.PENDING_DEPOSIT,
-                  com.petcare.booking.domain.BookingStatus.CONFIRMED,
-                  com.petcare.booking.domain.BookingStatus.CHECKED_IN,
-                  com.petcare.booking.domain.BookingStatus.IN_PROGRESS
+                  com.petcare.common.domain.BookingStatus.PENDING_DEPOSIT,
+                  com.petcare.common.domain.BookingStatus.CONFIRMED,
+                  com.petcare.common.domain.BookingStatus.CHECKED_IN,
+                  com.petcare.common.domain.BookingStatus.IN_PROGRESS
               )
               AND b.startTime < :windowEnd
               AND b.endTime > :windowStart

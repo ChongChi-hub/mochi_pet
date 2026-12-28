@@ -1,7 +1,7 @@
 package com.petcare.booking.dto;
 
 import com.petcare.booking.domain.Booking;
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingStatus;
 import com.petcare.booking.domain.ServiceType;
 import java.time.Instant;
 
@@ -81,10 +81,10 @@ public record BookingSummaryResponse(
                 booking.getService().getId(),
                 booking.getService().getName(),
                 booking.getService().getType(),
-                booking.getPet().getId(),
-                booking.getPet().getName(),
-                booking.getGroomer().getId(),
-                booking.getGroomer().getFullName(),
+                booking.getPetId(),
+                booking.getPetName(),
+                booking.getGroomerId(),
+                booking.getGroomerName(),
                 booking.getStartTime(),
                 booking.getEndTime(),
                 booking.getTotalAmount(),

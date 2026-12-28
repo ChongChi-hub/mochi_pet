@@ -1,7 +1,7 @@
 package com.petcare.payment.repository;
 
 import com.petcare.payment.domain.Payment;
-import com.petcare.payment.domain.PaymentStatus;
+import com.petcare.common.domain.PaymentStatus;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
@@ -18,16 +18,16 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     Optional<Payment> findByTxnRef(String txnRef);
 
-    @Query("SELECT p.order.id FROM Payment p WHERE p.txnRef = :txnRef")
+    @Query("SELECT p.orderId FROM Payment p WHERE p.txnRef = :txnRef")
     Optional<Long> findOrderIdByTxnRef(@Param("txnRef") String txnRef);
 
-    @Query("SELECT p.order.id FROM Payment p WHERE p.id = :id")
+    @Query("SELECT p.orderId FROM Payment p WHERE p.id = :id")
     Optional<Long> findOrderIdById(@Param("id") Long id);
 
-    @Query("SELECT p.booking.id FROM Payment p WHERE p.txnRef = :txnRef")
+    @Query("SELECT p.bookingId FROM Payment p WHERE p.txnRef = :txnRef")
     Optional<Long> findBookingIdByTxnRef(@Param("txnRef") String txnRef);
 
-    @Query("SELECT p.booking.id FROM Payment p WHERE p.id = :id")
+    @Query("SELECT p.bookingId FROM Payment p WHERE p.id = :id")
     Optional<Long> findBookingIdById(@Param("id") Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -49,8 +49,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("""
             SELECT COALESCE(SUM(p.amount), 0)
             FROM Payment p
-            WHERE p.booking.id = :bookingId
-              AND p.status = com.petcare.payment.domain.PaymentStatus.SUCCESS
+            WHERE p.bookingId = :bookingId
+              AND p.status = com.petcare.common.domain.PaymentStatus.SUCCESS
             """)
     long sumSuccessfulAmountByBookingId(@Param("bookingId") Long bookingId);
 

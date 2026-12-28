@@ -1,9 +1,8 @@
 package com.petcare.common.security;
 
+import com.petcare.common.domain.UserRole;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
-import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -54,10 +53,20 @@ public class JwtService {
     }
 
     /**
-     * Issues a signed HS256 access token containing the user's id, email, and role.
+     * Issues a signed HS256 access token containing the subject's id, email, and role.
      */
-    public String generateAccessToken(User user) {
-        if (user == null || user.getId() == null || user.getEmail() == null || user.getRole() == null) {
+    public String generateAccessToken(JwtSubject subject) {
+        if (subject == null) {
+            throw new IllegalArgumentException("User id, email, and role are required to issue an access token");
+        }
+        return generateAccessToken(subject.getId(), subject.getEmail(), subject.getRole());
+    }
+
+    /**
+     * Issues a signed HS256 access token from explicit primitive identity claims.
+     */
+    public String generateAccessToken(Long userId, String email, UserRole role) {
+        if (userId == null || email == null || role == null) {
             throw new IllegalArgumentException("User id, email, and role are required to issue an access token");
         }
 
@@ -65,9 +74,9 @@ public class JwtService {
         Instant expiresAt = now.plusMillis(accessExpirationMs);
 
         return Jwts.builder()
-                .subject(String.valueOf(user.getId()))
-                .claim(CLAIM_EMAIL, user.getEmail())
-                .claim(CLAIM_ROLE, user.getRole().name())
+                .subject(String.valueOf(userId))
+                .claim(CLAIM_EMAIL, email)
+                .claim(CLAIM_ROLE, role.name())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
                 .signWith(signingKey, Jwts.SIG.HS256)

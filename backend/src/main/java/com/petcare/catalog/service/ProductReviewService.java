@@ -14,16 +14,19 @@ import com.petcare.catalog.repository.ProductReviewRepository;
 import com.petcare.catalog.repository.ProductReviewRepository.ProductRatingAggregate;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.IdentityPort.UserSnapshot;
 import com.petcare.common.security.AuthPrincipal;
 import com.petcare.common.validation.InputValidationSupport;
 import com.petcare.order.repository.OrderItemRepository;
-import com.petcare.user.domain.User;
-import com.petcare.user.repository.UserRepository;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,18 +38,18 @@ public class ProductReviewService {
 
     private final ProductRepository productRepository;
     private final ProductReviewRepository productReviewRepository;
-    private final UserRepository userRepository;
+    private final IdentityPort identityPort;
     private final OrderItemRepository orderItemRepository;
 
     public ProductReviewService(
             ProductRepository productRepository,
             ProductReviewRepository productReviewRepository,
-            UserRepository userRepository,
+            IdentityPort identityPort,
             OrderItemRepository orderItemRepository
     ) {
         this.productRepository = productRepository;
         this.productReviewRepository = productReviewRepository;
-        this.userRepository = userRepository;
+        this.identityPort = identityPort;
         this.orderItemRepository = orderItemRepository;
     }
 
@@ -79,33 +82,39 @@ public class ProductReviewService {
             AuthPrincipal principal
     ) {
         Product product = findActiveProductBySlug(slug);
-        User customer = userRepository.findById(principal.userId())
+        UserSnapshot customer = identityPort.findUserById(principal.userId())
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy tài khoản khách hàng"));
 
         String normalizedComment = InputValidationSupport.normalizeOptionalText(request.comment());
-        boolean verified = orderItemRepository.existsCompletedPurchase(product.getId(), customer.getId());
+        boolean verified = orderItemRepository.existsCompletedPurchase(product.getId(), customer.id());
 
         ProductReview review = productReviewRepository
-                .findByProductIdAndCustomerId(product.getId(), customer.getId())
+                .findByProductIdAndCustomerId(product.getId(), customer.id())
                 .orElseGet(() -> {
                     ProductReview created = new ProductReview();
                     created.setProduct(product);
-                    created.setCustomer(customer);
+                    created.setCustomerId(customer.id());
                     return created;
                 });
 
+        review.setAuthorName(customer.fullName());
         review.setRating(request.rating().shortValue());
         review.setComment(normalizedComment);
         review.setVerifiedPurchase(review.isVerifiedPurchase() || verified);
         productReviewRepository.saveAndFlush(review);
 
-        return buildSummary(product.getId(), customer.getId());
+        return buildSummary(product.getId(), customer.id());
     }
 
     @Transactional(readOnly = true)
     public List<AdminProductReviewResponse> listAdminReviews(boolean unrepliedOnly) {
-        return productReviewRepository.findAllForAdminOrderByUpdatedAtDescIdDesc(unrepliedOnly).stream()
-                .map(AdminProductReviewResponse::from)
+        List<ProductReview> reviews = productReviewRepository.findAllForAdminOrderByUpdatedAtDescIdDesc(unrepliedOnly);
+        Map<Long, UserSnapshot> adminsById = resolveAdminAuthors(reviews);
+        return reviews.stream()
+                .map(review -> AdminProductReviewResponse.from(
+                        review,
+                        resolveAdminAuthorName(review, adminsById)
+                ))
                 .toList();
     }
 
@@ -117,7 +126,7 @@ public class ProductReviewService {
     ) {
         ProductReview review = productReviewRepository.findDetailedById(reviewId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy đánh giá sản phẩm"));
-        User admin = userRepository.findById(adminPrincipal.userId())
+        UserSnapshot admin = identityPort.findUserById(adminPrincipal.userId())
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy tài khoản quản trị"));
 
         String normalizedReply = InputValidationSupport.normalizeOptionalText(request.reply());
@@ -127,14 +136,15 @@ public class ProductReviewService {
 
         review.setAdminReply(normalizedReply);
         review.setAdminRepliedAt(Instant.now());
-        review.setAdminRepliedBy(admin);
+        review.setAdminRepliedById(admin.id());
         ProductReview saved = productReviewRepository.saveAndFlush(review);
-        return AdminProductReviewResponse.from(saved);
+        return AdminProductReviewResponse.from(saved, admin.fullName());
     }
 
     private ProductReviewSummaryResponse buildSummary(Long productId, Long viewerUserId) {
         List<ProductReview> reviews = productReviewRepository
-                .findWithCustomerByProductIdOrderByUpdatedAtDescIdDesc(productId);
+                .findByProductIdOrderByUpdatedAtDescIdDesc(productId);
+        Map<Long, UserSnapshot> adminsById = resolveAdminAuthors(reviews);
 
         Map<Integer, Long> ratingCounts = new LinkedHashMap<>();
         for (int star = 5; star >= 1; star--) {
@@ -150,7 +160,11 @@ public class ProductReviewService {
 
         ProductRatingStats stats = ProductRatingStats.fromAggregate(reviews.size(), sum);
         List<ProductReviewItemResponse> items = reviews.stream()
-                .map(r -> ProductReviewItemResponse.from(r, viewerUserId))
+                .map(r -> ProductReviewItemResponse.from(
+                        r,
+                        viewerUserId,
+                        resolveAdminAuthorName(r, adminsById)
+                ))
                 .toList();
 
         return new ProductReviewSummaryResponse(
@@ -161,12 +175,24 @@ public class ProductReviewService {
         );
     }
 
-    private Product findActiveProductBySlug(String slug) {
-        String normalizedSlug = InputValidationSupport.normalizeOptionalText(slug);
-        if (normalizedSlug == null) {
-            throw new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy sản phẩm");
+    private Map<Long, UserSnapshot> resolveAdminAuthors(List<ProductReview> reviews) {
+        Set<Long> adminIds = reviews.stream()
+                .map(ProductReview::getAdminRepliedById)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return identityPort.findUsersByIds(adminIds);
+    }
+
+    private static String resolveAdminAuthorName(ProductReview review, Map<Long, UserSnapshot> adminsById) {
+        if (review.getAdminRepliedById() == null) {
+            return null;
         }
-        return productRepository.findActiveDetailBySlug(normalizedSlug, ProductStatus.ACTIVE)
+        UserSnapshot admin = adminsById.get(review.getAdminRepliedById());
+        return admin != null ? admin.fullName() : null;
+    }
+
+    private Product findActiveProductBySlug(String slug) {
+        return productRepository.findActiveDetailBySlug(slug, ProductStatus.ACTIVE)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy sản phẩm"));
     }
 }

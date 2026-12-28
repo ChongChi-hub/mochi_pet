@@ -2,6 +2,8 @@ package com.petcare.support.service;
 
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.IdentityPort.UserSnapshot;
 import com.petcare.common.validation.InputValidationSupport;
 import com.petcare.notification.event.SupportPushEvent;
 import com.petcare.support.domain.SupportMessage;
@@ -15,10 +17,6 @@ import com.petcare.support.dto.SupportTicketResponse;
 import com.petcare.support.dto.UpdateSupportStatusRequest;
 import com.petcare.support.repository.SupportMessageRepository;
 import com.petcare.support.repository.SupportTicketRepository;
-import com.petcare.user.domain.User;
-import com.petcare.user.repository.UserRepository;
-import jakarta.persistence.criteria.Join;
-import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -29,6 +27,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -52,18 +51,18 @@ public class SupportService {
 
     private final SupportTicketRepository supportTicketRepository;
     private final SupportMessageRepository supportMessageRepository;
-    private final UserRepository userRepository;
+    private final IdentityPort identityPort;
     private final ApplicationEventPublisher eventPublisher;
 
     public SupportService(
             SupportTicketRepository supportTicketRepository,
             SupportMessageRepository supportMessageRepository,
-            UserRepository userRepository,
+            IdentityPort identityPort,
             ApplicationEventPublisher eventPublisher
     ) {
         this.supportTicketRepository = supportTicketRepository;
         this.supportMessageRepository = supportMessageRepository;
-        this.userRepository = userRepository;
+        this.identityPort = identityPort;
         this.eventPublisher = eventPublisher;
     }
 
@@ -84,14 +83,16 @@ public class SupportService {
      */
     @Transactional
     public SupportTicketDetailResponse createTicket(Long customerId, CreateSupportTicketRequest request) {
-        User customer = requireUser(customerId);
+        UserSnapshot customer = requireUser(customerId);
         String subject = requireNonBlankText(request.subject(), "Tiêu đề không được để trống");
         String initialContent = requireNonBlankText(request.message(), "Nội dung tin nhắn không được để trống");
         Instant now = Instant.now();
 
         SupportTicket ticket = new SupportTicket();
         ticket.setCode(generateTicketCode(now));
-        ticket.setCustomer(customer);
+        ticket.setCustomerId(customer.id());
+        ticket.setCustomerName(customer.fullName());
+        ticket.setCustomerEmail(customer.email());
         ticket.setSubject(subject);
         ticket.setStatus(SupportTicketStatus.OPEN);
         ticket.setUnreadByCustomer(false);
@@ -101,7 +102,7 @@ public class SupportService {
 
         SupportMessage message = persistMessage(ticket, customer, initialContent, now);
         SupportMessageResponse messageResponse = SupportMessageResponse.from(message);
-        eventPublisher.publishEvent(new SupportPushEvent(ticket.getId(), customer.getId(), messageResponse));
+        eventPublisher.publishEvent(new SupportPushEvent(ticket.getId(), customer.id(), messageResponse));
 
         return new SupportTicketDetailResponse(
                 SupportTicketResponse.from(ticket, message.getContent()),
@@ -136,7 +137,7 @@ public class SupportService {
             throw new AppException(ErrorCode.CONFLICT, "Yêu cầu hỗ trợ này đã đóng");
         }
 
-        User customer = requireUser(customerId);
+        UserSnapshot customer = requireUser(customerId);
         String content = requireNonBlankText(request.content(), "Nội dung tin nhắn không được để trống");
         Instant now = Instant.now();
 
@@ -148,7 +149,7 @@ public class SupportService {
         ticket = supportTicketRepository.saveAndFlush(ticket);
 
         SupportMessageResponse messageResponse = SupportMessageResponse.from(message);
-        eventPublisher.publishEvent(new SupportPushEvent(ticket.getId(), ticket.getCustomer().getId(), messageResponse));
+        eventPublisher.publishEvent(new SupportPushEvent(ticket.getId(), ticket.getCustomerId(), messageResponse));
 
         return buildDetailResponse(ticket);
     }
@@ -182,12 +183,11 @@ public class SupportService {
             }
             if (normalizedQuery != null) {
                 String pattern = "%" + escapeLike(normalizedQuery.toLowerCase(Locale.ROOT)) + "%";
-                Join<SupportTicket, User> customerJoin = root.join("customer", JoinType.INNER);
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("code")), pattern, '!'),
                         cb.like(cb.lower(root.get("subject")), pattern, '!'),
-                        cb.like(cb.lower(customerJoin.get("fullName")), pattern, '!'),
-                        cb.like(cb.lower(customerJoin.get("email")), pattern, '!')
+                        cb.like(cb.lower(root.get("customerName")), pattern, '!'),
+                        cb.like(cb.lower(root.get("customerEmail")), pattern, '!')
                 ));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
@@ -220,7 +220,7 @@ public class SupportService {
             SupportMessageRequest request
     ) {
         SupportTicket ticket = findTicketOrThrow(ticketId);
-        User admin = requireUser(adminId);
+        UserSnapshot admin = requireUser(adminId);
         String content = requireNonBlankText(request.content(), "Nội dung tin nhắn không được để trống");
         Instant now = Instant.now();
 
@@ -232,7 +232,7 @@ public class SupportService {
         ticket = supportTicketRepository.saveAndFlush(ticket);
 
         SupportMessageResponse messageResponse = SupportMessageResponse.from(message);
-        eventPublisher.publishEvent(new SupportPushEvent(ticket.getId(), ticket.getCustomer().getId(), messageResponse));
+        eventPublisher.publishEvent(new SupportPushEvent(ticket.getId(), ticket.getCustomerId(), messageResponse));
 
         return buildDetailResponse(ticket);
     }
@@ -248,11 +248,12 @@ public class SupportService {
         return buildDetailResponse(ticket);
     }
 
-    private SupportMessage persistMessage(SupportTicket ticket, User sender, String content, Instant createdAt) {
+    private SupportMessage persistMessage(SupportTicket ticket, UserSnapshot sender, String content, Instant createdAt) {
         SupportMessage message = new SupportMessage();
         message.setTicket(ticket);
-        message.setSender(sender);
-        message.setSenderRole(sender.getRole());
+        message.setSenderId(sender.id());
+        message.setSenderName(sender.fullName());
+        message.setSenderRole(sender.role());
         message.setContent(content);
         message.setCreatedAt(createdAt);
         return supportMessageRepository.saveAndFlush(message);
@@ -292,7 +293,7 @@ public class SupportService {
     private SupportTicket findAndVerifyCustomerTicket(Long customerId, Long ticketId) {
         requireUserId(customerId);
         SupportTicket ticket = findTicketOrThrow(ticketId);
-        if (!ticket.getCustomer().getId().equals(customerId)) {
+        if (!Objects.equals(ticket.getCustomerId(), customerId)) {
             throw new AppException(ErrorCode.FORBIDDEN, "Bạn không có quyền truy cập yêu cầu hỗ trợ này");
         }
         return ticket;
@@ -306,9 +307,9 @@ public class SupportService {
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy yêu cầu hỗ trợ"));
     }
 
-    private User requireUser(Long userId) {
+    private UserSnapshot requireUser(Long userId) {
         requireUserId(userId);
-        return userRepository.findById(userId)
+        return identityPort.findUserById(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Không tìm thấy tài khoản"));
     }
 

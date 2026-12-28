@@ -8,6 +8,7 @@ import com.petcare.catalog.repository.ProductImageRepository;
 import com.petcare.catalog.repository.ProductVariantRepository;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
+import com.petcare.common.port.IdentityPort;
 import com.petcare.order.domain.Cart;
 import com.petcare.order.domain.CartItem;
 import com.petcare.order.dto.AddCartItemRequest;
@@ -16,8 +17,6 @@ import com.petcare.order.dto.CartResponse;
 import com.petcare.order.dto.UpdateCartItemRequest;
 import com.petcare.order.repository.CartItemRepository;
 import com.petcare.order.repository.CartRepository;
-import com.petcare.user.domain.User;
-import com.petcare.user.repository.UserRepository;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,20 +35,20 @@ public class CartService {
     private final CartItemRepository cartItemRepository;
     private final ProductVariantRepository productVariantRepository;
     private final ProductImageRepository productImageRepository;
-    private final UserRepository userRepository;
+    private final IdentityPort identityPort;
 
     public CartService(
             CartRepository cartRepository,
             CartItemRepository cartItemRepository,
             ProductVariantRepository productVariantRepository,
             ProductImageRepository productImageRepository,
-            UserRepository userRepository
+            IdentityPort identityPort
     ) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
         this.productVariantRepository = productVariantRepository;
         this.productImageRepository = productImageRepository;
-        this.userRepository = userRepository;
+        this.identityPort = identityPort;
     }
 
     /**
@@ -146,10 +145,11 @@ public class CartService {
     private Cart getOrCreateCart(Long userId) {
         return cartRepository.findByUserId(userId)
                 .orElseGet(() -> {
-                    User user = userRepository.findById(userId)
-                            .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục"));
+                    if (!identityPort.existsUserById(userId)) {
+                        throw new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục");
+                    }
                     Cart cart = new Cart();
-                    cart.setUser(user);
+                    cart.setUserId(userId);
                     return cartRepository.saveAndFlush(cart);
                 });
     }

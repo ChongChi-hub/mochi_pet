@@ -2,7 +2,7 @@ package com.petcare.pet.dto;
 
 import com.petcare.pet.domain.CoatType;
 import com.petcare.pet.domain.PetGender;
-import com.petcare.pet.domain.PetSpecies;
+import com.petcare.common.domain.PetSpecies;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;

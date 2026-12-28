@@ -7,11 +7,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.petcare.common.security.JwtService;
 import com.petcare.notification.domain.Notification;
-import com.petcare.notification.domain.NotificationType;
-import com.petcare.notification.event.ReminderNotificationEvent;
+import com.petcare.common.domain.NotificationType;
+import com.petcare.common.event.ReminderNotificationEvent;
 import com.petcare.notification.repository.NotificationRepository;
 import com.petcare.pet.domain.Pet;
-import com.petcare.pet.domain.PetSpecies;
+import com.petcare.common.domain.PetSpecies;
 import com.petcare.pet.domain.PetVaccination;
 import com.petcare.pet.domain.Reminder;
 import com.petcare.pet.domain.ReminderChannel;
@@ -23,8 +23,8 @@ import com.petcare.pet.repository.PetVaccinationRepository;
 import com.petcare.pet.repository.ReminderRepository;
 import com.petcare.support.AbstractIntegrationTest;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 import com.petcare.user.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceUnitUtil;

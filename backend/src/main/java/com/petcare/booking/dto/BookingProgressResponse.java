@@ -1,8 +1,8 @@
 package com.petcare.booking.dto;
 
 import com.petcare.booking.domain.BookingProgress;
-import com.petcare.booking.domain.BookingProgressStep;
-import com.petcare.notification.event.BookingProgressEvent;
+import com.petcare.common.domain.BookingProgressStep;
+import com.petcare.common.event.BookingProgressEvent;
 import java.time.Instant;
 
 /**
@@ -19,14 +19,18 @@ public record BookingProgressResponse(
         Instant createdAt
 ) {
     public static BookingProgressResponse from(BookingProgress progress) {
+        return from(progress, null);
+    }
+
+    public static BookingProgressResponse from(BookingProgress progress, String updatedByName) {
         return new BookingProgressResponse(
                 progress.getId(),
                 progress.getBooking().getCode(),
                 progress.getStep(),
                 progress.getNote(),
                 progress.getMediaUrl(),
-                progress.getUpdatedBy() != null ? progress.getUpdatedBy().getId() : null,
-                progress.getUpdatedBy() != null ? progress.getUpdatedBy().getFullName() : null,
+                progress.getUpdatedByUserId(),
+                updatedByName,
                 progress.getCreatedAt()
         );
     }

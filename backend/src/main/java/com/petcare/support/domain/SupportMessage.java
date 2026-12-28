@@ -1,7 +1,6 @@
 package com.petcare.support.domain;
 
-import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
+import com.petcare.common.domain.UserRole;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -31,9 +30,11 @@ public class SupportMessage {
     @JoinColumn(name = "ticket_id", nullable = false)
     private SupportTicket ticket;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "sender_id", nullable = false)
-    private User sender;
+    @Column(name = "sender_id", nullable = false)
+    private Long senderId;
+
+    @Column(name = "sender_name", length = 150)
+    private String senderName;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "sender_role", nullable = false, length = 20)
@@ -64,12 +65,20 @@ public class SupportMessage {
         this.ticket = ticket;
     }
 
-    public User getSender() {
-        return sender;
+    public Long getSenderId() {
+        return senderId;
     }
 
-    public void setSender(User sender) {
-        this.sender = sender;
+    public void setSenderId(Long senderId) {
+        this.senderId = senderId;
+    }
+
+    public String getSenderName() {
+        return senderName;
+    }
+
+    public void setSenderName(String senderName) {
+        this.senderName = senderName;
     }
 
     public UserRole getSenderRole() {

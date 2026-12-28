@@ -1,9 +1,9 @@
 package com.petcare.auth.dto;
 
-import com.petcare.user.domain.MembershipTier;
+import com.petcare.common.domain.MembershipTier;
 import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
 
 /**
  * Authentication response containing JWT access token, opaque refresh token, and user summary.

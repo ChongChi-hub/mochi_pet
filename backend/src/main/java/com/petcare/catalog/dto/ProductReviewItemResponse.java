@@ -19,21 +19,22 @@ public record ProductReviewItemResponse(
         Instant createdAt,
         Instant updatedAt
 ) {
-    public static ProductReviewItemResponse from(ProductReview review, Long viewerUserId) {
-        Long authorId = review.getCustomer().getId();
+    public static ProductReviewItemResponse from(
+            ProductReview review,
+            Long viewerUserId,
+            String adminReplyAuthorName
+    ) {
+        Long authorId = review.getCustomerId();
         boolean isMine = viewerUserId != null && viewerUserId.equals(authorId);
-        String adminAuthor = review.getAdminRepliedBy() != null
-                ? review.getAdminRepliedBy().getFullName()
-                : null;
         return new ProductReviewItemResponse(
                 review.getId(),
-                review.getCustomer().getFullName(),
+                review.getAuthorName(),
                 review.getRating(),
                 review.getComment(),
                 review.isVerifiedPurchase(),
                 isMine,
                 review.getAdminReply(),
-                adminAuthor,
+                adminReplyAuthorName,
                 review.getAdminRepliedAt(),
                 review.getCreatedAt(),
                 review.getUpdatedAt()

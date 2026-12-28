@@ -1,6 +1,6 @@
 package com.petcare.user.repository;
 
-import com.petcare.user.domain.MembershipSourceType;
+import com.petcare.common.domain.MembershipSourceType;
 import com.petcare.user.domain.MembershipTransaction;
 import java.util.List;
 import org.springframework.data.domain.Pageable;

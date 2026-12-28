@@ -2,8 +2,8 @@ package com.petcare.booking.service;
 
 import com.petcare.booking.domain.Booking;
 import com.petcare.booking.domain.BookingProgress;
-import com.petcare.booking.domain.BookingProgressStep;
-import com.petcare.booking.domain.BookingStatus;
+import com.petcare.common.domain.BookingProgressStep;
+import com.petcare.common.domain.BookingStatus;
 import com.petcare.booking.domain.ServiceItem;
 import com.petcare.booking.domain.ServicePriceRule;
 import com.petcare.booking.dto.AssignGroomerRequest;
@@ -17,28 +17,26 @@ import com.petcare.booking.dto.UpdateBookingProgressRequest;
 import com.petcare.booking.dto.UpdateBookingStatusRequest;
 import com.petcare.booking.repository.BookingProgressRepository;
 import com.petcare.booking.repository.BookingRepository;
+import com.petcare.common.domain.MembershipSourceType;
+import com.petcare.common.domain.MembershipTier;
+import com.petcare.common.domain.NotificationType;
+import com.petcare.common.domain.PaymentStatus;
+import com.petcare.common.domain.UserRole;
+import com.petcare.common.domain.UserStatus;
+import com.petcare.common.dto.RefundBankInfoRequest;
+import com.petcare.common.event.AdminRefundRequestedEvent;
+import com.petcare.common.event.BookingNotificationEvent;
+import com.petcare.common.event.BookingProgressEvent;
+import com.petcare.common.event.StaffScheduleEvent;
 import com.petcare.common.exception.AppException;
 import com.petcare.common.exception.ErrorCode;
+import com.petcare.common.port.IdentityPort;
+import com.petcare.common.port.IdentityPort.PetSnapshot;
+import com.petcare.common.port.IdentityPort.UserSnapshot;
+import com.petcare.common.port.PaymentPort;
+import com.petcare.common.port.PaymentPort.PaymentSnapshot;
 import com.petcare.common.security.AuthPrincipal;
 import com.petcare.common.validation.InputValidationSupport;
-import com.petcare.notification.event.BookingNotificationEvent;
-import com.petcare.notification.event.BookingProgressEvent;
-import com.petcare.notification.event.StaffScheduleEvent;
-import com.petcare.payment.domain.Payment;
-import com.petcare.payment.domain.PaymentStatus;
-import com.petcare.payment.domain.PaymentType;
-import com.petcare.payment.dto.RefundBankInfoRequest;
-import com.petcare.payment.repository.PaymentRepository;
-import com.petcare.payment.service.PaymentRefundSupport;
-import com.petcare.pet.domain.Pet;
-import com.petcare.pet.service.PetAccessPolicy;
-import com.petcare.user.domain.MembershipSourceType;
-import com.petcare.user.domain.MembershipTier;
-import com.petcare.user.domain.User;
-import com.petcare.user.domain.UserRole;
-import com.petcare.user.domain.UserStatus;
-import com.petcare.user.repository.UserRepository;
-import com.petcare.user.service.MembershipService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.FlushModeType;
 import jakarta.persistence.PersistenceContext;
@@ -47,6 +45,7 @@ import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import java.security.SecureRandom;
 import java.sql.SQLException;
+import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -60,7 +59,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -109,9 +110,8 @@ public class BookingService {
     private final BookingRepository bookingRepository;
     private final ServiceCatalogService serviceCatalogService;
     private final BookingAvailabilityService bookingAvailabilityService;
-    private final PetAccessPolicy petAccessPolicy;
-    private final PaymentRepository paymentRepository;
-    private final UserRepository userRepository;
+    private final IdentityPort identityPort;
+    private final PaymentPort paymentPort;
     private final BookingProgressRepository bookingProgressRepository;
     private final TransactionTemplate readOnlyTxTemplate;
     private final TransactionTemplate requiredTxTemplate;
@@ -122,25 +122,20 @@ public class BookingService {
     @PersistenceContext
     private EntityManager entityManager;
 
-    @Autowired(required = false)
-    private MembershipService membershipService;
-
     public BookingService(
             BookingRepository bookingRepository,
             ServiceCatalogService serviceCatalogService,
             BookingAvailabilityService bookingAvailabilityService,
-            PetAccessPolicy petAccessPolicy,
-            PaymentRepository paymentRepository,
-            UserRepository userRepository,
+            IdentityPort identityPort,
+            PaymentPort paymentPort,
             PlatformTransactionManager transactionManager
     ) {
         this(
                 bookingRepository,
                 serviceCatalogService,
                 bookingAvailabilityService,
-                petAccessPolicy,
-                paymentRepository,
-                userRepository,
+                identityPort,
+                paymentPort,
                 transactionManager,
                 Clock.systemUTC(),
                 event -> {},
@@ -152,9 +147,8 @@ public class BookingService {
             BookingRepository bookingRepository,
             ServiceCatalogService serviceCatalogService,
             BookingAvailabilityService bookingAvailabilityService,
-            PetAccessPolicy petAccessPolicy,
-            PaymentRepository paymentRepository,
-            UserRepository userRepository,
+            IdentityPort identityPort,
+            PaymentPort paymentPort,
             PlatformTransactionManager transactionManager,
             Clock clock
     ) {
@@ -162,9 +156,8 @@ public class BookingService {
                 bookingRepository,
                 serviceCatalogService,
                 bookingAvailabilityService,
-                petAccessPolicy,
-                paymentRepository,
-                userRepository,
+                identityPort,
+                paymentPort,
                 transactionManager,
                 clock,
                 event -> {},
@@ -176,9 +169,8 @@ public class BookingService {
             BookingRepository bookingRepository,
             ServiceCatalogService serviceCatalogService,
             BookingAvailabilityService bookingAvailabilityService,
-            PetAccessPolicy petAccessPolicy,
-            PaymentRepository paymentRepository,
-            UserRepository userRepository,
+            IdentityPort identityPort,
+            PaymentPort paymentPort,
             PlatformTransactionManager transactionManager,
             ApplicationEventPublisher eventPublisher
     ) {
@@ -186,9 +178,8 @@ public class BookingService {
                 bookingRepository,
                 serviceCatalogService,
                 bookingAvailabilityService,
-                petAccessPolicy,
-                paymentRepository,
-                userRepository,
+                identityPort,
+                paymentPort,
                 transactionManager,
                 Clock.systemUTC(),
                 eventPublisher,
@@ -201,9 +192,8 @@ public class BookingService {
             BookingRepository bookingRepository,
             ServiceCatalogService serviceCatalogService,
             BookingAvailabilityService bookingAvailabilityService,
-            PetAccessPolicy petAccessPolicy,
-            PaymentRepository paymentRepository,
-            UserRepository userRepository,
+            IdentityPort identityPort,
+            PaymentPort paymentPort,
             PlatformTransactionManager transactionManager,
             ApplicationEventPublisher eventPublisher,
             BookingProgressRepository bookingProgressRepository
@@ -212,9 +202,8 @@ public class BookingService {
                 bookingRepository,
                 serviceCatalogService,
                 bookingAvailabilityService,
-                petAccessPolicy,
-                paymentRepository,
-                userRepository,
+                identityPort,
+                paymentPort,
                 transactionManager,
                 Clock.systemUTC(),
                 eventPublisher,
@@ -226,9 +215,8 @@ public class BookingService {
             BookingRepository bookingRepository,
             ServiceCatalogService serviceCatalogService,
             BookingAvailabilityService bookingAvailabilityService,
-            PetAccessPolicy petAccessPolicy,
-            PaymentRepository paymentRepository,
-            UserRepository userRepository,
+            IdentityPort identityPort,
+            PaymentPort paymentPort,
             PlatformTransactionManager transactionManager,
             Clock clock,
             ApplicationEventPublisher eventPublisher
@@ -237,9 +225,8 @@ public class BookingService {
                 bookingRepository,
                 serviceCatalogService,
                 bookingAvailabilityService,
-                petAccessPolicy,
-                paymentRepository,
-                userRepository,
+                identityPort,
+                paymentPort,
                 transactionManager,
                 clock,
                 eventPublisher,
@@ -251,9 +238,8 @@ public class BookingService {
             BookingRepository bookingRepository,
             ServiceCatalogService serviceCatalogService,
             BookingAvailabilityService bookingAvailabilityService,
-            PetAccessPolicy petAccessPolicy,
-            PaymentRepository paymentRepository,
-            UserRepository userRepository,
+            IdentityPort identityPort,
+            PaymentPort paymentPort,
             PlatformTransactionManager transactionManager,
             Clock clock,
             ApplicationEventPublisher eventPublisher,
@@ -262,9 +248,8 @@ public class BookingService {
         this.bookingRepository = bookingRepository;
         this.serviceCatalogService = serviceCatalogService;
         this.bookingAvailabilityService = bookingAvailabilityService;
-        this.petAccessPolicy = petAccessPolicy;
-        this.paymentRepository = paymentRepository;
-        this.userRepository = userRepository;
+        this.identityPort = identityPort;
+        this.paymentPort = paymentPort;
         this.bookingProgressRepository = bookingProgressRepository;
         this.readOnlyTxTemplate = new TransactionTemplate(transactionManager);
         this.readOnlyTxTemplate.setReadOnly(true);
@@ -292,22 +277,22 @@ public class BookingService {
 
         String note = InputValidationSupport.normalizeOptionalText(request.note());
         PreparedBookingCreation prepared = readOnlyTxTemplate.execute(status -> {
-            User customer = userRepository.findById(principal.userId())
+            UserSnapshot customer = identityPort.findUserById(principal.userId())
                     .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục"));
-            Pet pet = petAccessPolicy.requireOwnedPet(request.petId(), principal);
+            PetSnapshot pet = identityPort.requireOwnedActivePet(request.petId(), principal.userId());
             ServiceItem service = serviceCatalogService.requireActiveService(request.serviceId());
             ServicePriceRule rule = serviceCatalogService.resolveMatchingRule(service, pet);
 
             Instant endTime = request.startTime().plus(rule.getDurationMinutes(), ChronoUnit.MINUTES);
             long originalAmount = rule.getPrice();
-            MembershipTier memberTier = customer.getMembershipTier();
+            MembershipTier memberTier = customer.membershipTier();
             long memberDiscount = MembershipTier.computeDiscountAmount(memberTier, originalAmount);
             long totalAmount = Math.max(0L, originalAmount - memberDiscount);
             long depositAmount = Math.round(totalAmount * DEPOSIT_RATE);
             Instant holdExpiresAt = now.plus(HOLD_DURATION_MINUTES, ChronoUnit.MINUTES);
 
             if (request.groomerId() != null) {
-                User explicitGroomer = requireValidExplicitGroomer(
+                UserSnapshot explicitGroomer = requireValidExplicitGroomer(
                         request.groomerId(),
                         service,
                         request.startTime(),
@@ -329,7 +314,7 @@ public class BookingService {
                 );
             }
 
-            List<User> candidates = bookingAvailabilityService.findAvailableGroomersForWindow(
+            List<UserSnapshot> candidates = bookingAvailabilityService.findAvailableGroomersForWindow(
                     service,
                     request.startTime(),
                     endTime,
@@ -384,7 +369,7 @@ public class BookingService {
                 ? requiredTxTemplate
                 : requiresNewTxTemplate;
 
-        for (User candidate : prepared.candidates()) {
+        for (UserSnapshot candidate : prepared.candidates()) {
             try {
                 return attemptTemplate.execute(status -> persistNewBooking(
                         prepared.customer(),
@@ -435,7 +420,7 @@ public class BookingService {
         Specification<Booking> spec = (root, cq, cb) -> {
             fetchAssociationsIfDataQuery(root, cq);
             List<Predicate> predicates = new ArrayList<>();
-            predicates.add(cb.equal(root.get("customer").get("id"), principal.userId()));
+            predicates.add(cb.equal(root.get("customerId"), principal.userId()));
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
@@ -485,15 +470,14 @@ public class BookingService {
             );
         }
 
-        List<Payment> payments = paymentRepository.findByBookingIdOrderByCreatedAtDesc(booking.getId());
         Instant now = Instant.now(clock);
         long refundedAmount = 0L;
 
         if (booking.getStatus() == BookingStatus.PENDING_DEPOSIT) {
-            markPendingDepositsFailed(payments);
+            paymentPort.markPendingBookingDepositsFailed(booking.getId());
         } else if (booking.getStatus() == BookingStatus.CONFIRMED
                 && booking.getStartTime().isAfter(now.plus(FREE_CANCEL_REFUND_HOURS, ChronoUnit.HOURS))) {
-            refundedAmount = markSuccessfulDepositsRefundPending(payments, refundBankInfo, now);
+            refundedAmount = paymentPort.transitionBookingPaymentsToRefundPending(booking.getId(), refundBankInfo, now);
         }
 
         booking.setStatus(BookingStatus.CANCELLED);
@@ -504,12 +488,21 @@ public class BookingService {
                 "Lịch hẹn " + saved.getCode() + " đã được hủy theo yêu cầu của bạn."
         );
         if (refundedAmount > 0L) {
-            eventPublisher.publishEvent(
-                    PaymentRefundSupport.buildBookingRefundAlert(saved, refundedAmount, refundBankInfo != null)
-            );
+            String bankSuffix = refundBankInfo != null
+                    ? " Khách đã gửi tài khoản nhận hoàn tiền để quét VietQR."
+                    : " Đang chờ khách cung cấp tài khoản nhận hoàn tiền.";
+            String formattedAmount = NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"))
+                    .format(refundedAmount) + " đ";
+            eventPublisher.publishEvent(new AdminRefundRequestedEvent(
+                    NotificationType.BOOKING,
+                    "Yêu cầu hoàn tiền cọc lịch Spa",
+                    "Lịch hẹn " + saved.getCode() + " đã hủy trước 24h, cần hoàn "
+                            + formattedAmount + "." + bankSuffix,
+                    "/admin/bookings?code=" + saved.getCode()
+            ));
         }
         publishStaffScheduleEvent(saved, "CANCELLED");
-        return buildBookingDetailResponse(saved, payments);
+        return buildBookingDetailResponse(saved);
     }
 
     /**
@@ -545,16 +538,18 @@ public class BookingService {
 
         Long targetGroomerId = request.groomerId() != null
                 ? request.groomerId()
-                : booking.getGroomer().getId();
-        User targetGroomer = requireValidExplicitGroomer(
+                : booking.getGroomerId();
+        UserSnapshot targetGroomer = requireValidExplicitGroomer(
                 targetGroomerId,
                 booking.getService(),
                 request.startTime(),
                 newEndTime
         );
 
-        acquireGroomerBookingLock(targetGroomer.getId());
-        booking.setGroomer(targetGroomer);
+        acquireGroomerBookingLock(targetGroomer.id());
+        booking.setGroomerId(targetGroomer.id());
+        booking.setGroomerName(targetGroomer.fullName());
+        booking.setGroomerEmail(targetGroomer.email());
         booking.setStartTime(request.startTime());
         booking.setEndTime(newEndTime);
 
@@ -601,7 +596,7 @@ public class BookingService {
                 predicates.add(cb.equal(root.get("status"), status));
             }
             if (groomerId != null) {
-                predicates.add(cb.equal(root.get("groomer").get("id"), groomerId));
+                predicates.add(cb.equal(root.get("groomerId"), groomerId));
             }
             if (date != null) {
                 Instant dayStart = date.atStartOfDay(VN_ZONE).toInstant();
@@ -613,9 +608,9 @@ public class BookingService {
                 String pattern = "%" + escapeLike(normalizedQuery.toLowerCase(Locale.ROOT)) + "%";
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("code")), pattern, '!'),
-                        cb.like(cb.lower(root.get("customer").get("fullName")), pattern, '!'),
-                        cb.like(cb.lower(root.get("customer").get("email")), pattern, '!'),
-                        cb.like(cb.lower(root.get("pet").get("name")), pattern, '!')
+                        cb.like(cb.lower(root.get("customerName")), pattern, '!'),
+                        cb.like(cb.lower(root.get("groomerEmail")), pattern, '!'),
+                        cb.like(cb.lower(root.get("petName")), pattern, '!')
                 ));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
@@ -649,23 +644,25 @@ public class BookingService {
             );
         }
 
-        User groomer = userRepository.findById(request.groomerId())
+        UserSnapshot groomer = identityPort.findUserById(request.groomerId())
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy nhân viên chăm sóc"));
-        if (groomer.getRole() != UserRole.GROOMER) {
+        if (groomer.role() != UserRole.GROOMER) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Người dùng được chọn không phải là nhân viên chăm sóc");
         }
-        if (groomer.getStatus() != UserStatus.ACTIVE) {
+        if (groomer.status() != UserStatus.ACTIVE) {
             throw new AppException(ErrorCode.SLOT_TAKEN, "Nhân viên chăm sóc được chọn hiện không hoạt động");
         }
 
-        acquireGroomerBookingLock(groomer.getId());
-        booking.setGroomer(groomer);
+        acquireGroomerBookingLock(groomer.id());
+        booking.setGroomerId(groomer.id());
+        booking.setGroomerName(groomer.fullName());
+        booking.setGroomerEmail(groomer.email());
         try {
             Booking saved = bookingRepository.saveAndFlush(booking);
             publishBookingNotification(
                     saved,
                     "Cập nhật nhân viên chăm sóc",
-                    "Lịch hẹn " + saved.getCode() + " đã được phân công cho nhân viên " + groomer.getFullName() + "."
+                    "Lịch hẹn " + saved.getCode() + " đã được phân công cho nhân viên " + groomer.fullName() + "."
             );
             publishStaffScheduleEvent(saved, "GROOMER_ASSIGNED");
             return buildBookingDetailResponse(saved);
@@ -709,12 +706,12 @@ public class BookingService {
         booking.setStatus(target);
         Booking saved = bookingRepository.saveAndFlush(booking);
         if (target == BookingStatus.CHECKED_IN) {
-            User actor = resolveOptionalActor(principal);
+            UserSnapshot actor = resolveOptionalActor(principal);
             if (bookingProgressRepository != null) {
                 BookingProgress progress = new BookingProgress();
                 progress.setBooking(saved);
                 progress.setStep(BookingProgressStep.CHECKED_IN);
-                progress.setUpdatedBy(actor);
+                progress.setUpdatedByUserId(actor != null ? actor.id() : null);
                 BookingProgress savedProgress = bookingProgressRepository.saveAndFlush(progress);
                 publishBookingProgressEvent(saved, savedProgress, actor);
             }
@@ -752,7 +749,7 @@ public class BookingService {
             predicates.add(cb.greaterThanOrEqualTo(root.get("startTime"), dayStart));
             predicates.add(cb.lessThan(root.get("startTime"), dayEnd));
             if (effectiveGroomerId != null) {
-                predicates.add(cb.equal(root.get("groomer").get("id"), effectiveGroomerId));
+                predicates.add(cb.equal(root.get("groomerId"), effectiveGroomerId));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };
@@ -788,7 +785,7 @@ public class BookingService {
             fetchAssociationsIfDataQuery(root, cq);
             List<Predicate> predicates = new ArrayList<>();
             if (effectiveGroomerId != null) {
-                predicates.add(cb.equal(root.get("groomer").get("id"), effectiveGroomerId));
+                predicates.add(cb.equal(root.get("groomerId"), effectiveGroomerId));
             }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
@@ -850,7 +847,7 @@ public class BookingService {
             );
         }
 
-        long paidAmount = paymentRepository.sumSuccessfulAmountByBookingId(booking.getId());
+        long paidAmount = paymentPort.sumSuccessfulAmountByBookingId(booking.getId());
         if (paidAmount < booking.getTotalAmount()) {
             throw new AppException(
                     ErrorCode.CONFLICT,
@@ -860,9 +857,9 @@ public class BookingService {
 
         booking.setStatus(BookingStatus.COMPLETED);
         Booking saved = bookingRepository.saveAndFlush(booking);
-        if (membershipService != null && saved.getTotalAmount() != null && saved.getTotalAmount() > 0) {
-            membershipService.recordSpend(
-                    saved.getCustomer().getId(),
+        if (saved.getTotalAmount() != null && saved.getTotalAmount() > 0) {
+            identityPort.recordMembershipSpend(
+                    saved.getCustomerId(),
                     MembershipSourceType.SPA_BOOKING,
                     saved.getId(),
                     saved.getCode(),
@@ -900,7 +897,7 @@ public class BookingService {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Đường dẫn hình ảnh/video phải bắt đầu bằng http://, https:// hoặc /");
         }
 
-        User actor = userRepository.findById(principal.userId())
+        UserSnapshot actor = identityPort.findUserById(principal.userId())
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục"));
 
         BookingProgress progress = new BookingProgress();
@@ -908,12 +905,12 @@ public class BookingService {
         progress.setStep(request.step());
         progress.setNote(note);
         progress.setMediaUrl(mediaUrl);
-        progress.setUpdatedBy(actor);
+        progress.setUpdatedByUserId(actor.id());
 
         BookingProgress saved = bookingProgressRepository.saveAndFlush(progress);
         publishBookingProgressEvent(booking, saved, actor);
         publishStaffScheduleEvent(booking, "PROGRESS_UPDATED");
-        return BookingProgressResponse.from(saved);
+        return BookingProgressResponse.from(saved, actor.fullName());
     }
 
     /**
@@ -966,8 +963,7 @@ public class BookingService {
                 continue;
             }
 
-            List<Payment> payments = paymentRepository.findByBookingIdOrderByCreatedAtDesc(locked.getId());
-            markPendingDepositsFailed(payments);
+            paymentPort.markPendingBookingDepositsFailed(locked.getId());
             locked.setStatus(BookingStatus.EXPIRED);
             Booking saved = bookingRepository.saveAndFlush(locked);
             publishBookingNotification(
@@ -983,10 +979,10 @@ public class BookingService {
     }
 
     private BookingDetailResponse persistNewBooking(
-            User customer,
-            Pet pet,
+            UserSnapshot customer,
+            PetSnapshot pet,
             ServiceItem service,
-            User groomer,
+            UserSnapshot groomer,
             Instant startTime,
             Instant endTime,
             long originalAmount,
@@ -997,14 +993,21 @@ public class BookingService {
             Instant holdExpiresAt,
             String note
     ) {
-        acquireGroomerBookingLock(groomer.getId());
+        acquireGroomerBookingLock(groomer.id());
 
         Booking booking = new Booking();
         booking.setCode(generateBookingCode());
-        booking.setCustomer(userRepository.getReferenceById(customer.getId()));
-        booking.setPet(pet);
+        booking.setCustomerId(customer.id());
+        booking.setCustomerName(customer.fullName());
+        booking.setCustomerPhone(customer.phone());
+        booking.setPetId(pet.id());
+        booking.setPetName(pet.name());
+        booking.setPetSpecies(pet.species());
+        booking.setPetWeightKg(pet.weightKg());
         booking.setService(service);
-        booking.setGroomer(userRepository.getReferenceById(groomer.getId()));
+        booking.setGroomerId(groomer.id());
+        booking.setGroomerName(groomer.fullName());
+        booking.setGroomerEmail(groomer.email());
         booking.setStartTime(startTime);
         booking.setEndTime(endTime);
         booking.setStatus(BookingStatus.PENDING_DEPOSIT);
@@ -1018,25 +1021,25 @@ public class BookingService {
 
         Booking saved = bookingRepository.saveAndFlush(booking);
         publishBookingNotification(
-                customer.getId(),
+                customer.id(),
                 saved.getCode(),
                 "Đặt lịch spa thành công",
-                "Lịch hẹn " + saved.getCode() + " cho bé " + pet.getName() + " đang chờ thanh toán cọc trong 15 phút."
+                "Lịch hẹn " + saved.getCode() + " cho bé " + pet.name() + " đang chờ thanh toán cọc trong 15 phút."
         );
-        publishStaffScheduleEvent(saved.getCode(), groomer.getId(), saved.getStatus(), "CREATED");
+        publishStaffScheduleEvent(saved.getCode(), groomer.id(), saved.getStatus(), "CREATED");
         return new BookingDetailResponse(
                 saved.getId(),
                 saved.getCode(),
                 saved.getStatus(),
-                customer.getId(),
-                customer.getFullName(),
+                customer.id(),
+                customer.fullName(),
                 service.getId(),
                 service.getName(),
                 service.getType(),
-                pet.getId(),
-                pet.getName(),
-                groomer.getId(),
-                groomer.getFullName(),
+                pet.id(),
+                pet.name(),
+                groomer.id(),
+                groomer.fullName(),
                 saved.getStartTime(),
                 saved.getEndTime(),
                 saved.getOriginalAmount(),
@@ -1057,18 +1060,18 @@ public class BookingService {
         );
     }
 
-    private User requireValidExplicitGroomer(
+    private UserSnapshot requireValidExplicitGroomer(
             Long groomerId,
             ServiceItem service,
             Instant startTime,
             Instant endTime
     ) {
-        User groomer = userRepository.findById(groomerId)
+        UserSnapshot groomer = identityPort.findUserById(groomerId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Không tìm thấy nhân viên chăm sóc"));
-        if (groomer.getRole() != UserRole.GROOMER) {
+        if (groomer.role() != UserRole.GROOMER) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Nhân viên được chọn không phải là nhân viên chăm sóc");
         }
-        if (groomer.getStatus() != UserStatus.ACTIVE) {
+        if (groomer.status() != UserStatus.ACTIVE) {
             throw new AppException(ErrorCode.SLOT_TAKEN, "Nhân viên chăm sóc được chọn hiện không hoạt động");
         }
         if (!bookingAvailabilityService.isGroomerOnShiftForWindow(service, startTime, endTime, groomerId)) {
@@ -1079,46 +1082,9 @@ public class BookingService {
 
     private void enforceStaffBookingAccess(Booking booking, AuthPrincipal principal) {
         if (principal.role() == UserRole.GROOMER
-                && !booking.getGroomer().getId().equals(principal.userId())) {
+                && !Objects.equals(booking.getGroomerId(), principal.userId())) {
             throw new AppException(ErrorCode.FORBIDDEN, "Bạn không có quyền truy cập");
         }
-    }
-
-    private void markPendingDepositsFailed(List<Payment> payments) {
-        List<Payment> modified = new ArrayList<>();
-        for (Payment payment : payments) {
-            if (payment.getPaymentType() == PaymentType.BOOKING_DEPOSIT
-                    && payment.getStatus() == PaymentStatus.PENDING) {
-                payment.setStatus(PaymentStatus.FAILED);
-                modified.add(payment);
-            }
-        }
-        if (!modified.isEmpty()) {
-            paymentRepository.saveAllAndFlush(modified);
-        }
-    }
-
-    private long markSuccessfulDepositsRefundPending(
-            List<Payment> payments,
-            RefundBankInfoRequest refundBankInfo,
-            Instant submittedAt
-    ) {
-        List<Payment> modified = new ArrayList<>();
-        long totalRefundAmount = 0L;
-        for (Payment payment : payments) {
-            if ((payment.getPaymentType() == PaymentType.BOOKING_DEPOSIT
-                    || payment.getPaymentType() == PaymentType.BOOKING_BALANCE)
-                    && payment.getStatus() == PaymentStatus.SUCCESS) {
-                payment.setStatus(PaymentStatus.REFUND_PENDING);
-                PaymentRefundSupport.applyRefundBankInfo(payment, refundBankInfo, submittedAt);
-                modified.add(payment);
-                totalRefundAmount += payment.getAmount();
-            }
-        }
-        if (!modified.isEmpty()) {
-            paymentRepository.saveAllAndFlush(modified);
-        }
-        return totalRefundAmount;
     }
 
     private Page<BookingSummaryResponse> toSummaryPage(Page<Booking> bookingPage) {
@@ -1151,15 +1117,15 @@ public class BookingService {
         List<Long> bookingIds = bookings.stream().map(Booking::getId).toList();
         Map<Long, Long> paidByBookingId = new HashMap<>();
         Set<Long> refundPendingBookingIds = new java.util.HashSet<>();
-        for (Payment payment : paymentRepository.findByBookingIdInOrderByCreatedAtDesc(bookingIds)) {
-            if (payment.getBooking() == null) {
-                continue;
-            }
-            Long bookingId = payment.getBooking().getId();
-            if (payment.getStatus() == PaymentStatus.SUCCESS) {
-                paidByBookingId.merge(bookingId, payment.getAmount(), Long::sum);
-            } else if (payment.getStatus() == PaymentStatus.REFUND_PENDING) {
-                refundPendingBookingIds.add(bookingId);
+        Map<Long, List<PaymentSnapshot>> paymentsByBooking = paymentPort.findByBookingIds(bookingIds);
+        for (Map.Entry<Long, List<PaymentSnapshot>> entry : paymentsByBooking.entrySet()) {
+            Long bookingId = entry.getKey();
+            for (PaymentSnapshot payment : entry.getValue()) {
+                if (payment.status() == PaymentStatus.SUCCESS) {
+                    paidByBookingId.merge(bookingId, payment.amount(), Long::sum);
+                } else if (payment.status() == PaymentStatus.REFUND_PENDING) {
+                    refundPendingBookingIds.add(bookingId);
+                }
             }
         }
         return new BookingPaymentBatchSummary(paidByBookingId, refundPendingBookingIds);
@@ -1172,14 +1138,14 @@ public class BookingService {
     }
 
     private BookingDetailResponse buildBookingDetailResponse(Booking booking) {
-        List<Payment> payments = paymentRepository.findByBookingIdOrderByCreatedAtDesc(booking.getId());
+        List<PaymentSnapshot> payments = paymentPort.findByBookingId(booking.getId());
         return buildBookingDetailResponse(booking, payments);
     }
 
-    private BookingDetailResponse buildBookingDetailResponse(Booking booking, List<Payment> payments) {
+    private BookingDetailResponse buildBookingDetailResponse(Booking booking, List<PaymentSnapshot> payments) {
         long paidAmount = payments.stream()
-                .filter(payment -> payment.getStatus() == PaymentStatus.SUCCESS)
-                .mapToLong(Payment::getAmount)
+                .filter(payment -> payment.status() == PaymentStatus.SUCCESS)
+                .mapToLong(PaymentSnapshot::amount)
                 .sum();
         boolean mutableByCustomer = CUSTOMER_MUTABLE_STATUSES.contains(booking.getStatus());
         List<BookingPaymentSummaryResponse> paymentSummaries = payments.stream()
@@ -1202,8 +1168,6 @@ public class BookingService {
     ) {
         if (cq != null && cq.getResultType() != Long.class && cq.getResultType() != long.class) {
             root.fetch("service", JoinType.INNER);
-            root.fetch("pet", JoinType.INNER);
-            root.fetch("groomer", JoinType.INNER);
         }
     }
 
@@ -1271,7 +1235,7 @@ public class BookingService {
     }
 
     private void publishBookingNotification(Booking booking, String title, String content) {
-        publishBookingNotification(booking.getCustomer().getId(), booking.getCode(), title, content);
+        publishBookingNotification(booking.getCustomerId(), booking.getCode(), title, content);
     }
 
     private void publishBookingNotification(Long customerId, String bookingCode, String title, String content) {
@@ -1284,8 +1248,7 @@ public class BookingService {
     }
 
     private void publishStaffScheduleEvent(Booking booking, String action) {
-        Long groomerId = booking.getGroomer() != null ? booking.getGroomer().getId() : null;
-        publishStaffScheduleEvent(booking.getCode(), groomerId, booking.getStatus(), action);
+        publishStaffScheduleEvent(booking.getCode(), booking.getGroomerId(), booking.getStatus(), action);
     }
 
     private void publishStaffScheduleEvent(String bookingCode, Long groomerId, BookingStatus status, String action) {
@@ -1298,33 +1261,47 @@ public class BookingService {
         ));
     }
 
-    private void publishBookingProgressEvent(Booking booking, BookingProgress progress, User actor) {
+    private void publishBookingProgressEvent(Booking booking, BookingProgress progress, UserSnapshot actor) {
         eventPublisher.publishEvent(new BookingProgressEvent(
-                booking.getCustomer().getId(),
+                booking.getCustomerId(),
                 booking.getCode(),
                 progress.getId(),
                 progress.getStep(),
                 progress.getNote(),
                 progress.getMediaUrl(),
-                actor != null ? actor.getId() : null,
-                actor != null ? actor.getFullName() : null,
+                actor != null ? actor.id() : null,
+                actor != null ? actor.fullName() : null,
                 progress.getCreatedAt()
         ));
     }
 
-    private User resolveOptionalActor(AuthPrincipal principal) {
+    private UserSnapshot resolveOptionalActor(AuthPrincipal principal) {
         if (principal == null || principal.userId() == null) {
             return null;
         }
-        return userRepository.findById(principal.userId()).orElse(null);
+        return identityPort.findUserById(principal.userId()).orElse(null);
     }
 
     private List<BookingProgressResponse> loadProgressResponses(Long bookingId) {
         if (bookingProgressRepository == null || bookingId == null) {
             return List.of();
         }
-        return bookingProgressRepository.findByBookingIdOrderByCreatedAtAscIdAsc(bookingId).stream()
-                .map(BookingProgressResponse::from)
+        List<BookingProgress> entries = bookingProgressRepository.findByBookingIdOrderByCreatedAtAscIdAsc(bookingId);
+        if (entries.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> actorIds = entries.stream()
+                .map(BookingProgress::getUpdatedByUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, UserSnapshot> actorsById = identityPort.findUsersByIds(actorIds);
+        return entries.stream()
+                .map(progress -> {
+                    UserSnapshot actor = progress.getUpdatedByUserId() != null
+                            ? actorsById.get(progress.getUpdatedByUserId())
+                            : null;
+                    return BookingProgressResponse.from(progress, actor != null ? actor.fullName() : null);
+                })
                 .toList();
     }
 
@@ -1347,8 +1324,8 @@ public class BookingService {
     }
 
     private record PreparedBookingCreation(
-            User customer,
-            Pet pet,
+            UserSnapshot customer,
+            PetSnapshot pet,
             ServiceItem service,
             Instant endTime,
             long originalAmount,
@@ -1357,8 +1334,8 @@ public class BookingService {
             long totalAmount,
             long depositAmount,
             Instant holdExpiresAt,
-            User explicitGroomer,
-            List<User> candidates
+            UserSnapshot explicitGroomer,
+            List<UserSnapshot> candidates
     ) {
     }
 }
