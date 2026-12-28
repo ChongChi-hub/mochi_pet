@@ -60,7 +60,7 @@ app:
     access-expiration-ms: 900000
     refresh-expiration-days: 7
   admin:
-    email: ${APP_ADMIN_EMAIL:admin@petcare.local}
+    email: ${APP_ADMIN_EMAIL:admin@mochipet.com}
     password: ${APP_ADMIN_PASSWORD:}
   cloudinary:
     cloud-name: ${CLOUDINARY_CLOUD_NAME:}
