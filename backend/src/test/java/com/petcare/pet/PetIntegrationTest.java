@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -316,7 +317,7 @@ class PetIntegrationTest extends AbstractIntegrationTest {
                 Map.of("name", "Zero Weight", "species", "DOG", "weightKg", new BigDecimal("0.00")),
                 Map.of("name", "Negative Weight", "species", "DOG", "weightKg", new BigDecimal("-1.20")),
                 Map.of("name", "Overweight", "species", "DOG", "weightKg", new BigDecimal("150.01")),
-                Map.of("name", "Future Pet", "species", "CAT", "birthDate", LocalDate.now().plusDays(1).toString()),
+                Map.of("name", "Future Pet", "species", "CAT", "birthDate", LocalDate.now(ZoneOffset.UTC).plusDays(1).toString()),
                 Map.of("name", "Bad Tag", "species", "DOG", "allergenTags", List.of("CHICKEN", "PEANUT"))
         );
 
@@ -338,7 +339,7 @@ class PetIntegrationTest extends AbstractIntegrationTest {
                                 "name", "Boundary Pet",
                                 "species", "OTHER",
                                 "weightKg", new BigDecimal("150.00"),
-                                "birthDate", LocalDate.now().toString()
+                                "birthDate", LocalDate.now(ZoneOffset.UTC).toString()
                         ))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
