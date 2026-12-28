@@ -1,0 +1,23 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Backend
+target/
+backend/**/target/
+backend/.mvn/
+*.log
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.taste-skill/
+*.tsbuildinfo
+
+# IDE & Scratch
+.idea/
+*.iml
+.vscode/
+.superpowers/
+.worktrees/

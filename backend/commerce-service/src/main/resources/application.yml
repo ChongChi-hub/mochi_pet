@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: commerce-service
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:mochi_commerce}
+    username: ${POSTGRES_USER:petcare}
+    password: ${POSTGRES_PASSWORD:petcare_dev_pass}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+server:
+  port: ${SERVER_PORT:8082}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
