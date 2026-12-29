@@ -14,6 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import { CenterModal } from '../../components/CenterModal'
 import { SpaProgressTimeline } from '../../components/SpaProgressTimeline'
 import { useWebSocket, useWebSocketSubscription } from '../../contexts/WebSocketContext'
 import { getApiErrorMessage } from '../../lib/api'
@@ -502,26 +503,23 @@ export function StaffBookingsPage() {
         </div>
       )}
 
-      {/* Spa Progress Panel */}
-      {selectedBooking && (
-        <section className="rounded-3xl border border-[var(--color-primary)]/30 bg-[var(--color-surface-alt)] p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-mono text-base font-bold text-[#12303A]">
-                Tiến trình Spa #{selectedBooking.code}
-              </h2>
-              <p className="text-xs text-[#4A636C]">
-                Bé <strong>{selectedBooking.petName}</strong> · {selectedBooking.serviceName}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedCode(null)}
-              className="rounded-lg border border-[#12303A]/15 bg-white px-3 py-1 text-xs font-semibold text-[#12303A]"
-            >
-              Đóng tiến trình
-            </button>
-          </div>
+      {/* Spa Progress Modal */}
+      <CenterModal
+        open={Boolean(selectedBooking)}
+        onClose={() => setSelectedCode(null)}
+        title={selectedBooking ? `Tiến trình Spa #${selectedBooking.code}` : 'Tiến trình Spa'}
+        subtitle={
+          selectedBooking ? (
+            <span>
+              Bé <strong>{selectedBooking.petName}</strong> · {selectedBooking.serviceName}
+            </span>
+          ) : null
+        }
+        closeLabel="Đóng tiến trình"
+        maxWidthClassName="max-w-3xl"
+      >
+        {selectedBooking && (
+          <>
 
           <SpaProgressTimeline
             steps={selectedSteps}
@@ -645,25 +643,23 @@ export function StaffBookingsPage() {
               </div>
             </form>
           )}
-        </section>
-      )}
+          </>
+        )}
+      </CenterModal>
 
-      {/* Pet Summary Panel */}
-      {selectedPetId && (
-        <section className="rounded-3xl border border-[var(--color-primary)]/30 bg-[var(--color-surface-alt)] p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#12303A]">
-              <PawPrint className="h-4 w-4 text-[var(--color-primary)]" />
-              <h2>Tóm tắt hồ sơ thú cưng</h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedPetId(null)}
-              className="rounded-lg border border-[#12303A]/15 bg-white px-3 py-1 text-xs font-semibold text-[#12303A]"
-            >
-              Đóng
-            </button>
-          </div>
+      {/* Pet Summary Modal */}
+      <CenterModal
+        open={Boolean(selectedPetId)}
+        onClose={() => setSelectedPetId(null)}
+        title={
+          <span className="flex items-center gap-2 font-sans text-base font-bold text-[#12303A]">
+            <PawPrint className="h-4 w-4 text-[var(--color-primary)]" />
+            <span>Tóm tắt hồ sơ thú cưng</span>
+          </span>
+        }
+        closeLabel="Đóng"
+        maxWidthClassName="max-w-2xl"
+      >
           {petQuery.isLoading ? (
             <p className="text-xs text-[#4A636C]">Đang tải hồ sơ thú cưng...</p>
           ) : petQuery.isError || !petQuery.data ? (
@@ -703,8 +699,7 @@ export function StaffBookingsPage() {
               </div>
             </div>
           )}
-        </section>
-      )}
+      </CenterModal>
 
       {/* Today's schedule */}
       <section className="space-y-3">

@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { AdminVietQrRefundBox } from '../../components/AdminVietQrRefundBox'
+import { CenterModal } from '../../components/CenterModal'
 import { DeliveryFailureAlert } from '../../components/DeliveryFailureAlert'
 import { downloadOrderInvoicePdf, printOrderInvoice } from '../../lib/invoicePdf'
 import { orderApi } from '../../lib/orderApi'
@@ -435,43 +436,35 @@ export function AdminOrdersPage() {
         </div>
       )}
 
-      {/* Detail Panel */}
-      {selectedCode && (
-        <section className="rounded-3xl border border-[var(--color-primary)]/30 bg-[var(--color-surface-alt)] p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-mono text-lg font-bold text-[#12303A]">
-              Chi tiết đơn hàng #{selectedCode}
-            </h2>
-            <div className="flex flex-wrap items-center gap-2">
-              {detail && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => printOrderInvoice(detail)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
-                  >
-                    <Printer className="h-3.5 w-3.5" />
-                    <span>In hóa đơn</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => downloadOrderInvoicePdf(detail)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
-                  >
-                    <FileDown className="h-3.5 w-3.5" />
-                    <span>Tải PDF</span>
-                  </button>
-                </>
-              )}
+      {/* Detail Modal */}
+      <CenterModal
+        open={Boolean(selectedCode)}
+        onClose={() => setSelectedCode(null)}
+        title={`Chi tiết đơn hàng #${selectedCode ?? ''}`}
+        closeLabel="Đóng chi tiết"
+        headerActions={
+          detail ? (
+            <>
               <button
                 type="button"
-                onClick={() => setSelectedCode(null)}
-                className="rounded-xl border border-[#12303A]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#12303A]"
+                onClick={() => printOrderInvoice(detail)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
               >
-                Đóng chi tiết
+                <Printer className="h-3.5 w-3.5" />
+                <span>In hóa đơn</span>
               </button>
-            </div>
-          </div>
+              <button
+                type="button"
+                onClick={() => downloadOrderInvoicePdf(detail)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#12303A]/15 bg-white px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                <span>Tải PDF</span>
+              </button>
+            </>
+          ) : null
+        }
+      >
 
           {detailQuery.isLoading ? (
             <p className="text-sm text-[#4A636C]">Đang tải chi tiết đơn hàng...</p>
@@ -695,8 +688,7 @@ export function AdminOrdersPage() {
               </div>
             </div>
           )}
-        </section>
-      )}
+      </CenterModal>
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between rounded-2xl border border-[#12303A]/10 bg-white px-4 py-3 text-xs">

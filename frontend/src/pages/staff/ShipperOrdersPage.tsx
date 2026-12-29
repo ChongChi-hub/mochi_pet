@@ -16,6 +16,7 @@ import {
   Truck,
   X,
 } from 'lucide-react'
+import { CenterModal } from '../../components/CenterModal'
 import { DeliveryFailureAlert } from '../../components/DeliveryFailureAlert'
 import { OrderTrackingMapSection } from '../../components/OrderTrackingMapSection'
 import { useWebSocketSubscription } from '../../contexts/WebSocketContext'
@@ -624,32 +625,26 @@ export function ShipperOrdersPage() {
         </div>
       )}
 
-      {/* Detail Panel */}
-      {selectedCode && (
-        <section className="space-y-5 rounded-3xl border border-[var(--color-primary)]/30 bg-[var(--color-surface-alt)] p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-mono text-lg font-bold text-[#12303A]">
-                Chi tiết giao hàng #{selectedCode}
-              </h2>
-              {detail && (
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                    ORDER_STATUS_BADGE_CLASSES[detail.status]
-                  }`}
-                >
-                  {ORDER_STATUS_LABELS[detail.status]}
-                </span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedCode(null)}
-              className="rounded-xl border border-[#12303A]/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#12303A]"
-            >
-              Đóng chi tiết
-            </button>
-          </div>
+      {/* Detail Modal */}
+      <CenterModal
+        open={Boolean(selectedCode)}
+        onClose={() => setSelectedCode(null)}
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            <span>Chi tiết giao hàng #{selectedCode ?? ''}</span>
+            {detail && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  ORDER_STATUS_BADGE_CLASSES[detail.status]
+                }`}
+              >
+                {ORDER_STATUS_LABELS[detail.status]}
+              </span>
+            )}
+          </span>
+        }
+        closeLabel="Đóng chi tiết"
+      >
 
           {detailQuery.isLoading ? (
             <p className="text-sm text-[#4A636C]">Đang tải chi tiết đơn giao hàng...</p>
@@ -968,8 +963,7 @@ export function ShipperOrdersPage() {
               )}
             </div>
           )}
-        </section>
-      )}
+      </CenterModal>
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between rounded-2xl border border-[#12303A]/10 bg-white px-4 py-3 text-xs">
