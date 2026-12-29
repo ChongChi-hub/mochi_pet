@@ -141,6 +141,9 @@ function renderPosPage() {
 describe('AdminPosPage', () => {
   afterEach(() => {
     cleanup()
+    if (typeof window.localStorage?.removeItem === 'function') {
+      window.localStorage.removeItem('mochipet_pos_drafts_v1')
+    }
     useAuthStore.getState().clearAuth()
     vi.restoreAllMocks()
   })
@@ -311,5 +314,34 @@ describe('AdminPosPage', () => {
       expect.objectContaining({ code: 'ORD-20261224-POS3' }),
       undefined,
     )
+  })
+
+  it('supports multiple hold-bill tabs, barcode Enter-to-add, F2 search focus, and collapsible extra options', async () => {
+    renderPosPage()
+
+    const searchInput = await screen.findByLabelText(/Tìm sản phẩm bán tại quầy/i)
+    fireEvent.keyDown(window, { key: 'F2' })
+    expect(document.activeElement).toBe(searchInput)
+
+    // Scan exact SKU + Enter adds product to Đơn 1 and clears search
+    fireEvent.change(searchInput, { target: { value: 'RC-POODLE-15' } })
+    fireEvent.keyDown(searchInput, { key: 'Enter' })
+
+    expect((searchInput as HTMLInputElement).value).toBe('')
+    expect(screen.getByRole('tab', { name: /Đơn 1 \(1\)/i })).toBeTruthy()
+
+    // Add Đơn 2 tab and verify separate cart
+    fireEvent.click(screen.getByRole('button', { name: /Thêm đơn/i }))
+    expect(screen.getByRole('tab', { name: /Đơn 2/i }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByText(/Chọn sản phẩm bên trái hoặc quét mã SKU/i)).toBeTruthy()
+
+    // Switch back to Đơn 1 and verify item is still there
+    fireEvent.click(screen.getByRole('tab', { name: /Đơn 1 \(1\)/i }))
+    expect(screen.getByRole('button', { name: /Tăng số lượng Túi 1\.5kg/i })).toBeTruthy()
+
+    // Collapsible extra options toggle reveals voucher & note inputs
+    expect(screen.queryByLabelText(/Ghi chú đơn hàng/i)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Mã giảm giá, chi nhánh & ghi chú/i }))
+    expect(screen.getByLabelText(/Ghi chú đơn hàng/i)).toBeTruthy()
   })
 })
