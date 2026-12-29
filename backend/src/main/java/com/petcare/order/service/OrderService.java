@@ -129,8 +129,8 @@ public class OrderService {
     private final StoreBranchRepository storeBranchRepository;
     private final VoucherService voucherService;
     private final ApplicationEventPublisher eventPublisher;
+    private final OsrmRoutingService osrmRoutingService;
 
-    @Autowired
     public OrderService(
             CartRepository cartRepository,
             CartItemRepository cartItemRepository,
@@ -144,6 +144,37 @@ public class OrderService {
             VoucherService voucherService,
             ApplicationEventPublisher eventPublisher
     ) {
+        this(
+                cartRepository,
+                cartItemRepository,
+                orderRepository,
+                orderItemRepository,
+                paymentPort,
+                productVariantRepository,
+                inventoryMovementRepository,
+                identityPort,
+                storeBranchRepository,
+                voucherService,
+                eventPublisher,
+                null
+        );
+    }
+
+    @Autowired
+    public OrderService(
+            CartRepository cartRepository,
+            CartItemRepository cartItemRepository,
+            OrderRepository orderRepository,
+            OrderItemRepository orderItemRepository,
+            PaymentPort paymentPort,
+            ProductVariantRepository productVariantRepository,
+            InventoryMovementRepository inventoryMovementRepository,
+            IdentityPort identityPort,
+            StoreBranchRepository storeBranchRepository,
+            VoucherService voucherService,
+            ApplicationEventPublisher eventPublisher,
+            OsrmRoutingService osrmRoutingService
+    ) {
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
         this.orderRepository = orderRepository;
@@ -155,6 +186,7 @@ public class OrderService {
         this.storeBranchRepository = storeBranchRepository;
         this.voucherService = voucherService;
         this.eventPublisher = eventPublisher;
+        this.osrmRoutingService = osrmRoutingService;
     }
 
     /**
@@ -1442,7 +1474,15 @@ public class OrderService {
                 }
             }
             if (nearestBranch != null) {
-                distanceKm = Math.round(minDistance * 100.0) / 100.0;
+                double haversineRounded = Math.round(minDistance * 100.0) / 100.0;
+                distanceKm = osrmRoutingService != null
+                        ? osrmRoutingService.getDrivingDistanceKm(
+                                nearestBranch.getLatitude(),
+                                nearestBranch.getLongitude(),
+                                latitude,
+                                longitude
+                        ).orElse(haversineRounded)
+                        : haversineRounded;
             }
         }
 

@@ -45,3 +45,5 @@ app:
       enabled: false
       api-key: ""
       model: gemini-3.5-flash-lite
+  routing:
+    osrm-enabled: false
