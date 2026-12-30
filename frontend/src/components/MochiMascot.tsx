@@ -51,14 +51,14 @@ export function MochiMascot({ variant = 'standing', className = '' }: MochiMasco
           strokeWidth="3.2"
         />
 
-        {/* Signature teal-brown eye patch */}
+        {/* Signature warm cocoa eye patch */}
         <ellipse
           cx="45"
           cy="41"
           rx="11"
           ry="12.5"
           transform="rotate(-10 45 41)"
-          fill="#0B6B6A"
+          fill="#7C3A1D"
           opacity="0.92"
         />
 
@@ -108,18 +108,18 @@ export function MochiMascot({ variant = 'standing', className = '' }: MochiMasco
         strokeLinecap="round"
       />
 
-      {/* Body & teal Mochi Pet outfit */}
+      {/* Body & warm cocoa-honey Mochi Pet outfit */}
       <path
         d="M40 88c0-10 13-16 30-16s30 6 30 16l5 36c0 8-12 13-35 13s-35-5-35-13l5-36Z"
-        fill="#0B6B6A"
+        fill="#7C3A1D"
         stroke="#4A2511"
         strokeWidth="3.2"
         strokeLinejoin="round"
       />
-      {/* Cute coral collar trim */}
+      {/* Cute honey-amber collar trim */}
       <path
         d="M44 82c8 7 44 7 52 0"
-        stroke="#C2410C"
+        stroke="#F59E0B"
         strokeWidth="5"
         strokeLinecap="round"
       />
@@ -170,7 +170,7 @@ export function MochiMascot({ variant = 'standing', className = '' }: MochiMasco
         rx="12"
         ry="14"
         transform="rotate(-10 53 47)"
-        fill="#0B6B6A"
+        fill="#7C3A1D"
         opacity="0.92"
       />
 

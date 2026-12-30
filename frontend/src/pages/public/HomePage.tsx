@@ -1034,15 +1034,12 @@ export function HomePage() {
           )}
 
           {/* CLOSING CTA BAND */}
-          <div
-            className="flex flex-col items-start justify-between gap-6 rounded-3xl p-8 text-white sm:flex-row sm:items-center sm:p-10"
-            style={{ backgroundColor: 'var(--color-dark-surface)' }}
-          >
+          <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-[#7C3A1D]/15 bg-[#FAF3EA] p-8 text-[#3D1E10] sm:flex-row sm:items-center sm:p-10">
             <div className="max-w-xl">
               <h2 className="text-2xl font-bold sm:text-3xl">
                 Sẵn sàng dành điều tốt nhất cho bé cưng hôm nay?
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-white/80">
+              <p className="mt-2 text-sm leading-relaxed text-[#6B4E3D]">
                 Mua sắm thực phẩm an toàn, đặt lịch Spa giữ chỗ chỉ trong 1 phút và nhận hỗ trợ tận tình từ đội ngũ Mochi Pet.
               </p>
             </div>
@@ -1055,7 +1052,7 @@ export function HomePage() {
               </Link>
               <Link
                 to="/services"
-                className="btn-press inline-flex h-11 items-center justify-center rounded-xl bg-white px-5 text-sm font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+                className="btn-press inline-flex h-11 items-center justify-center rounded-xl border border-[#7C3A1D]/20 bg-white px-5 text-sm font-semibold text-[#3D1E10] hover:bg-[var(--color-surface)]"
               >
                 Đặt lịch Spa
               </Link>
@@ -1065,14 +1062,11 @@ export function HomePage() {
       </section>
 
       {/* FOOTER */}
-      <footer
-        className="border-t border-white/10 py-12 text-white"
-        style={{ backgroundColor: 'var(--color-dark-surface)' }}
-      >
+      <footer className="border-t border-[#7C3A1D]/12 bg-[#FAF6F0] py-12 text-[#3D1E10]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 md:grid-cols-12">
             <div className="md:col-span-5">
-              <div className="inline-flex items-center gap-3 rounded-2xl bg-white px-3.5 py-2">
+              <div className="inline-flex items-center gap-3 rounded-2xl bg-white px-3.5 py-2 ring-1 ring-[#7C3A1D]/12">
                 <picture className="h-10 w-10">
                   <source srcSet="/logo-192.webp" type="image/webp" />
                   <img
@@ -1085,22 +1079,22 @@ export function HomePage() {
                     className="h-10 w-10 scale-125 object-contain"
                   />
                 </picture>
-                <span className="text-base font-bold text-[#12303A]">Mochi Pet</span>
+                <span className="text-base font-bold text-[#3D1E10]">Mochi Pet</span>
               </div>
-              <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/80">
+              <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#6B4E3D]">
                 Cửa hàng dinh dưỡng chọn lọc theo hồ sơ dị ứng, phụ kiện và dịch vụ Spa – Grooming tận tâm dành riêng cho thú cưng mỗi ngày.
               </p>
             </div>
 
-            <div className="space-y-2.5 text-sm text-white/80 md:col-span-3">
-              <p className="font-bold text-white">Khám phá nhanh</p>
+            <div className="space-y-2.5 text-sm text-[#6B4E3D] md:col-span-3">
+              <p className="font-bold text-[#3D1E10]">Khám phá nhanh</p>
               <p>
-                <Link to="/products" className="hover:text-[var(--color-badge)]">
+                <Link to="/products" className="hover:text-[var(--color-primary)]">
                   Cửa hàng sản phẩm
                 </Link>
               </p>
               <p>
-                <Link to="/services" className="hover:text-[var(--color-badge)]">
+                <Link to="/services" className="hover:text-[var(--color-primary)]">
                   Dịch vụ Spa &amp; Grooming
                 </Link>
               </p>
@@ -1109,24 +1103,24 @@ export function HomePage() {
                   {liveUser?.role === 'CUSTOMER' && (
                     <>
                       <p>
-                        <Link to="/pets" className="hover:text-[var(--color-badge)]">
+                        <Link to="/pets" className="hover:text-[var(--color-primary)]">
                           Thú cưng của tôi
                         </Link>
                       </p>
                       <p>
-                        <Link to="/orders" className="hover:text-[var(--color-badge)]">
+                        <Link to="/orders" className="hover:text-[var(--color-primary)]">
                           Đơn hàng của tôi
                         </Link>
                       </p>
                       <p>
-                        <Link to="/bookings" className="hover:text-[var(--color-badge)]">
+                        <Link to="/bookings" className="hover:text-[var(--color-primary)]">
                           Lịch đặt Spa
                         </Link>
                       </p>
                     </>
                   )}
                   <p>
-                    <Link to="/profile" className="hover:text-[var(--color-badge)]">
+                    <Link to="/profile" className="hover:text-[var(--color-primary)]">
                       Hồ sơ cá nhân
                     </Link>
                   </p>
@@ -1134,12 +1128,12 @@ export function HomePage() {
               ) : (
                 <>
                   <p>
-                    <Link to="/login" className="hover:text-[var(--color-badge)]">
+                    <Link to="/login" className="hover:text-[var(--color-primary)]">
                       Đăng nhập
                     </Link>
                   </p>
                   <p>
-                    <Link to="/register" className="hover:text-[var(--color-badge)]">
+                    <Link to="/register" className="hover:text-[var(--color-primary)]">
                       Đăng ký tài khoản
                     </Link>
                   </p>
@@ -1147,14 +1141,14 @@ export function HomePage() {
               )}
             </div>
 
-            <div className="space-y-2.5 text-sm text-white/80 md:col-span-4">
-              <p className="font-bold text-white">Liên hệ &amp; Giờ mở cửa</p>
+            <div className="space-y-2.5 text-sm text-[#6B4E3D] md:col-span-4">
+              <p className="font-bold text-[#3D1E10]">Liên hệ &amp; Giờ mở cửa</p>
               <p>Giờ hoạt động: 09:00 – 20:00 (Thứ 2 – Chủ nhật)</p>
               <p>
                 Hotline:{' '}
                 <a
                   href="tel:0913444251"
-                  className="font-medium text-[#FFC857] hover:underline"
+                  className="font-bold text-[var(--color-primary)] hover:underline"
                 >
                   0913444251
                 </a>
@@ -1163,18 +1157,18 @@ export function HomePage() {
                 Email hỗ trợ:{' '}
                 <a
                   href="mailto:mochipet.support@gmail.com"
-                  className="font-medium text-[#FFC857] hover:underline"
+                  className="font-bold text-[var(--color-primary)] hover:underline"
                 >
                   mochipet.support@gmail.com
                 </a>
               </p>
-              <p className="text-xs text-white/85">
+              <p className="text-xs text-[#6B4E3D]">
                 Thanh toán COD &amp; PayOS VietQR · Theo dõi giao hàng trực tiếp trên bản đồ · Hỗ trợ CSKH trực tuyến
               </p>
             </div>
           </div>
 
-          <div className="mt-10 border-t border-white/15 pt-6 text-xs text-white/85">
+          <div className="mt-10 border-t border-[#7C3A1D]/12 pt-6 text-xs text-[#6B4E3D]">
             © 2026 Mochi Pet. Chăm sóc thú cưng an toàn &amp; tận tâm.
           </div>
         </div>
