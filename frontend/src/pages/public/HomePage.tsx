@@ -36,7 +36,6 @@ import { POPULAR_PET_CATEGORIES } from '../../components/PetCategoryIcons'
 import {
   AnimatedContent,
   BlurText,
-  ClickSpark,
   CountUp,
   GlareHover,
   Magnet,
@@ -352,7 +351,7 @@ export function HomePage() {
   })
 
   return (
-    <ClickSpark sparkColor="var(--color-accent)" className="bg-white text-[var(--color-ink)]">
+    <div className="bg-white text-[var(--color-ink)]">
       <MochiIntroSplash />
       <div id="top">
         {/* HERO SECTION — ZIGGY FULL-WIDTH EDGE-TO-EDGE SLIDER + BRUSH DIVIDER */}
@@ -1298,6 +1297,6 @@ export function HomePage() {
         </button>
       )}
       </div>
-    </ClickSpark>
+    </div>
   )
 }
