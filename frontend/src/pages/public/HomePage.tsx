@@ -1194,17 +1194,17 @@ export function HomePage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 md:grid-cols-12">
             <div className="md:col-span-5">
-              <div className="inline-flex items-center rounded-2xl bg-white px-4 py-2.5 ring-1 ring-[#7C3A1D]/12">
-                <picture className="h-9">
+              <div className="inline-flex items-center">
+                <picture className="h-10">
                   <source srcSet="/logo-wordmark.webp" type="image/webp" />
                   <img
                     src="/logo-wordmark.png"
                     alt="Mochi Pet"
-                    width={128}
-                    height={40}
+                    width={136}
+                    height={42}
                     loading="lazy"
                     decoding="async"
-                    className="h-9 w-auto object-contain"
+                    className="h-10 w-auto object-contain"
                   />
                 </picture>
               </div>

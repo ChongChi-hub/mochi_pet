@@ -129,18 +129,16 @@ export function MochiIntroSplash() {
 
       {/* Centered Mochi logo & subtitle */}
       <div className="relative z-10 flex flex-col items-center px-6 text-center">
-        <div className="rounded-3xl bg-white/92 px-7 py-4 shadow-2xl shadow-black/10 ring-1 ring-white/80 backdrop-blur-sm">
-          <picture className="block h-14 sm:h-16">
-            <source srcSet="/logo-wordmark.webp" type="image/webp" />
-            <img
-              src="/logo-wordmark.png"
-              alt="Mochi Pet"
-              width={204}
-              height={64}
-              className="h-full w-auto object-contain"
-            />
-          </picture>
-        </div>
+        <picture className="block h-16 drop-shadow-[0_4px_16px_rgba(255,255,255,0.55)] sm:h-20">
+          <source srcSet="/logo-wordmark.webp" type="image/webp" />
+          <img
+            src="/logo-wordmark.png"
+            alt="Mochi Pet"
+            width={255}
+            height={80}
+            className="h-full w-auto object-contain"
+          />
+        </picture>
         <p className="mt-4 text-sm font-semibold tracking-wide text-white drop-shadow-xs sm:text-base">
           Cửa hàng &amp; Spa Thú Cưng
         </p>
