@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, ExternalLink, Radio, Sparkles } from 'lucide-react'
+import { CheckCircle2, Clock, ExternalLink, Radio, Scissors } from 'lucide-react'
 import { optimizeCloudinaryImageUrl } from '../lib/imageUrl'
 import {
   PROGRESS_STEP_LABELS,
@@ -73,7 +73,7 @@ export function SpaProgressTimeline({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-[#0B6B6A]" />
+          <Scissors className="h-4 w-4 text-[#0B6B6A]" />
           <h2 className="text-base font-bold text-[#12303A]">{title}</h2>
         </div>
 

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, CalendarPlus, ChevronDown, ChevronUp, Clock, Sparkles } from 'lucide-react'
+import { AlertTriangle, CalendarPlus, ChevronDown, ChevronUp, Clock, Scissors } from 'lucide-react'
 import { bookingApi } from '../../lib/bookingApi'
 import { buildServicesJsonLd, useDocumentMeta } from '../../lib/seo'
 import {
@@ -54,7 +54,7 @@ export function ServicesPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--color-primary)] text-white">
-            <Sparkles className="h-5 w-5" />
+            <Scissors className="h-5 w-5" />
           </span>
           <div>
             <h1 className="text-2xl font-bold text-[#12303A] sm:text-3xl">

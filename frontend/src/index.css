@@ -228,16 +228,57 @@
 @keyframes tet-lantern-sway {
   0%,
   100% {
-    transform: rotate(-4deg);
+    transform: rotate(-3.2deg);
   }
   50% {
-    transform: rotate(4deg);
+    transform: rotate(3.2deg);
   }
 }
 
 .tet-lantern-sway {
   transform-origin: top center;
-  animation: tet-lantern-sway 3.6s ease-in-out infinite;
+  animation: tet-lantern-sway 4.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+@keyframes tet-candle-glow {
+  0%,
+  100% {
+    opacity: 0.92;
+    filter: drop-shadow(0 6px 14px rgba(245, 158, 11, 0.48));
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 8px 20px rgba(251, 191, 36, 0.72));
+  }
+}
+
+.tet-candle-glow {
+  animation: tet-candle-glow 2.8s ease-in-out infinite;
+}
+
+@keyframes tet-petal-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -24px, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+  }
+  12% {
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(26px, 210px, 0) rotateX(140deg) rotateY(60deg) rotateZ(150deg);
+  }
+  88% {
+    opacity: 0.88;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-18px, 440px, 0) rotateX(290deg) rotateY(140deg) rotateZ(320deg);
+  }
+}
+
+.tet-petal-drop {
+  will-change: transform, opacity;
+  animation: tet-petal-fall var(--petal-dur, 9s) linear infinite;
 }
 
 @keyframes rb-dropdown-in {

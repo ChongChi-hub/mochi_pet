@@ -11,7 +11,6 @@ import {
   Palette,
   PartyPopper,
   Snowflake,
-  Sparkles,
   Sun,
 } from 'lucide-react'
 import { getApiErrorMessage } from '../../lib/api'
@@ -81,7 +80,7 @@ function ThemeIcon({ seasonId }: { seasonId: SeasonId }) {
     case 'mid_autumn':
       return <MoonStar className="h-5 w-5" />
     case 'vietnam_culture':
-      return <Sparkles className="h-5 w-5" />
+      return <Palette className="h-5 w-5" />
     default:
       return <Sun className="h-5 w-5" />
   }
@@ -165,7 +164,7 @@ export function AdminThemePage() {
             onClick={() => updateMutation.mutate(suggestedHoliday.seasonId)}
             className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#12303A] px-3.5 text-xs font-semibold text-white hover:bg-[#0B6B6A] disabled:opacity-50"
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Palette className="h-3.5 w-3.5" />
             <span>Bật nhanh chủ đề này</span>
           </button>
         </div>
@@ -335,7 +334,7 @@ export function AdminThemePage() {
                   <span>Đang chuyển chủ đề...</span>
                 ) : (
                   <>
-                    <Sparkles className="h-4 w-4" />
+                    <Palette className="h-4 w-4" />
                     <span>Áp dụng chủ đề này</span>
                   </>
                 )}

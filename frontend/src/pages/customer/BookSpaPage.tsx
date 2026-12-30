@@ -8,7 +8,7 @@ import {
   Clock,
   CreditCard,
   PawPrint,
-  Sparkles,
+  Scissors,
   UserCheck,
 } from 'lucide-react'
 import { browserNavigation } from '../../lib/api'
@@ -307,7 +307,7 @@ export function BookSpaPage() {
           {/* Step 1: Service & Pet */}
           <section className="rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-xs space-y-4">
             <div className="flex items-center gap-2 border-b border-[#12303A]/10 pb-3">
-              <Sparkles className="h-5 w-5 text-[var(--color-primary)]" />
+              <Scissors className="h-5 w-5 text-[var(--color-primary)]" />
               <h2 className="text-lg font-bold text-[#12303A]">1. Dịch vụ &amp; Thú cưng</h2>
             </div>
 

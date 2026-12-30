@@ -9,7 +9,6 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Star,
 } from 'lucide-react'
 import { getApiErrorMessage } from '../../lib/api'
@@ -187,7 +186,7 @@ export function CatalogPage() {
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">
-                <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+                <ShoppingBag className="h-3.5 w-3.5 text-[var(--color-accent)]" />
                 Cửa hàng chính hãng Mochi Pet
               </span>
               <h1 className="mt-3 text-3xl font-bold text-[#12303A] sm:text-4xl">

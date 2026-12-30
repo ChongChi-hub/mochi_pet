@@ -21,7 +21,6 @@ import {
   Phone,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Star,
   Store,
   Tag,
@@ -43,6 +42,7 @@ import {
   TiltedCard,
 } from '../../components/reactbits'
 import { SeasonalHeroBackdrop, SeasonalPhotoBadge } from '../../components/SeasonalHeroArt'
+import { TetFallingPetals } from '../../components/TetHeaderBanner'
 import { branchApi } from '../../lib/branchApi'
 import { catalogApi } from '../../lib/catalogApi'
 import { optimizeCloudinaryImageUrl } from '../../lib/imageUrl'
@@ -349,10 +349,11 @@ export function HomePage() {
           style={{ backgroundColor: 'var(--color-hero-bg)' }}
         >
           <SeasonalHeroBackdrop seasonId={theme.id} />
+          <TetFallingPetals />
           <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
             <div className="lg:col-span-7">
               <div className="inline-flex items-center gap-2 rounded-full bg-[var(--color-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/20">
-                <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+                <PawPrint className="h-3.5 w-3.5 text-[var(--color-accent)]" />
                 <ShinyText>{theme.hero.badge}</ShinyText>
               </div>
 
@@ -435,8 +436,8 @@ export function HomePage() {
                 >
               <SeasonalPhotoBadge seasonId={theme.id} />
 
-              <div className="float-gentle pointer-events-none absolute bottom-16 left-6 z-20 hidden items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-bold text-[#12303A] shadow-md ring-1 ring-[#12303A]/10 backdrop-blur-xs sm:inline-flex">
-                <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+              <div className="float-gentle pointer-events-none absolute bottom-16 left-6 z-20 hidden items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-bold text-[#3D1E10] shadow-md ring-1 ring-[#7C3A1D]/12 backdrop-blur-xs sm:inline-flex">
+                <PawPrint className="h-3.5 w-3.5 text-[var(--color-accent)]" />
                 <span>{activeHeroSlide.caption}</span>
               </div>
 
@@ -975,7 +976,7 @@ export function HomePage() {
           <div>
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">
-                <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+                <PawPrint className="h-3.5 w-3.5 text-[var(--color-accent)]" />
                 Trải nghiệm dễ dàng trong 3 bước
               </span>
               <h2 className="mt-3 text-2xl font-bold text-[#12303A] sm:text-3xl">

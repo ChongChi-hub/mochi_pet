@@ -10,7 +10,7 @@ import {
   PawPrint,
   Play,
   Radio,
-  Sparkles,
+  Scissors,
   Trash2,
   X,
 } from 'lucide-react'
@@ -404,7 +404,7 @@ export function StaffBookingsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--color-primary)] text-white">
-            <Sparkles className="h-5 w-5" />
+            <Scissors className="h-5 w-5" />
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2.5">

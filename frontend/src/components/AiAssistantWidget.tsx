@@ -8,7 +8,6 @@ import {
   RotateCcw,
   Send,
   ShoppingBag,
-  Sparkles,
   Star,
   X,
 } from 'lucide-react'
@@ -226,7 +225,7 @@ export function AiAssistantWidget() {
           >
             <div className="flex items-center gap-2.5">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--color-accent)] text-white">
-                <Sparkles className="h-4 w-4" />
+                <Bot className="h-4 w-4" />
               </span>
               <div>
                 <h2 className="text-sm font-bold">Mochai</h2>

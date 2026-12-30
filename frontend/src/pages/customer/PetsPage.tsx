@@ -10,7 +10,6 @@ import {
   PawPrint,
   Pencil,
   Plus,
-  Sparkles,
   Trash2,
 } from 'lucide-react'
 import { getApiErrorMessage } from '../../lib/api'
@@ -222,7 +221,7 @@ export function PetsPage() {
         <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-bold text-[var(--color-primary)] ring-1 ring-[#0B6B6A]/20">
-              <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+              <PawPrint className="h-3.5 w-3.5 text-[var(--color-accent)]" />
               Hồ sơ thú cưng Mochi Pet
             </span>
             <h1 className="mt-3 text-3xl font-bold text-[#12303A]">Thú cưng của tôi</h1>
