@@ -22,6 +22,7 @@ import { MochiMascot } from './MochiMascot'
 import { NotificationBell } from './NotificationBell'
 import { POPULAR_PET_CATEGORIES } from './PetCategoryIcons'
 import { SeasonalHeaderDecor } from './SeasonalHeaderDecor'
+import { TetLanternGarland, TetTopRibbon } from './TetHeaderBanner'
 
 function NavCountBadge({ count, label }: { count?: number; label?: string }) {
   if (!count || count <= 0) {
@@ -69,9 +70,19 @@ export function Navbar() {
   const [openAdminGroup, setOpenAdminGroup] = useState<AdminMenuGroupKey | null>(null)
   const [categoriesMenuOpen, setCategoriesMenuOpen] = useState(false)
   const [navSearch, setNavSearch] = useState('')
+  const [isScrolled, setIsScrolled] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const adminNavRef = useRef<HTMLDivElement>(null)
   const categoriesRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const onScroll = () => {
+      setIsScrolled(window.scrollY > 12)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   const isAuthenticated = Boolean(accessToken && user)
   const isCustomer = Boolean(isAuthenticated && user?.role === 'CUSTOMER')
@@ -243,10 +254,10 @@ export function Navbar() {
   ]
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex shrink-0 items-center whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-semibold transition-colors ${
+    `nav-link-animated inline-flex shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-semibold hover:-translate-y-0.5 ${
       isActive
         ? 'bg-[var(--color-surface)] text-[var(--color-primary)]'
-        : 'text-[#12303A] hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-primary)]'
+        : 'text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-primary)]'
     }`
 
   const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -258,31 +269,39 @@ export function Navbar() {
 
   return (
     <header
-      className="sticky top-0 z-30 border-b bg-white/95 backdrop-blur-md"
+      className={`sticky top-0 z-30 border-b bg-white/95 backdrop-blur-md transition-shadow duration-300 ${
+        isScrolled ? 'shadow-md shadow-[#7C3A1D]/10' : ''
+      }`}
       style={{ borderColor: 'var(--header-accent-border)' }}
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
+      {showStorefrontLinks && !isAdminRoute && <TetTopRibbon />}
+
+      <div
+        className={`mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 transition-all duration-300 sm:px-6 lg:px-8 ${
+          isScrolled ? 'py-2' : 'py-2.5'
+        }`}
+      >
         <BrandLogo to={brandTarget} />
 
         {/* Storefront Search Bar with Peeking Bull Terrier Mascot */}
         {showStorefrontLinks && (
           <form
             onSubmit={handleNavSearchSubmit}
-            className="relative hidden flex-1 max-w-md lg:block"
+            className="group relative hidden flex-1 max-w-md lg:block"
           >
             <MochiMascot
               variant="peek"
-              className="pointer-events-none absolute -top-[22px] right-8 z-10 h-8 w-14 drop-shadow-xs"
+              className="float-gentle pointer-events-none absolute -top-[22px] right-8 z-10 h-8 w-14 drop-shadow-xs transition-transform duration-300 group-focus-within:-translate-y-1 group-focus-within:rotate-2"
             />
             <div className="relative flex items-center">
-              <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#4A636C]" />
+              <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#6B4E3D]" />
               <input
                 type="search"
                 aria-label="Tìm kiếm sản phẩm trên thanh điều hướng"
                 value={navSearch}
                 onChange={(e) => setNavSearch(e.target.value)}
                 placeholder="Tìm hạt, pate, thẻ tên, sữa tắm..."
-                className="h-10 w-full rounded-full border border-[#12303A]/15 bg-[#FAFCFC] pr-20 pl-10 text-xs font-medium text-[#12303A] transition-colors placeholder:text-[#4A636C]/80 focus:border-[var(--color-primary)] focus:bg-white focus:outline-none"
+                className="h-10 w-full rounded-full border border-[#7C3A1D]/18 bg-[#FFFBF6] pr-20 pl-10 text-xs font-medium text-[#3D1E10] shadow-2xs transition-all placeholder:text-[#6B4E3D]/75 focus:border-[var(--color-primary)] focus:bg-white focus:ring-2 focus:ring-[var(--color-primary)]/15 focus:outline-none"
               />
               <button
                 type="submit"
@@ -512,7 +531,7 @@ export function Navbar() {
                 </button>
 
                 {categoriesMenuOpen && (
-                  <div className="absolute top-full left-0 z-40 mt-2 grid w-[420px] grid-cols-3 gap-1.5 rounded-2xl border border-[#12303A]/12 bg-white p-2.5 shadow-xl">
+                  <div className="rb-dropdown-enter absolute top-full left-0 z-40 mt-2 grid w-[420px] grid-cols-3 gap-1.5 rounded-2xl border border-[#7C3A1D]/15 bg-white p-2.5 shadow-xl">
                     {POPULAR_PET_CATEGORIES.map((cat) => {
                       const Icon = cat.icon
                       return (
@@ -520,9 +539,9 @@ export function Navbar() {
                           key={cat.slug}
                           to={`/products?category=${encodeURIComponent(cat.slug)}`}
                           onClick={() => setCategoriesMenuOpen(false)}
-                          className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-primary)]"
+                          className="group flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#3D1E10] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-primary)]"
                         >
-                          <Icon className="h-5 w-5 shrink-0 text-[#5D2912]" />
+                          <Icon className="h-5 w-5 shrink-0 text-[#5D2912] transition-transform duration-200 group-hover:scale-110" />
                           <span className="truncate">{cat.label}</span>
                         </Link>
                       )
@@ -767,8 +786,17 @@ export function Navbar() {
         </div>
       )}
 
+      {showStorefrontLinks && !isAdminRoute && <TetLanternGarland />}
+
       <SeasonalHeaderDecor
-        hidden={isAdminRoute || isShipperOnly || isGroomerOnly || isSalesStaff || isAdmin}
+        hidden={
+          showStorefrontLinks ||
+          isAdminRoute ||
+          isShipperOnly ||
+          isGroomerOnly ||
+          isSalesStaff ||
+          isAdmin
+        }
       />
     </header>
   )
