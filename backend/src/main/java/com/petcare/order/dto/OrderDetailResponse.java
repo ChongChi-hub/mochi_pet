@@ -2,6 +2,7 @@ package com.petcare.order.dto;
 
 import com.petcare.branch.domain.StoreBranch;
 import com.petcare.common.domain.MembershipTier;
+import com.petcare.common.domain.NameTagType;
 import com.petcare.common.domain.OrderChannel;
 import com.petcare.common.domain.OrderPaymentStatus;
 import com.petcare.common.domain.OrderStatus;
@@ -60,7 +61,11 @@ public record OrderDetailResponse(
         OrderChannel orderChannel,
         long memberDiscount,
         MembershipTier memberTier,
-        String shipperCurrentRoad
+        String shipperCurrentRoad,
+        NameTagType nameTagType,
+        String nameTagBossName,
+        String nameTagSenName,
+        long nameTagFee
 ) {
     public OrderDetailResponse(
             Long id,
@@ -129,7 +134,11 @@ public record OrderDetailResponse(
                 OrderChannel.ONLINE,
                 0L,
                 null,
-                null
+                null,
+                NameTagType.NONE,
+                null,
+                null,
+                0L
         );
     }
 
@@ -202,7 +211,11 @@ public record OrderDetailResponse(
                 OrderChannel.ONLINE,
                 0L,
                 null,
-                null
+                null,
+                NameTagType.NONE,
+                null,
+                null,
+                0L
         );
     }
 
@@ -280,7 +293,11 @@ public record OrderDetailResponse(
                 OrderChannel.ONLINE,
                 0L,
                 null,
-                null
+                null,
+                NameTagType.NONE,
+                null,
+                null,
+                0L
         );
     }
 
@@ -361,7 +378,11 @@ public record OrderDetailResponse(
                 OrderChannel.ONLINE,
                 0L,
                 null,
-                null
+                null,
+                NameTagType.NONE,
+                null,
+                null,
+                0L
         );
     }
 
@@ -417,7 +438,11 @@ public record OrderDetailResponse(
                 order.getOrderChannel(),
                 order.getMemberDiscount(),
                 order.getMemberTier(),
-                order.getShipperCurrentRoad()
+                order.getShipperCurrentRoad(),
+                order.getNameTagType(),
+                order.getNameTagBossName(),
+                order.getNameTagSenName(),
+                order.getNameTagFee()
         );
     }
 }

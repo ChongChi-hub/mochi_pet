@@ -135,7 +135,7 @@ export function PetsPage() {
       )
     },
     onError: (err) => {
-      setFormError(getApiErrorMessage(err, 'Không thể lưu hồ sơ thú cưng.'))
+      setFormError(getApiErrorMessage(err, 'Không thể lưu hồ sơ Boss.'))
     },
   })
 
@@ -148,11 +148,11 @@ export function PetsPage() {
       queryClient.invalidateQueries({ queryKey: ['pets'] })
       setConfirmDeleteId(null)
       setDeleteError(null)
-      setStatusMessage('Đã xóa hồ sơ thú cưng khỏi danh sách.')
+      setStatusMessage('Đã xóa hồ sơ Boss khỏi danh sách.')
     },
     onError: (err) => {
       setStatusMessage(null)
-      setDeleteError(getApiErrorMessage(err, 'Không thể xóa hồ sơ thú cưng.'))
+      setDeleteError(getApiErrorMessage(err, 'Không thể xóa hồ sơ Boss.'))
     },
   })
 
@@ -188,7 +188,7 @@ export function PetsPage() {
     setFormError(null)
 
     if (!form.name.trim()) {
-      setFormError('Vui lòng nhập tên thú cưng.')
+      setFormError('Vui lòng nhập tên Boss.')
       return
     }
 
@@ -222,11 +222,11 @@ export function PetsPage() {
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-bold text-[var(--color-primary)] ring-1 ring-[#0B6B6A]/20">
               <PawPrint className="h-3.5 w-3.5 text-[var(--color-accent)]" />
-              Hồ sơ thú cưng Mochi Pet
+              Hồ sơ Boss Mochi Pet
             </span>
-            <h1 className="mt-3 text-3xl font-bold text-[#12303A]">Thú cưng của tôi</h1>
+            <h1 className="mt-3 text-3xl font-bold text-[#12303A]">Boss của Sen</h1>
             <p className="mt-1.5 max-w-2xl text-sm text-[#4A636C]">
-              Quản lý hồ sơ sức khỏe, cân nặng, thẻ dị ứng thực phẩm và theo dõi lịch tiêm phòng cho từng bé.
+              Quản lý hồ sơ sức khỏe, cân nặng, thẻ dị ứng thực phẩm và theo dõi lịch tiêm phòng cho từng Boss.
             </p>
           </div>
 
@@ -236,7 +236,7 @@ export function PetsPage() {
             className="btn-press inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 text-sm font-semibold text-white shadow-sm"
           >
             <Plus className="h-4 w-4" />
-            <span>Thêm thú cưng</span>
+            <span>Thêm Boss</span>
           </button>
         </div>
       </section>
@@ -272,7 +272,7 @@ export function PetsPage() {
           role="alert"
           className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF7A59]/35 bg-[#FFF2EE] px-4 py-3 text-sm font-medium text-[#9D2E14]"
         >
-          <span>{getApiErrorMessage(petsQuery.error, 'Không thể tải danh sách thú cưng.')}</span>
+          <span>{getApiErrorMessage(petsQuery.error, 'Không thể tải danh sách Boss.')}</span>
           <button
             type="button"
             onClick={() => petsQuery.refetch()}
@@ -289,7 +289,7 @@ export function PetsPage() {
           <div className="flex items-center justify-between gap-4 border-b border-[#12303A]/10 pb-4">
             <div>
               <h2 className="text-xl font-bold text-[#12303A]">
-                {editingPetId !== null ? 'Chỉnh sửa hồ sơ thú cưng' : 'Thêm hồ sơ thú cưng mới'}
+                {editingPetId !== null ? 'Chỉnh sửa hồ sơ Boss' : 'Thêm hồ sơ Boss mới'}
               </h2>
               <p className="mt-0.5 text-xs text-[#4A636C]">
                 Thông tin dị ứng và cân nặng sẽ hỗ trợ gợi ý dinh dưỡng an toàn và báo giá Spa.
@@ -321,7 +321,7 @@ export function PetsPage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <label htmlFor="pet-name" className="block text-xs font-bold text-[#12303A]">
-                  Tên thú cưng *
+                  Tên Boss *
                 </label>
                 <input
                   id="pet-name"
@@ -514,8 +514,8 @@ export function PetsPage() {
                 {savePetMutation.isPending
                   ? 'Đang lưu...'
                   : editingPetId !== null
-                    ? 'Cập nhật hồ sơ thú cưng'
-                    : 'Lưu hồ sơ thú cưng'}
+                    ? 'Cập nhật hồ sơ Boss'
+                    : 'Lưu hồ sơ Boss'}
               </button>
             </div>
           </form>
@@ -528,7 +528,7 @@ export function PetsPage() {
           role="status"
           className="mt-8 rounded-3xl border border-[#12303A]/10 bg-white p-10 text-center text-sm font-medium text-[#4A636C]"
         >
-          Đang tải danh sách thú cưng...
+          Đang tải danh sách Boss...
         </div>
       )}
 
@@ -539,10 +539,10 @@ export function PetsPage() {
             <PawPrint className="h-7 w-7" />
           </div>
           <h2 className="mt-4 text-xl font-bold text-[#12303A]">
-            Bạn chưa có hồ sơ thú cưng nào
+            Sen chưa có hồ sơ Boss nào
           </h2>
           <p className="mt-2 text-sm text-[#4A636C]">
-            Tạo hồ sơ đầu tiên để theo dõi cân nặng, dị ứng thực phẩm và nhắc lịch tiêm phòng.
+            Tạo hồ sơ đầu tiên để theo dõi cân nặng, dị ứng thực phẩm và nhắc lịch tiêm phòng cho Boss.
           </p>
           <button
             type="button"
@@ -550,7 +550,7 @@ export function PetsPage() {
             className="btn-press mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--color-accent)] px-5 text-sm font-semibold text-white"
           >
             <Plus className="h-4 w-4" />
-            <span>Tạo hồ sơ thú cưng đầu tiên</span>
+            <span>Tạo hồ sơ Boss đầu tiên</span>
           </button>
         </div>
       )}

@@ -245,7 +245,7 @@ describe('BookSpaPage', () => {
     renderBookSpaPage()
 
     expect(await screen.findByText(/chưa có cân nặng/i)).toBeTruthy()
-    const petsLink = screen.getByRole('link', { name: /Cập nhật hồ sơ thú cưng/i })
+    const petsLink = screen.getByRole('link', { name: /Cập nhật hồ sơ Boss/i })
     expect(petsLink.getAttribute('href')).toBe('/pets/22')
     expect(quoteSpy).not.toHaveBeenCalled()
   })

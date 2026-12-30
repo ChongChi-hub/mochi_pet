@@ -78,7 +78,7 @@ export function ProductDetailPage() {
     title: product ? `${product.name} — Mochi Pet` : 'Chi tiết sản phẩm — Mochi Pet',
     description:
       product?.description?.slice(0, 155) ??
-      'Thông tin chi tiết sản phẩm dinh dưỡng & phụ kiện thú cưng chính hãng tại Mochi Pet.',
+      'Thông tin chi tiết sản phẩm dinh dưỡng & phụ kiện chính hãng cho Boss tại Mochi Pet.',
     robots: 'index, follow',
     canonicalPath: slug ? `/products/${slug}` : '/products',
     jsonLd: productJsonLd,
@@ -377,7 +377,7 @@ export function ProductDetailPage() {
               {!isAuthenticated ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--color-surface-alt)] px-4 py-3 text-sm">
                   <span className="font-medium text-[#12303A]">
-                    Vui lòng đăng nhập tài khoản khách hàng để thêm sản phẩm vào giỏ hàng.
+                    Vui lòng đăng nhập tài khoản Sen để thêm sản phẩm vào giỏ hàng.
                   </span>
                   <Link
                     to="/login"
@@ -459,7 +459,7 @@ export function ProductDetailPage() {
 
                   {!isCustomer && (
                     <p className="text-xs font-medium text-[#9A3412]">
-                      Chỉ tài khoản khách hàng mới có thể đặt mua.
+                      Chỉ tài khoản Sen mới có thể đặt mua.
                     </p>
                   )}
                 </>
@@ -546,7 +546,7 @@ export function ProductDetailPage() {
             <div>
               <h2 className="text-lg font-bold text-[#12303A]">Đánh giá sản phẩm</h2>
               <p className="mt-1 text-xs text-[#4A636C]">
-                Đánh giá thực tế từ khách hàng đã trải nghiệm sản phẩm tại Mochi Pet.
+                Đánh giá thực tế từ các Sen đã trải nghiệm sản phẩm tại Mochi Pet.
               </p>
             </div>
 
@@ -650,15 +650,15 @@ export function ProductDetailPage() {
             ) : (
               <p className="rounded-2xl border border-dashed border-[#12303A]/15 bg-[#FAFCFC] p-3.5 text-xs text-[#4A636C]">
                 {isAuthenticated
-                  ? 'Chỉ tài khoản Khách hàng mới có thể gửi đánh giá sản phẩm.'
-                  : 'Đăng nhập bằng tài khoản Khách hàng để để lại đánh giá sao cho sản phẩm này.'}
+                  ? 'Chỉ tài khoản Sen mới có thể gửi đánh giá sản phẩm.'
+                  : 'Đăng nhập bằng tài khoản Sen để để lại đánh giá sao cho sản phẩm này.'}
               </p>
             )}
           </div>
 
           <div className="space-y-3 lg:col-span-7">
             <h3 className="text-sm font-bold text-[#12303A]">
-              Nhận xét từ khách hàng ({reviewCount})
+              Nhận xét từ Sen ({reviewCount})
             </h3>
 
             {reviewsList.length === 0 ? (
@@ -735,7 +735,7 @@ export function ProductDetailPage() {
                               maxLength={1000}
                               value={adminReplyText}
                               onChange={(e) => setAdminReplyText(e.target.value)}
-                              placeholder="Nhập nội dung phản hồi tới khách hàng..."
+                              placeholder="Nhập nội dung phản hồi tới Sen..."
                               className="w-full rounded-lg border border-[#12303A]/15 px-3 py-2 text-xs text-[#12303A] outline-none focus:border-[var(--color-primary)]"
                             />
                             {adminReplyErr && (

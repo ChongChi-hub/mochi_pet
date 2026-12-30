@@ -140,7 +140,7 @@ describe('ProductDetailPage', () => {
     renderProductDetailPage()
     await screen.findByRole('heading', { name: 'Hạt Royal Canin Puppy' })
 
-    expect(screen.getByText(/Chỉ tài khoản khách hàng mới có thể đặt mua/i)).toBeTruthy()
+    expect(screen.getByText(/Chỉ tài khoản Sen mới có thể đặt mua/i)).toBeTruthy()
     const addBtn = screen.getByRole('button', { name: /Thêm vào giỏ hàng/i }) as HTMLButtonElement
     expect(addBtn.disabled).toBe(true)
   })
@@ -294,7 +294,7 @@ describe('ProductDetailPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Phản hồi đánh giá' }))
     fireEvent.change(
-      screen.getByPlaceholderText(/Nhập nội dung phản hồi tới khách hàng/i),
+      screen.getByPlaceholderText(/Nhập nội dung phản hồi tới Sen/i),
       { target: { value: 'Mochi Pet xin lỗi và sẽ đổi mới sản phẩm cho bạn ạ.' } },
     )
     fireEvent.click(screen.getByRole('button', { name: 'Gửi phản hồi' }))

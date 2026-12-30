@@ -356,7 +356,7 @@ export function StaffBookingsPage() {
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#12303A]/15 px-3 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
             >
               <PawPrint className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-              <span>Hồ sơ thú cưng</span>
+              <span>Hồ sơ Boss</span>
             </button>
 
             {canStart && (
@@ -390,7 +390,7 @@ export function StaffBookingsPage() {
             <CreditCard className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               <strong>Thanh toán tại quầy:</strong> Còn lại{' '}
-              <strong>{formatVnd(remainingAmount)}</strong>. Vui lòng hướng dẫn khách hàng ra quầy
+              <strong>{formatVnd(remainingAmount)}</strong>. Vui lòng hướng dẫn Sen ra quầy
               để nhân viên Sale thu tiền dịch vụ.
             </span>
           </div>
@@ -417,7 +417,7 @@ export function StaffBookingsPage() {
               )}
             </div>
             <p className="text-sm text-[#4A636C]">
-              Theo dõi lịch hẹn hôm nay, kiểm tra hồ sơ thú cưng và hoàn tất quy trình Spa
+              Theo dõi lịch hẹn hôm nay, kiểm tra hồ sơ Boss và hoàn tất quy trình Spa
             </p>
           </div>
         </div>
@@ -619,7 +619,7 @@ export function StaffBookingsPage() {
                   htmlFor="staff-progress-note"
                   className="mb-1 block text-xs font-bold text-[#12303A]"
                 >
-                  Ghi chú cho khách hàng (tùy chọn)
+                  Ghi chú cho Sen (tùy chọn)
                 </label>
                 <textarea
                   id="staff-progress-note"
@@ -654,17 +654,17 @@ export function StaffBookingsPage() {
         title={
           <span className="flex items-center gap-2 font-sans text-base font-bold text-[#12303A]">
             <PawPrint className="h-4 w-4 text-[var(--color-primary)]" />
-            <span>Tóm tắt hồ sơ thú cưng</span>
+            <span>Tóm tắt hồ sơ Boss</span>
           </span>
         }
         closeLabel="Đóng"
         maxWidthClassName="max-w-2xl"
       >
           {petQuery.isLoading ? (
-            <p className="text-xs text-[#4A636C]">Đang tải hồ sơ thú cưng...</p>
+            <p className="text-xs text-[#4A636C]">Đang tải hồ sơ Boss...</p>
           ) : petQuery.isError || !petQuery.data ? (
             <p className="text-xs text-[#9A3412]">
-              {getBookingErrorMessage(petQuery.error, 'Không thể tải hồ sơ thú cưng.')}
+              {getBookingErrorMessage(petQuery.error, 'Không thể tải hồ sơ Boss.')}
             </p>
           ) : (
             <div className="grid gap-3 rounded-2xl border border-[#12303A]/10 bg-white p-4 text-xs sm:grid-cols-2">

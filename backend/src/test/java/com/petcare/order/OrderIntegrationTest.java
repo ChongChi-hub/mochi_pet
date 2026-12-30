@@ -1447,6 +1447,49 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
         return new TestUser(saved, accessToken);
     }
 
+    @Test
+    void checkout_withBossAndSenNameTag_persistsTagDetailsAndAddsFee() throws Exception {
+        TestUser customer = createTestUser("order.nametag", UserRole.CUSTOMER);
+        Product product = createTestProduct("Hạt dinh dưỡng cho Boss", ProductStatus.ACTIVE, null);
+        ProductVariant variant = createVariant(product, "Gói 1.5kg", 200_000L, 10);
+        addCartItem(customer, variant.getId(), 1);
+
+        // Missing boss name when BOSS selected -> 400 VALIDATION_ERROR
+        mockMvc.perform(post(ORDERS_ENDPOINT + "/checkout")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "receiverName", "Sen Minh",
+                                "receiverPhone", "0901234567",
+                                "shippingAddress", "12 Nguyễn Huệ, Quận 1, TP.HCM",
+                                "paymentMethod", "COD",
+                                "nameTagType", "BOSS",
+                                "nameTagBossName", "   "
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        // Valid BOTH name tag -> 201 CREATED with 69_000 VND add-on fee
+        mockMvc.perform(post(ORDERS_ENDPOINT + "/checkout")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "receiverName", "Sen Minh",
+                                "receiverPhone", "0901234567",
+                                "shippingAddress", "12 Nguyễn Huệ, Quận 1, TP.HCM",
+                                "paymentMethod", "COD",
+                                "nameTagType", "BOTH",
+                                "nameTagBossName", "Mochi",
+                                "nameTagSenName", "Minh Trí"
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.nameTagType").value("BOTH"))
+                .andExpect(jsonPath("$.data.nameTagBossName").value("Mochi"))
+                .andExpect(jsonPath("$.data.nameTagSenName").value("Minh Trí"))
+                .andExpect(jsonPath("$.data.nameTagFee").value(69_000))
+                .andExpect(jsonPath("$.data.total").value(299_000));
+    }
+
     private Product createTestProduct(String name, ProductStatus status, Instant deletedAt) {
         Category category = categoryRepository.findAllByOrderByIdAsc().stream()
                 .findFirst()

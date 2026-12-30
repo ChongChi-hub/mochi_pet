@@ -164,7 +164,7 @@ export function BookSpaPage() {
       }
 
       if (!selectedServiceId || !selectedPetId || !selectedSlot) {
-        throw new Error('Vui lòng chọn dịch vụ, thú cưng và khung giờ phù hợp.')
+        throw new Error('Vui lòng chọn dịch vụ, Boss và khung giờ phù hợp.')
       }
       const effectiveGroomerId =
         chosenGroomerId !== ''
@@ -219,7 +219,7 @@ export function BookSpaPage() {
           <span>
             {getBookingErrorMessage(
               servicesQuery.error ?? petsQuery.error,
-              'Không thể tải danh sách dịch vụ hoặc thú cưng.',
+              'Không thể tải danh sách dịch vụ hoặc hồ sơ Boss.',
             )}
           </span>
         </div>
@@ -232,16 +232,16 @@ export function BookSpaPage() {
       <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="rounded-3xl border border-[#12303A]/10 bg-white p-10 text-center shadow-xs">
           <PawPrint className="mx-auto h-12 w-12 text-[var(--color-primary)] opacity-75" />
-          <h1 className="mt-4 text-2xl font-bold text-[#12303A]">Bạn chưa có hồ sơ thú cưng</h1>
+          <h1 className="mt-4 text-2xl font-bold text-[#12303A]">Sen chưa có hồ sơ Boss</h1>
           <p className="mt-2 text-sm text-[#4A636C]">
-            Hệ thống cần thông tin loài và cân nặng của thú cưng để tính báo giá và thời lượng
+            Hệ thống cần thông tin loài và cân nặng của Boss để tính báo giá và thời lượng
             chăm sóc chính xác.
           </p>
           <Link
             to="/pets"
             className="btn-press mt-6 inline-flex h-11 items-center rounded-xl bg-[var(--color-primary)] px-6 text-sm font-semibold text-white"
           >
-            Thêm thú cưng mới
+            Thêm Boss mới
           </Link>
         </div>
       </div>
@@ -269,7 +269,7 @@ export function BookSpaPage() {
       <div>
         <h1 className="text-2xl font-bold text-[#12303A] sm:text-3xl">Đặt lịch Spa &amp; Chăm sóc</h1>
         <p className="mt-1 text-sm text-[#4A636C]">
-          Chọn thú cưng, ngày hẹn và khung giờ còn trống. Đặt cọc trước 30% qua PayOS (VietQR) để
+          Chọn Boss, ngày hẹn và khung giờ còn trống. Đặt cọc trước 30% qua PayOS (VietQR) để
           giữ chỗ với Groomer.
         </p>
       </div>
@@ -308,7 +308,7 @@ export function BookSpaPage() {
           <section className="rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-xs space-y-4">
             <div className="flex items-center gap-2 border-b border-[#12303A]/10 pb-3">
               <Scissors className="h-5 w-5 text-[var(--color-primary)]" />
-              <h2 className="text-lg font-bold text-[#12303A]">1. Dịch vụ &amp; Thú cưng</h2>
+              <h2 className="text-lg font-bold text-[#12303A]">1. Dịch vụ &amp; Boss</h2>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -338,7 +338,7 @@ export function BookSpaPage() {
                   htmlFor="booking-pet"
                   className="mb-1.5 block text-xs font-bold text-[#12303A]"
                 >
-                  Thú cưng tham gia
+                  Boss tham gia
                 </label>
                 <select
                   id="booking-pet"
@@ -362,14 +362,14 @@ export function BookSpaPage() {
                 className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF7A59]/35 bg-[#FFF0EB] p-4 text-xs font-medium text-[#9A3412]"
               >
                 <span>
-                  Thú cưng <strong>{selectedPet.name}</strong> chưa có cân nặng. Vui lòng cập nhật
+                  Boss <strong>{selectedPet.name}</strong> chưa có cân nặng. Vui lòng cập nhật
                   cân nặng để nhận báo giá và đặt lịch.
                 </span>
                 <Link
                   to={`/pets/${selectedPet.id}`}
                   className="inline-flex h-8 items-center rounded-lg bg-[#9A3412] px-3 text-xs font-semibold text-white"
                 >
-                  Cập nhật hồ sơ thú cưng
+                  Cập nhật hồ sơ Boss
                 </Link>
               </div>
             )}
@@ -427,7 +427,7 @@ export function BookSpaPage() {
 
             {!petHasValidWeight ? (
               <p className="text-xs text-[#4A636C]">
-                Vui lòng chọn thú cưng có cân nặng để xem khung giờ phù hợp.
+                Vui lòng chọn Boss có cân nặng để xem khung giờ phù hợp.
               </p>
             ) : availabilityQuery.isLoading ? (
               <div className="rounded-2xl bg-[var(--color-surface-alt)] p-6 text-center text-xs font-semibold text-[#4A636C]">
@@ -542,15 +542,15 @@ export function BookSpaPage() {
 
             {!petHasValidWeight ? (
               <p className="text-xs text-[#4A636C]">
-                Vui lòng cập nhật cân nặng thú cưng để hệ thống tính báo giá chính xác.
+                Vui lòng cập nhật cân nặng của Boss để hệ thống tính báo giá chính xác.
               </p>
             ) : quoteQuery.isLoading ? (
-              <p className="text-xs text-[#4A636C]">Đang tính báo giá theo cân nặng thú cưng...</p>
+              <p className="text-xs text-[#4A636C]">Đang tính báo giá theo cân nặng Boss...</p>
             ) : quoteQuery.isError ? (
               <div role="alert" className="rounded-xl bg-[#FFF0EB] p-3 text-xs text-[#9A3412]">
                 {getBookingErrorMessage(
                   quoteQuery.error,
-                  'Chưa có bảng giá phù hợp cho loài và cân nặng của thú cưng.',
+                  'Chưa có bảng giá phù hợp cho loài và cân nặng của Boss.',
                 )}
               </div>
             ) : quote ? (

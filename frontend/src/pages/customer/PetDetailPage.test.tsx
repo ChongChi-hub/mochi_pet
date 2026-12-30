@@ -106,7 +106,7 @@ describe('PetDetailPage', () => {
 
     renderPetDetail()
 
-    expect(screen.getByText(/Đang tải hồ sơ thú cưng/i)).toBeTruthy()
+    expect(screen.getByText(/Đang tải hồ sơ Boss/i)).toBeTruthy()
 
     resolvePet(SAMPLE_PET)
 

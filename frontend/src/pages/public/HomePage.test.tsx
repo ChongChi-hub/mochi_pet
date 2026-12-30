@@ -113,7 +113,7 @@ describe('HomePage', () => {
     expect(await screen.findByText('Hạt Royal Canin Poodle')).toBeTruthy()
     expect(await screen.findByText('MOCHI10')).toBeTruthy()
     expect(await screen.findByText('Mochi Pet Cơ sở chính')).toBeTruthy()
-    expect(screen.getByText('Mọi tiện ích cho thú cưng trên một nền tảng')).toBeTruthy()
+    expect(screen.getByText('Mọi tiện ích cho Boss trên một nền tảng')).toBeTruthy()
     expect(screen.getByText('Bản đồ giao hàng & Shipper trực tiếp')).toBeTruthy()
 
     const pageText = container.textContent ?? ''

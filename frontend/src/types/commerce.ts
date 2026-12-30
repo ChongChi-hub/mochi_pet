@@ -24,6 +24,22 @@ export type PaymentType = 'ORDER_FULL' | 'BOOKING_DEPOSIT' | 'BOOKING_BALANCE'
 
 export type PaymentProvider = 'PAYOS' | 'COD' | 'CASH'
 
+export type NameTagType = 'NONE' | 'BOSS' | 'SEN' | 'BOTH'
+
+export const NAME_TAG_PRICING: Record<NameTagType, number> = {
+  NONE: 0,
+  BOSS: 39_000,
+  SEN: 39_000,
+  BOTH: 69_000,
+}
+
+export const NAME_TAG_LABELS: Record<NameTagType, string> = {
+  NONE: 'Không làm thẻ tên',
+  BOSS: 'Thẻ tên cho Boss',
+  SEN: 'Thẻ tên cho Sen',
+  BOTH: 'Combo thẻ tên Boss & Sen',
+}
+
 export const FREE_SHIPPING_THRESHOLD = 500_000
 export const STANDARD_SHIPPING_FEE = 30_000
 
@@ -124,6 +140,9 @@ export interface CheckoutRequest {
   shippingLongitude?: number | null
   voucherCode?: string | null
   shippingVoucherCode?: string | null
+  nameTagType?: NameTagType
+  nameTagBossName?: string | null
+  nameTagSenName?: string | null
 }
 
 export interface ShippingQuoteRequest {
@@ -184,6 +203,10 @@ export interface OrderSummaryResponse {
   memberTier?: MembershipTier | null
   shipperCurrentRoad?: string | null
   refundPending?: boolean
+  nameTagType?: NameTagType
+  nameTagBossName?: string | null
+  nameTagSenName?: string | null
+  nameTagFee?: number
   createdAt: string
 }
 
@@ -256,6 +279,10 @@ export interface OrderDetailResponse {
   memberDiscount?: number
   memberTier?: MembershipTier | null
   shipperCurrentRoad?: string | null
+  nameTagType?: NameTagType
+  nameTagBossName?: string | null
+  nameTagSenName?: string | null
+  nameTagFee?: number
   items: OrderItemResponse[]
   createdAt: string
   updatedAt: string

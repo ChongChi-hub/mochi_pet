@@ -1,5 +1,6 @@
 package com.petcare.order.dto;
 
+import com.petcare.common.domain.NameTagType;
 import com.petcare.common.domain.PaymentMethod;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -30,7 +31,12 @@ public record CheckoutRequest(
         @Size(max = 40, message = "Mã giảm giá không được vượt quá 40 ký tự")
         String voucherCode,
         @Size(max = 40, message = "Mã giảm phí vận chuyển không được vượt quá 40 ký tự")
-        String shippingVoucherCode
+        String shippingVoucherCode,
+        NameTagType nameTagType,
+        @Size(max = 60, message = "Tên Boss khắc thẻ không được vượt quá 60 ký tự")
+        String nameTagBossName,
+        @Size(max = 60, message = "Tên Sen khắc thẻ không được vượt quá 60 ký tự")
+        String nameTagSenName
 ) {
     public CheckoutRequest(
             Long addressId,
@@ -40,7 +46,7 @@ public record CheckoutRequest(
             PaymentMethod paymentMethod,
             String note
     ) {
-        this(addressId, receiverName, receiverPhone, shippingAddress, paymentMethod, note, null, null, null, null);
+        this(addressId, receiverName, receiverPhone, shippingAddress, paymentMethod, note, null, null, null, null, null, null, null);
     }
 
     public CheckoutRequest(
@@ -64,6 +70,38 @@ public record CheckoutRequest(
                 shippingLatitude,
                 shippingLongitude,
                 voucherCode,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
+    public CheckoutRequest(
+            Long addressId,
+            String receiverName,
+            String receiverPhone,
+            String shippingAddress,
+            PaymentMethod paymentMethod,
+            String note,
+            Double shippingLatitude,
+            Double shippingLongitude,
+            String voucherCode,
+            String shippingVoucherCode
+    ) {
+        this(
+                addressId,
+                receiverName,
+                receiverPhone,
+                shippingAddress,
+                paymentMethod,
+                note,
+                shippingLatitude,
+                shippingLongitude,
+                voucherCode,
+                shippingVoucherCode,
+                null,
+                null,
                 null
         );
     }

@@ -52,7 +52,7 @@ export function BookingsPage() {
         <div>
           <h1 className="text-2xl font-bold text-[#12303A] sm:text-3xl">Lịch Spa của tôi</h1>
           <p className="mt-1 text-sm text-[#4A636C]">
-            Theo dõi lịch hẹn chăm sóc thú cưng, thanh toán cọc 30% và đổi lịch trực tuyến.
+            Theo dõi lịch hẹn chăm sóc Boss của Sen, thanh toán cọc 30% và đổi lịch trực tuyến.
           </p>
         </div>
 

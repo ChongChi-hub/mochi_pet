@@ -6,6 +6,7 @@ import com.petcare.common.domain.PaymentMethod;
 import com.petcare.common.domain.OrderChannel;
 import com.petcare.branch.domain.StoreBranch;
 import com.petcare.common.domain.MembershipTier;
+import com.petcare.common.domain.NameTagType;
 import com.petcare.voucher.domain.Voucher;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -155,6 +156,19 @@ public class Order {
     @Column(name = "created_by_staff_id")
     private Long createdByStaffId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "name_tag_type", nullable = false, length = 20)
+    private NameTagType nameTagType = NameTagType.NONE;
+
+    @Column(name = "name_tag_boss_name", length = 60)
+    private String nameTagBossName;
+
+    @Column(name = "name_tag_sen_name", length = 60)
+    private String nameTagSenName;
+
+    @Column(name = "name_tag_fee", nullable = false)
+    private Long nameTagFee = 0L;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -172,6 +186,12 @@ public class Order {
         }
         if (memberDiscount == null) {
             memberDiscount = 0L;
+        }
+        if (nameTagType == null) {
+            nameTagType = NameTagType.NONE;
+        }
+        if (nameTagFee == null) {
+            nameTagFee = 0L;
         }
         if (deliveryAttemptCount == null) {
             deliveryAttemptCount = 0;
@@ -498,6 +518,38 @@ public class Order {
 
     public void setCreatedByStaffId(Long createdByStaffId) {
         this.createdByStaffId = createdByStaffId;
+    }
+
+    public NameTagType getNameTagType() {
+        return nameTagType != null ? nameTagType : NameTagType.NONE;
+    }
+
+    public void setNameTagType(NameTagType nameTagType) {
+        this.nameTagType = nameTagType != null ? nameTagType : NameTagType.NONE;
+    }
+
+    public String getNameTagBossName() {
+        return nameTagBossName;
+    }
+
+    public void setNameTagBossName(String nameTagBossName) {
+        this.nameTagBossName = nameTagBossName;
+    }
+
+    public String getNameTagSenName() {
+        return nameTagSenName;
+    }
+
+    public void setNameTagSenName(String nameTagSenName) {
+        this.nameTagSenName = nameTagSenName;
+    }
+
+    public Long getNameTagFee() {
+        return nameTagFee != null ? nameTagFee : 0L;
+    }
+
+    public void setNameTagFee(Long nameTagFee) {
+        this.nameTagFee = nameTagFee != null ? Math.max(0L, nameTagFee) : 0L;
     }
 
     public Instant getCreatedAt() {

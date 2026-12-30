@@ -73,14 +73,14 @@ interface FeaturePillar {
 
 const ECOSYSTEM_PILLARS: ReadonlyArray<FeaturePillar> = [
   {
-    title: 'Hồ sơ thú cưng & Nhắc lịch tiêm',
+    title: 'Hồ sơ Boss & Nhắc lịch tiêm',
     badge: 'Theo dõi sức khỏe',
     description:
       'Lưu giữ cân nặng, giống loài, thẻ dị ứng thực phẩm và lịch sử tiêm phòng, tẩy giun với nhắc hẹn tự động.',
     icon: PawPrint,
     accentClass: 'bg-[var(--color-surface)] text-[var(--color-primary)]',
     to: '/pets',
-    ctaLabel: 'Quản lý thú cưng',
+    ctaLabel: 'Quản lý hồ sơ Boss',
     customerOnly: true,
   },
   {
@@ -140,9 +140,9 @@ const ECOSYSTEM_PILLARS: ReadonlyArray<FeaturePillar> = [
 const CARE_JOURNEY_STEPS = [
   {
     step: '01',
-    title: 'Tạo hồ sơ thú cưng',
+    title: 'Tạo hồ sơ Boss',
     detail:
-      'Nhập giống loài, cân nặng và các thành phần bé dễ dị ứng để hệ thống gợi ý chế độ chăm sóc phù hợp nhất.',
+      'Nhập giống loài, cân nặng và các thành phần Boss dễ dị ứng để hệ thống gợi ý chế độ chăm sóc phù hợp nhất.',
     imageBase: '/images/photo-f68608952',
     alt: 'Mèo mướp mắt xanh đang thư giãn',
   },
@@ -342,9 +342,9 @@ export function HomePage() {
   }, [featuredProductsQuery.data?.items, speciesFilter])
 
   useDocumentMeta({
-    title: 'Mochi Pet — Cửa hàng & Spa Thú Cưng',
+    title: 'Mochi Pet — Cửa hàng & Spa cho Boss và Sen',
     description:
-      'Mochi Pet: Mua sắm sản phẩm dinh dưỡng chọn lọc theo dị ứng, đặt lịch Spa chống trùng giờ và theo dõi lộ trình chăm sóc thú cưng trực tuyến.',
+      'Mochi Pet: Mua sắm sản phẩm dinh dưỡng chọn lọc theo dị ứng, đặt lịch Spa chống trùng giờ và theo dõi lộ trình chăm sóc Boss trực tuyến.',
     robots: 'index, follow',
     canonicalPath: '/',
     jsonLd: homeJsonLd,
@@ -625,7 +625,7 @@ export function HomePage() {
             <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
               <div
                 role="tablist"
-                aria-label="Lọc nhanh sản phẩm theo thú cưng"
+                aria-label="Lọc nhanh sản phẩm cho Boss"
                 className="relative grid grid-cols-3 rounded-full border border-[#7C3A1D]/15 bg-white p-1"
               >
                 <span
@@ -717,7 +717,7 @@ export function HomePage() {
               <div className="mt-8 rounded-3xl border border-dashed border-[#12303A]/20 bg-white p-10 text-center text-sm text-[#4A636C]">
                 {speciesFilter === 'ALL'
                   ? 'Chưa có sản phẩm nào được mở bán trên cửa hàng.'
-                  : 'Chưa có sản phẩm nổi bật cho nhóm thú cưng này. Bạn có thể bấm "Xem tất cả sản phẩm" để khám phá thêm.'}
+                  : 'Chưa có sản phẩm nổi bật cho nhóm Boss này. Sen có thể bấm "Xem tất cả sản phẩm" để khám phá thêm.'}
               </div>
             )}
 
@@ -869,7 +869,7 @@ export function HomePage() {
                   Coupon ưu đãi đang mở ({activeVouchers.length} mã)
                 </p>
                 <p className="text-xs text-[#4A636C]">
-                  Chọn dùng ngay khi thanh toán đơn hàng cho bé yêu.
+                  Chọn dùng ngay khi thanh toán đơn hàng cho Boss.
                 </p>
               </div>
             </div>
@@ -929,10 +929,10 @@ export function HomePage() {
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
               <h2 className="text-2xl font-bold text-[#12303A] sm:text-4xl">
-                Mọi tiện ích cho thú cưng trên một nền tảng
+                Mọi tiện ích cho Boss trên một nền tảng
               </h2>
               <p className="mt-2 max-w-2xl text-base text-[#46616A]">
-                Từ bữa ăn hằng ngày phù hợp thể trạng, lịch Spa thư giãn đến giao hàng theo dõi trực tiếp — tất cả đều sẵn sàng phục vụ bạn và bé yêu.
+                Từ bữa ăn hằng ngày phù hợp thể trạng, lịch Spa thư giãn đến giao hàng theo dõi trực tiếp — tất cả đều sẵn sàng phục vụ Sen và Boss.
               </p>
             </div>
 
@@ -957,7 +957,7 @@ export function HomePage() {
                 className="btn-press inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 text-sm font-semibold text-white"
               >
                 <span>
-                  {liveUser?.role === 'CUSTOMER' ? 'Mở hồ sơ thú cưng' : 'Trang tài khoản'}
+                  {liveUser?.role === 'CUSTOMER' ? 'Mở hồ sơ Boss' : 'Trang tài khoản'}
                 </span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
@@ -1014,7 +1014,7 @@ export function HomePage() {
           <div>
             <div className="max-w-2xl">
               <h2 className="text-2xl font-bold text-[#12303A] sm:text-3xl">
-                Chăm sóc bé yêu chuẩn Spa ngay tại nhà
+                Chăm sóc Boss chuẩn Spa ngay tại nhà
               </h2>
             </div>
 
@@ -1194,7 +1194,7 @@ export function HomePage() {
                 </picture>
               </div>
               <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#6B4E3D]">
-                Cửa hàng dinh dưỡng chọn lọc theo hồ sơ dị ứng, phụ kiện và dịch vụ Spa – Grooming tận tâm dành riêng cho thú cưng mỗi ngày.
+                Cửa hàng dinh dưỡng chọn lọc theo hồ sơ dị ứng, phụ kiện và dịch vụ Spa – Grooming tận tâm dành riêng cho Boss mỗi ngày.
               </p>
             </div>
 
@@ -1216,7 +1216,7 @@ export function HomePage() {
                     <>
                       <p>
                         <Link to="/pets" className="hover:text-[var(--color-primary)]">
-                          Thú cưng của tôi
+                          Boss của tôi
                         </Link>
                       </p>
                       <p>
@@ -1281,7 +1281,7 @@ export function HomePage() {
           </div>
 
           <div className="mt-10 border-t border-[#7C3A1D]/12 pt-6 text-xs text-[#6B4E3D]">
-            © 2026 Mochi Pet. Chăm sóc thú cưng an toàn &amp; tận tâm.
+            © 2026 Mochi Pet. Chăm sóc Boss an toàn &amp; tận tâm cho mọi Sen.
           </div>
         </div>
       </footer>

@@ -219,7 +219,7 @@ export function AdminBookingsPage() {
               )}
             </div>
             <p className="text-sm text-[#4A636C]">
-              Check-in khách hàng, thu nốt 70% tại quầy và điều phối lịch hẹn ({currentUser?.role})
+              Check-in cho Sen &amp; Boss, thu nốt 70% tại quầy và điều phối lịch hẹn ({currentUser?.role})
             </p>
           </div>
         </div>
@@ -277,7 +277,7 @@ export function AdminBookingsPage() {
               setSearchText(e.target.value)
               setPage(0)
             }}
-            placeholder="Tìm theo mã lịch, tên khách hàng hoặc thú cưng..."
+            placeholder="Tìm theo mã lịch, tên Sen hoặc tên Boss..."
             className="h-10 w-full rounded-xl border border-[#12303A]/15 pr-3 pl-9 text-sm"
           />
         </div>
@@ -333,7 +333,7 @@ export function AdminBookingsPage() {
       {bookings.some((bk) => bk.refundPending) && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#FCA5A5]/60 bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#991B1B]">
           <span className="font-semibold">
-            Các lịch hẹn tô nền đỏ nhạt là giao dịch cần hoàn tiền cọc cho khách hàng.
+            Các lịch hẹn tô nền đỏ nhạt là giao dịch cần hoàn tiền cọc cho Sen.
           </span>
           <span className="rounded-full bg-[#FEE2E2] px-2.5 py-0.5 font-bold text-[#B91C1C]">
             {bookings.filter((bk) => bk.refundPending).length} lịch hẹn cần hoàn tiền cọc
@@ -450,7 +450,7 @@ export function AdminBookingsPage() {
                 <div className="rounded-2xl border border-[#12303A]/10 bg-white p-4 space-y-1.5 text-xs">
                   <div className="flex items-center gap-1.5 font-bold text-[#12303A]">
                     <UserCheck className="h-4 w-4 text-[var(--color-primary)]" />
-                    <span>Khách hàng &amp; Lịch hẹn</span>
+                    <span>Sen &amp; Lịch hẹn</span>
                   </div>
                   <p className="font-bold text-[#12303A]">{detail.customerName}</p>
                   <p className="text-[#4A636C]">

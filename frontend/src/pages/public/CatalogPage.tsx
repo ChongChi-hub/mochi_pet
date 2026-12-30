@@ -56,9 +56,9 @@ export function CatalogPage() {
   const { isWishlisted, toggleWishlist } = useWishlist()
 
   useDocumentMeta({
-    title: 'Cửa hàng sản phẩm thú cưng — Mochi Pet',
+    title: 'Cửa hàng sản phẩm cho Boss — Mochi Pet',
     description:
-      'Khám phá thức ăn, pate, sữa tắm và phụ kiện chính hãng với bộ lọc loại trừ thành phần dị ứng theo hồ sơ thú cưng tại Mochi Pet.',
+      'Khám phá thức ăn, pate, sữa tắm và phụ kiện chính hãng với bộ lọc loại trừ thành phần dị ứng theo hồ sơ Boss tại Mochi Pet.',
     robots: 'index, follow',
     canonicalPath: '/products',
   })
@@ -193,10 +193,10 @@ export function CatalogPage() {
                 Cửa hàng chính hãng Mochi Pet
               </span>
               <h1 className="mt-3 text-3xl font-bold text-[#12303A] sm:text-4xl">
-                Cửa hàng dinh dưỡng &amp; phụ kiện thú cưng
+                Cửa hàng dinh dưỡng &amp; phụ kiện cho Boss
               </h1>
               <p className="mt-2 max-w-2xl text-sm text-[#4A636C] sm:text-base">
-                Khám phá thực phẩm, sữa tắm và phụ kiện chính hãng với bộ lọc loại trừ thành phần dị ứng theo hồ sơ thú cưng.
+                Khám phá thực phẩm, sữa tắm và phụ kiện chính hãng với bộ lọc loại trừ thành phần dị ứng theo hồ sơ Boss.
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs font-semibold text-[#4A636C]">
@@ -218,10 +218,10 @@ export function CatalogPage() {
                 </span>
                 <div>
                   <h2 className="text-base font-bold text-[#12303A]">
-                    Lọc nhanh an toàn theo thú cưng của bạn
+                    Lọc nhanh an toàn theo hồ sơ Boss của Sen
                   </h2>
                   <p className="text-xs text-[#4A636C]">
-                    Chọn bé cưng để tự động loại trừ các sản phẩm chứa thành phần bé bị dị ứng.
+                    Chọn Boss để tự động loại trừ các sản phẩm chứa thành phần Boss bị dị ứng.
                   </p>
                 </div>
               </div>
@@ -229,23 +229,23 @@ export function CatalogPage() {
                 to="/pets"
                 className="text-xs font-semibold text-[var(--color-primary)] underline underline-offset-4"
               >
-                Quản lý hồ sơ thú cưng
+                Quản lý hồ sơ Boss
               </Link>
             </div>
 
             {petsQuery.isLoading && (
-              <p className="mt-3 text-xs text-[#4A636C]">Đang tải hồ sơ thú cưng...</p>
+              <p className="mt-3 text-xs text-[#4A636C]">Đang tải hồ sơ Boss...</p>
             )}
 
             {petsQuery.isError && (
               <p role="alert" className="mt-3 text-xs font-medium text-[#9A3412]">
-                Không thể tải hồ sơ thú cưng lúc này. Bạn vẫn có thể lọc dị ứng thủ công bên dưới.
+                Không thể tải hồ sơ Boss lúc này. Sen vẫn có thể lọc dị ứng thủ công bên dưới.
               </p>
             )}
 
             {!petsQuery.isLoading && !petsQuery.isError && pets.length === 0 && (
               <p className="mt-3 text-xs text-[#4A636C]">
-                Bạn chưa thêm hồ sơ thú cưng nào. Thêm bé cưng để dùng tính năng lọc dị ứng một chạm.
+                Sen chưa thêm hồ sơ Boss nào. Thêm Boss để dùng tính năng lọc dị ứng một chạm.
               </p>
             )}
 
@@ -368,7 +368,7 @@ export function CatalogPage() {
                 htmlFor="catalog-species"
                 className="mb-1.5 block text-xs font-bold text-[#12303A]"
               >
-                Loài thú cưng
+                Loài Boss
               </label>
               <select
                 id="catalog-species"

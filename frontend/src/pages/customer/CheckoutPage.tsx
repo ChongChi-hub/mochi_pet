@@ -26,8 +26,11 @@ import { formatVnd } from '../../types/catalog'
 import {
   calculateShippingFee,
   getCommerceErrorMessage,
+  NAME_TAG_LABELS,
+  NAME_TAG_PRICING,
   PAYMENT_METHOD_LABELS,
   type CheckoutRequest,
+  type NameTagType,
   type PaymentMethod,
 } from '../../types/commerce'
 import type { VoucherPreviewResponse, VoucherResponse } from '../../types/voucher'
@@ -75,6 +78,9 @@ export function CheckoutPage() {
   const [appliedShippingVoucher, setAppliedShippingVoucher] =
     useState<VoucherPreviewResponse | null>(null)
   const [shippingVoucherError, setShippingVoucherError] = useState<string | null>(null)
+  const [nameTagType, setNameTagType] = useState<NameTagType>('NONE')
+  const [nameTagBossName, setNameTagBossName] = useState('')
+  const [nameTagSenName, setNameTagSenName] = useState('')
   const [checkoutOsrmCoords, setCheckoutOsrmCoords] = useState<[number, number][] | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [redirecting, setRedirecting] = useState(false)
@@ -329,7 +335,9 @@ export function CheckoutPage() {
   const discount = appliedVoucher?.discountAmount ?? 0
   const shippingDiscount = Math.min(shippingFee, appliedShippingVoucher?.discountAmount ?? 0)
   const effectiveShippingFee = Math.max(0, shippingFee - shippingDiscount)
-  const total = Math.max(0, cart.subtotal - memberDiscount - discount) + effectiveShippingFee
+  const nameTagFee = NAME_TAG_PRICING[nameTagType]
+  const total =
+    Math.max(0, cart.subtotal - memberDiscount - discount) + effectiveShippingFee + nameTagFee
 
   const activeBranches = branchesQuery.data ?? []
   const mapMarkers: LeafletMapMarker[] = [
@@ -450,6 +458,31 @@ export function CheckoutPage() {
       ...(appliedShippingVoucher ? { shippingVoucherCode: appliedShippingVoucher.code } : {}),
     }
 
+    if ((nameTagType === 'BOSS' || nameTagType === 'BOTH') && !nameTagBossName.trim()) {
+      setSubmitError('Vui lòng nhập tên Boss muốn làm thẻ tên.')
+      return
+    }
+    if ((nameTagType === 'SEN' || nameTagType === 'BOTH') && !nameTagSenName.trim()) {
+      setSubmitError('Vui lòng nhập tên Sen muốn làm thẻ tên.')
+      return
+    }
+
+    const nameTagExtras: Pick<
+      CheckoutRequest,
+      'nameTagType' | 'nameTagBossName' | 'nameTagSenName'
+    > =
+      nameTagType !== 'NONE'
+        ? {
+            nameTagType,
+            ...(nameTagType === 'BOSS' || nameTagType === 'BOTH'
+              ? { nameTagBossName: nameTagBossName.trim() }
+              : {}),
+            ...(nameTagType === 'SEN' || nameTagType === 'BOTH'
+              ? { nameTagSenName: nameTagSenName.trim() }
+              : {}),
+          }
+        : {}
+
     if (addressMode === 'saved' && selectedAddressId !== null) {
       checkoutMutation.mutate({
         addressId: selectedAddressId,
@@ -457,6 +490,7 @@ export function CheckoutPage() {
         note: trimmedNote,
         ...coordExtras,
         ...voucherExtras,
+        ...nameTagExtras,
       })
       return
     }
@@ -474,6 +508,7 @@ export function CheckoutPage() {
       note: trimmedNote,
       ...coordExtras,
       ...voucherExtras,
+      ...nameTagExtras,
     })
   }
 
@@ -1022,6 +1057,100 @@ export function CheckoutPage() {
             </div>
           </section>
 
+          {/* Name Tag Service for Boss / Sen */}
+          <section className="rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-xs space-y-4">
+            <div className="flex items-center justify-between gap-2 border-b border-[#12303A]/10 pb-3">
+              <div className="flex items-center gap-2">
+                <Tag className="h-5 w-5 text-[var(--color-primary)]" />
+                <h2 className="text-lg font-bold text-[#12303A]">
+                  Dịch vụ làm thẻ tên khắc laser (Boss / Sen)
+                </h2>
+              </div>
+              <span className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--color-primary)]">
+                Tùy chọn thêm
+              </span>
+            </div>
+
+            <p className="text-xs text-[#4A636C]">
+              Khắc tên riêng bằng laser lên thẻ inox 304 chống gỉ cho Boss hoặc thẻ móc khóa đôi cho Sen.
+            </p>
+
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {(['NONE', 'BOSS', 'SEN', 'BOTH'] as NameTagType[]).map((option) => {
+                const selected = nameTagType === option
+                const fee = NAME_TAG_PRICING[option]
+                return (
+                  <label
+                    key={option}
+                    className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3.5 text-xs transition-colors ${
+                      selected
+                        ? 'border-[var(--color-primary)] bg-[var(--color-surface-alt)]'
+                        : 'border-[#12303A]/12 bg-white hover:bg-[#FAFCFC]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <input
+                        type="radio"
+                        name="name-tag-type"
+                        value={option}
+                        checked={selected}
+                        onChange={() => setNameTagType(option)}
+                        className="h-4 w-4 accent-[var(--color-primary)]"
+                      />
+                      <span className="font-bold text-[#12303A]">{NAME_TAG_LABELS[option]}</span>
+                    </span>
+                    <span className="font-bold text-[var(--color-primary)]">
+                      {fee === 0 ? '0đ' : `+${formatVnd(fee)}`}
+                    </span>
+                  </label>
+                )
+              })}
+            </div>
+
+            {nameTagType !== 'NONE' && (
+              <div className="grid gap-4 rounded-2xl border border-[var(--color-primary)]/20 bg-[var(--color-surface)]/50 p-4 sm:grid-cols-2">
+                {(nameTagType === 'BOSS' || nameTagType === 'BOTH') && (
+                  <div className={nameTagType === 'BOSS' ? 'sm:col-span-2' : ''}>
+                    <label
+                      htmlFor="checkout-nametag-boss"
+                      className="mb-1.5 block text-xs font-bold text-[#12303A]"
+                    >
+                      Tên Boss muốn làm thẻ
+                    </label>
+                    <input
+                      id="checkout-nametag-boss"
+                      type="text"
+                      maxLength={60}
+                      value={nameTagBossName}
+                      onChange={(e) => setNameTagBossName(e.target.value)}
+                      placeholder="VD: Mochi, Bơ, Lu..."
+                      className="h-10 w-full rounded-xl border border-[#12303A]/18 bg-white px-3 text-sm"
+                    />
+                  </div>
+                )}
+                {(nameTagType === 'SEN' || nameTagType === 'BOTH') && (
+                  <div className={nameTagType === 'SEN' ? 'sm:col-span-2' : ''}>
+                    <label
+                      htmlFor="checkout-nametag-sen"
+                      className="mb-1.5 block text-xs font-bold text-[#12303A]"
+                    >
+                      Tên Sen muốn làm thẻ
+                    </label>
+                    <input
+                      id="checkout-nametag-sen"
+                      type="text"
+                      maxLength={60}
+                      value={nameTagSenName}
+                      onChange={(e) => setNameTagSenName(e.target.value)}
+                      placeholder="VD: Sen Minh, Gia đình Mochi..."
+                      className="h-10 w-full rounded-xl border border-[#12303A]/18 bg-white px-3 text-sm"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
           {/* Payment Method */}
           <section className="rounded-3xl border border-[#12303A]/10 bg-white p-6 shadow-xs space-y-4">
             <div className="flex items-center gap-2 border-b border-[#12303A]/10 pb-3">
@@ -1109,6 +1238,22 @@ export function CheckoutPage() {
                   {shippingFee === 0 ? 'Miễn phí' : formatVnd(shippingFee)}
                 </span>
               </div>
+              {nameTagFee > 0 && (
+                <div className="space-y-0.5 text-[#12303A]">
+                  <div className="flex justify-between">
+                    <span>{NAME_TAG_LABELS[nameTagType]}</span>
+                    <span className="font-semibold">+{formatVnd(nameTagFee)}</span>
+                  </div>
+                  <p className="text-[11px] text-[#4A636C]">
+                    {[
+                      nameTagBossName.trim() ? `Boss: ${nameTagBossName.trim()}` : null,
+                      nameTagSenName.trim() ? `Sen: ${nameTagSenName.trim()}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'Nhập tên khắc thẻ ở mục bên trái'}
+                  </p>
+                </div>
+              )}
               {memberDiscount > 0 && (
                 <div className="flex justify-between text-[#0B6B6A]">
                   <span>

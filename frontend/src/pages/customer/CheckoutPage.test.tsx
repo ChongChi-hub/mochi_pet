@@ -495,4 +495,46 @@ describe('CheckoutPage & PayosReturnPage', () => {
       })
     })
   })
+
+  it('supports adding custom Boss & Sen name tag engraving service during checkout', async () => {
+    setCustomerAuth()
+    vi.spyOn(cartApi, 'getCart').mockResolvedValueOnce(SAMPLE_CART_UNDER_500K)
+    vi.spyOn(userApi, 'listAddresses').mockResolvedValueOnce(SAMPLE_ADDRESSES)
+    const checkoutSpy = vi.spyOn(orderApi, 'checkout').mockResolvedValueOnce({
+      ...SAMPLE_ORDER_DETAIL,
+      nameTagType: 'BOTH',
+      nameTagBossName: 'Mochi',
+      nameTagSenName: 'Minh Trí',
+      nameTagFee: 69000,
+      total: 379000,
+    })
+
+    renderCheckout()
+
+    expect(await screen.findByText('310.000 ₫')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('radio', { name: /Combo thẻ tên Boss & Sen/i }))
+
+    fireEvent.change(screen.getByLabelText(/Tên Boss muốn làm thẻ/i), {
+      target: { value: 'Mochi' },
+    })
+    fireEvent.change(screen.getByLabelText(/Tên Sen muốn làm thẻ/i), {
+      target: { value: 'Minh Trí' },
+    })
+
+    expect(await screen.findByText('379.000 ₫')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Đặt hàng/i }))
+
+    await waitFor(() => {
+      expect(checkoutSpy).toHaveBeenCalledWith({
+        addressId: 51,
+        paymentMethod: 'COD',
+        note: undefined,
+        nameTagType: 'BOTH',
+        nameTagBossName: 'Mochi',
+        nameTagSenName: 'Minh Trí',
+      })
+    })
+  })
 })

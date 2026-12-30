@@ -105,9 +105,9 @@ export function CartPage() {
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-surface)] text-[var(--color-primary)]">
             <ShoppingCart className="h-8 w-8" />
           </div>
-          <h1 className="mt-4 text-2xl font-bold text-[#12303A]">Giỏ hàng của bạn đang trống</h1>
+          <h1 className="mt-4 text-2xl font-bold text-[#12303A]">Giỏ hàng của Sen đang trống</h1>
           <p className="mt-2 text-sm text-[#4A636C]">
-            Hãy chọn thức ăn, phụ kiện hoặc đồ dùng chăm sóc phù hợp cho bé thú cưng của bạn nhé.
+            Sen hãy chọn thức ăn, phụ kiện hoặc đồ dùng chăm sóc phù hợp cho Boss nhé.
           </p>
           <Link
             to="/products"

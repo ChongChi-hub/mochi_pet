@@ -25,7 +25,7 @@ export function WishlistPage() {
 
   useDocumentMeta({
     title: 'Sản phẩm yêu thích (Wishlist) — Mochi Pet',
-    description: 'Danh sách các sản phẩm dinh dưỡng, phụ kiện và chăm sóc thú cưng bạn đã lưu tại Mochi Pet.',
+    description: 'Danh sách các sản phẩm dinh dưỡng, phụ kiện và chăm sóc Boss mà Sen đã lưu tại Mochi Pet.',
     robots: 'noindex, follow',
     canonicalPath: '/wishlist',
   })

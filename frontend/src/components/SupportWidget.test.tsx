@@ -139,12 +139,12 @@ describe('SupportWidget', () => {
 
   it('does not render for unauthenticated or non-CUSTOMER roles', () => {
     renderWidget()
-    expect(screen.queryByRole('button', { name: 'Hỗ trợ khách hàng CSKH' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Hỗ trợ Sen (CSKH)' })).toBeNull()
 
     act(() => {
       setCustomerAuth('ADMIN')
     })
-    expect(screen.queryByRole('button', { name: 'Hỗ trợ khách hàng CSKH' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Hỗ trợ Sen (CSKH)' })).toBeNull()
   })
 
   it('renders unread badge for CUSTOMER, opens panel, creates ticket, and subscribes to STOMP queues', async () => {
@@ -188,7 +188,7 @@ describe('SupportWidget', () => {
 
     expect((await screen.findByTestId('support-unread-badge')).textContent).toBe('2')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hỗ trợ khách hàng CSKH' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hỗ trợ Sen (CSKH)' }))
     expect(await screen.findByText('SUP-20261223-XYZ99999')).toBeTruthy()
 
     // Open new ticket form
@@ -247,7 +247,7 @@ describe('SupportWidget', () => {
 
     renderWidget()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hỗ trợ khách hàng CSKH' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hỗ trợ Sen (CSKH)' }))
     fireEvent.click(await screen.findByText('Tư vấn chọn hạt cho mèo con'))
     await waitFor(() => {
       expect(getTicketSpy).toHaveBeenCalledWith(21)

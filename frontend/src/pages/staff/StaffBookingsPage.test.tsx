@@ -196,7 +196,7 @@ describe('StaffBookingsPage', () => {
 
     expect(await screen.findByText('BK-20261220-STF1')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: /Hồ sơ thú cưng/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Hồ sơ Boss/i }))
     await waitFor(() => {
       expect(getPetSpy).toHaveBeenCalledWith(21)
     })

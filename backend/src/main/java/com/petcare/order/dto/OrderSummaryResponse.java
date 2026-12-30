@@ -7,6 +7,7 @@ import com.petcare.common.domain.OrderPaymentStatus;
 import com.petcare.common.domain.OrderStatus;
 import com.petcare.common.domain.PaymentMethod;
 import com.petcare.common.domain.MembershipTier;
+import com.petcare.common.domain.NameTagType;
 import java.time.Instant;
 
 /**
@@ -44,7 +45,11 @@ public record OrderSummaryResponse(
         long memberDiscount,
         MembershipTier memberTier,
         String shipperCurrentRoad,
-        boolean refundPending
+        boolean refundPending,
+        NameTagType nameTagType,
+        String nameTagBossName,
+        String nameTagSenName,
+        long nameTagFee
 ) {
     public OrderSummaryResponse(
             Long id,
@@ -90,7 +95,11 @@ public record OrderSummaryResponse(
                 0L,
                 null,
                 null,
-                false
+                false,
+                NameTagType.NONE,
+                null,
+                null,
+                0L
         );
     }
 
@@ -141,7 +150,11 @@ public record OrderSummaryResponse(
                 0L,
                 null,
                 null,
-                false
+                false,
+                NameTagType.NONE,
+                null,
+                null,
+                0L
         );
     }
 
@@ -195,7 +208,11 @@ public record OrderSummaryResponse(
                 0L,
                 null,
                 null,
-                false
+                false,
+                NameTagType.NONE,
+                null,
+                null,
+                0L
         );
     }
 
@@ -237,7 +254,11 @@ public record OrderSummaryResponse(
                 order.getMemberDiscount(),
                 order.getMemberTier(),
                 order.getShipperCurrentRoad(),
-                refundPending
+                refundPending,
+                order.getNameTagType(),
+                order.getNameTagBossName(),
+                order.getNameTagSenName(),
+                order.getNameTagFee()
         );
     }
 }

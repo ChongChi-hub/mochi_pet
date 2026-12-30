@@ -52,7 +52,7 @@ const QUICK_PROMPTS_GUEST = [
 ]
 
 const QUICK_PROMPTS_CUSTOMER = [
-  'Gợi ý đồ ăn phù hợp cho thú cưng của tôi',
+  'Gợi ý đồ ăn phù hợp cho Boss của Sen',
   'Hôm nay có groomer nào còn lịch trống?',
   'Kiểm tra đơn hàng & lịch Spa gần đây',
 ]

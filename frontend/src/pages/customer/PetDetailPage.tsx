@@ -159,7 +159,7 @@ export function PetDetailPage() {
       queryClient.setQueryData(['pets', petId], updatedPet)
       queryClient.invalidateQueries({ queryKey: ['pets'] })
       setAvatarErr(null)
-      setAvatarMsg('Đã cập nhật ảnh đại diện cho thú cưng.')
+      setAvatarMsg('Đã cập nhật ảnh đại diện cho Boss.')
     },
     onError: (err) => {
       setAvatarMsg(null)
@@ -312,14 +312,14 @@ export function PetDetailPage() {
           role="alert"
           className="rounded-2xl border border-[#FF7A59]/35 bg-[#FFF2EE] p-6 text-sm font-medium text-[#9D2E14]"
         >
-          Mã hồ sơ thú cưng không hợp lệ.
+          Mã hồ sơ Boss không hợp lệ.
         </div>
         <Link
           to="/pets"
           className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-primary)] hover:underline"
         >
           <ArrowLeft className="h-4 w-4" />
-          Quay lại danh sách thú cưng
+          Quay lại danh sách Boss
         </Link>
       </div>
     )
@@ -332,7 +332,7 @@ export function PetDetailPage() {
           role="status"
           className="rounded-3xl border border-[#12303A]/10 bg-white p-10 text-center text-sm font-medium text-[#4A636C]"
         >
-          Đang tải hồ sơ thú cưng...
+          Đang tải hồ sơ Boss...
         </div>
       </div>
     )
@@ -346,13 +346,13 @@ export function PetDetailPage() {
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-primary)] hover:underline"
         >
           <ArrowLeft className="h-4 w-4" />
-          Quay lại danh sách thú cưng
+          Quay lại danh sách Boss
         </Link>
         <div
           role="alert"
           className="mt-4 rounded-2xl border border-[#FF7A59]/35 bg-[#FFF2EE] p-6 text-sm font-medium text-[#9D2E14]"
         >
-          {getApiErrorMessage(petQuery.error, 'Không thể tải thông tin thú cưng.')}
+          {getApiErrorMessage(petQuery.error, 'Không thể tải thông tin Boss.')}
         </div>
       </div>
     )

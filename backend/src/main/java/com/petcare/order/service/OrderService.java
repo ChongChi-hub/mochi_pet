@@ -11,6 +11,7 @@ import com.petcare.catalog.repository.InventoryMovementRepository;
 import com.petcare.catalog.repository.ProductVariantRepository;
 import com.petcare.common.domain.MembershipSourceType;
 import com.petcare.common.domain.MembershipTier;
+import com.petcare.common.domain.NameTagType;
 import com.petcare.common.domain.NotificationType;
 import com.petcare.common.domain.OrderChannel;
 import com.petcare.common.domain.OrderPaymentStatus;
@@ -302,9 +303,32 @@ public class OrderService {
         long voucherDiscount = orderVoucherClaim != null ? orderVoucherClaim.discountAmount() : 0L;
         long shippingDiscount = shippingVoucherClaim != null ? shippingVoucherClaim.discountAmount() : 0L;
         long effectiveShippingFee = Math.max(0L, shippingFee - shippingDiscount);
+
+        NameTagType nameTagType = request.nameTagType() != null ? request.nameTagType() : NameTagType.NONE;
+        String nameTagBossName = InputValidationSupport.normalizeOptionalText(request.nameTagBossName());
+        String nameTagSenName = InputValidationSupport.normalizeOptionalText(request.nameTagSenName());
+        if ((nameTagType == NameTagType.BOSS || nameTagType == NameTagType.BOTH) && nameTagBossName == null) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Vui lòng nhập tên Boss muốn làm thẻ tên");
+        }
+        if ((nameTagType == NameTagType.SEN || nameTagType == NameTagType.BOTH) && nameTagSenName == null) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Vui lòng nhập tên Sen muốn làm thẻ tên");
+        }
+        if (nameTagType == NameTagType.NONE) {
+            nameTagBossName = null;
+            nameTagSenName = null;
+        } else if (nameTagType == NameTagType.BOSS) {
+            nameTagSenName = null;
+        } else if (nameTagType == NameTagType.SEN) {
+            nameTagBossName = null;
+        }
+        long nameTagFee = nameTagType.feeVnd();
+
         long total = Math.addExact(
-                Math.max(0L, subtotal - memberDiscount - voucherDiscount),
-                effectiveShippingFee
+                Math.addExact(
+                        Math.max(0L, subtotal - memberDiscount - voucherDiscount),
+                        effectiveShippingFee
+                ),
+                nameTagFee
         );
 
         Order order = new Order();
@@ -319,6 +343,10 @@ public class OrderService {
         order.setMemberDiscount(memberDiscount);
         order.setMemberTier(customerTier);
         order.setDiscount(voucherDiscount);
+        order.setNameTagType(nameTagType);
+        order.setNameTagBossName(nameTagBossName);
+        order.setNameTagSenName(nameTagSenName);
+        order.setNameTagFee(nameTagFee);
         order.setTotal(total);
         order.setReceiverName(shipping.receiverName());
         order.setReceiverPhone(shipping.receiverPhone());

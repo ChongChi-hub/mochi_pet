@@ -49,10 +49,10 @@ export function AdminReviewsPage() {
             Quản trị đánh giá
           </span>
           <h1 className="mt-2 font-serif text-2xl font-bold text-[#12303A] sm:text-3xl">
-            Đánh giá &amp; Phản hồi khách hàng
+            Đánh giá &amp; Phản hồi Sen
           </h1>
           <p className="mt-1 text-sm text-[#46616A]">
-            Theo dõi các đánh giá sao sản phẩm và phản hồi trực tiếp tới khách hàng.
+            Theo dõi các đánh giá sao sản phẩm và phản hồi trực tiếp tới Sen.
           </p>
         </div>
 
@@ -110,7 +110,7 @@ export function AdminReviewsPage() {
         <div className="rounded-3xl border border-dashed border-[#12303A]/20 bg-white p-10 text-center text-sm text-[#4A636C]">
           {unrepliedOnly
             ? 'Tất cả đánh giá hiện tại đều đã được phản hồi.'
-            : 'Chưa có đánh giá nào từ khách hàng.'}
+            : 'Chưa có đánh giá nào từ các Sen.'}
         </div>
       ) : (
         <div className="space-y-4">
@@ -165,7 +165,7 @@ export function AdminReviewsPage() {
                     maxLength={1000}
                     value={replyDraft}
                     onChange={(e) => setReplyDraft(e.target.value)}
-                    placeholder="Nhập nội dung phản hồi tới khách hàng..."
+                    placeholder="Nhập nội dung phản hồi tới Sen..."
                     className="w-full rounded-xl border border-[#12303A]/15 bg-white px-3 py-2 text-xs text-[#12303A] outline-none focus:border-[var(--color-primary)]"
                   />
                   <div className="flex items-center gap-2">

@@ -337,7 +337,7 @@ export function Navbar() {
               {isCustomer && (
                 <>
                   <NavLink to="/pets" className={navLinkClass}>
-                    Thú cưng
+                    Boss của tôi
                   </NavLink>
                   <NavLink to="/bookings" className={navLinkClass}>
                     <span>Lịch Spa</span>
@@ -638,7 +638,7 @@ export function Navbar() {
             {isCustomer && (
               <>
                 <NavLink to="/pets" className={mobileLinkClass} onClick={() => setMobileOpen(false)}>
-                  Thú cưng của tôi
+                  Boss của tôi
                 </NavLink>
                 <NavLink
                   to="/bookings"

@@ -98,7 +98,7 @@ export function AdminSupportPage() {
       void queryClient.invalidateQueries({ queryKey: ['navigation', 'badges'] })
       setReplyText('')
       setActionErr(null)
-      setActionMsg('Đã gửi phản hồi tới khách hàng.')
+      setActionMsg('Đã gửi phản hồi tới Sen.')
     },
     onError: (err) => {
       setActionMsg(null)
@@ -149,10 +149,10 @@ export function AdminSupportPage() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6">
         <p className="text-xs font-bold tracking-[0.14em] text-[var(--color-primary)] uppercase">
-          Chăm sóc khách hàng (CSKH)
+          Chăm sóc Sen (CSKH)
         </p>
         <h1 className="mt-1 font-display text-2xl font-bold text-[var(--color-ink)] sm:text-3xl">
-          Hộp thư hỗ trợ khách hàng
+          Hộp thư hỗ trợ Sen
         </h1>
         <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
           Theo dõi phản ánh, trả lời trực tiếp và cập nhật trạng thái xử lý theo thời gian thực.
@@ -188,7 +188,7 @@ export function AdminSupportPage() {
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Tìm mã phiếu, tiêu đề, khách hàng..."
+                placeholder="Tìm mã phiếu, tiêu đề, tên Sen..."
                 aria-label="Tìm kiếm yêu cầu hỗ trợ"
                 className="w-full rounded-xl border border-[#12303A]/15 py-2 pr-3 pl-9 text-sm outline-none focus:border-[var(--color-primary)]"
               />
@@ -326,7 +326,7 @@ export function AdminSupportPage() {
                     {activeTicket.subject}
                   </h2>
                   <p className="text-xs text-[var(--color-ink-muted)]">
-                    Khách hàng: {activeTicket.customerName} &bull; {activeTicket.customerEmail}
+                    Sen: {activeTicket.customerName} &bull; {activeTicket.customerEmail}
                   </p>
                 </div>
 
@@ -379,7 +379,7 @@ export function AdminSupportPage() {
                         }`}
                       >
                         <p className="mb-1 text-[11px] font-semibold opacity-75">
-                          {msg.senderName} ({isStaff ? 'CSKH' : 'Khách hàng'})
+                          {msg.senderName} ({isStaff ? 'CSKH' : 'Sen'})
                         </p>
                         <p className="whitespace-pre-wrap">{msg.content}</p>
                       </div>
@@ -399,7 +399,7 @@ export function AdminSupportPage() {
                   type="text"
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
-                  placeholder="Nhập phản hồi cho khách hàng..."
+                  placeholder="Nhập phản hồi cho Sen..."
                   aria-label="Nội dung phản hồi"
                   className="flex-1 rounded-xl border border-[#12303A]/15 px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-primary)]"
                 />

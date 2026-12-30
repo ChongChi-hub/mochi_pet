@@ -176,7 +176,7 @@ describe('CatalogPage', () => {
     fireEvent.change(screen.getByLabelText(/Tìm kiếm sản phẩm/i), {
       target: { value: 'Royal' },
     })
-    fireEvent.change(screen.getByLabelText(/Loài thú cưng/i), {
+    fireEvent.change(screen.getByLabelText(/Loài Boss/i), {
       target: { value: 'DOG' },
     })
     fireEvent.change(screen.getByLabelText(/Thương hiệu/i), {
@@ -273,8 +273,8 @@ describe('CatalogPage', () => {
     renderCatalogPage()
 
     await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toContain('Không thể tải hồ sơ thú cưng')
+      expect(screen.getByRole('alert').textContent).toContain('Không thể tải hồ sơ Boss')
     })
-    expect(screen.queryByText(/Bạn chưa thêm hồ sơ thú cưng nào/i)).toBeNull()
+    expect(screen.queryByText(/Sen chưa thêm hồ sơ Boss nào/i)).toBeNull()
   })
 })

@@ -197,7 +197,7 @@ export function SupportWidget() {
     <>
       <button
         type="button"
-        aria-label="Hỗ trợ khách hàng CSKH"
+        aria-label="Hỗ trợ Sen (CSKH)"
         onClick={() =>
           setOpen((prev) => {
             const next = !prev
@@ -224,7 +224,7 @@ export function SupportWidget() {
       {open && (
         <div
           role="dialog"
-          aria-label="Hộp thoại hỗ trợ khách hàng CSKH"
+          aria-label="Hộp thoại hỗ trợ Sen (CSKH)"
           className="fixed right-5 bottom-22 z-40 flex h-[500px] w-[min(390px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-[#12303A]/15 bg-white shadow-2xl"
         >
           <header className="flex items-center justify-between bg-[#12303A] px-4 py-3 text-white">
@@ -243,7 +243,7 @@ export function SupportWidget() {
                 </button>
               )}
               <div>
-                <h2 className="text-sm font-bold">Hỗ trợ khách hàng (CSKH)</h2>
+                <h2 className="text-sm font-bold">Hỗ trợ Sen (CSKH)</h2>
                 <p className="text-[11px] text-white/75">
                   {view === 'CREATE'
                     ? 'Tạo yêu cầu mới'

@@ -531,6 +531,30 @@ export function OrderDetailPage() {
               {order.shippingFee === 0 ? 'Miễn phí' : formatVnd(order.shippingFee)}
             </span>
           </div>
+          {(order.nameTagFee ?? 0) > 0 && (
+            <div className="space-y-0.5 text-[#12303A]">
+              <div className="flex justify-between">
+                <span>
+                  Dịch vụ thẻ tên (
+                  {order.nameTagType === 'BOTH'
+                    ? 'Boss & Sen'
+                    : order.nameTagType === 'BOSS'
+                      ? 'Boss'
+                      : 'Sen'}
+                  )
+                </span>
+                <span className="font-semibold">+{formatVnd(order.nameTagFee ?? 0)}</span>
+              </div>
+              <p className="text-xs text-[#4A636C]">
+                {[
+                  order.nameTagBossName ? `Tên Boss: ${order.nameTagBossName}` : null,
+                  order.nameTagSenName ? `Tên Sen: ${order.nameTagSenName}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </div>
+          )}
           {(order.memberDiscount ?? 0) > 0 && (
             <div className="flex justify-between text-[#0B6B6A]">
               <span>

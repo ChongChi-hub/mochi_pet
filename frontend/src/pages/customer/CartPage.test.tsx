@@ -113,7 +113,7 @@ describe('CartPage & Navbar Cart Integration', () => {
     })
 
     renderCartPage()
-    await screen.findByText(/Giỏ hàng của bạn đang trống/i)
+    await screen.findByText(/Giỏ hàng của Sen đang trống/i)
 
     const shopLink = screen.getByRole('link', { name: /Khám phá cửa hàng/i })
     expect(shopLink.getAttribute('href')).toBe('/products')

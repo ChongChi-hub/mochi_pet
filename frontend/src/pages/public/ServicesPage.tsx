@@ -41,9 +41,9 @@ export function ServicesPage() {
   )
 
   useDocumentMeta({
-    title: 'Dịch vụ Spa & Chăm sóc thú cưng — Mochi Pet',
+    title: 'Dịch vụ Spa & Chăm sóc Boss — Mochi Pet',
     description:
-      'Bảng giá dịch vụ Tắm Spa, Cắt tỉa lông (Grooming) và Lưu trú thú cưng theo cân nặng tại Mochi Pet. Đặt lịch chọn chuyên viên Groomer giữ chỗ cọc 30%.',
+      'Bảng giá dịch vụ Tắm Spa, Cắt tỉa lông (Grooming) và Lưu trú cho Boss theo cân nặng tại Mochi Pet. Đặt lịch chọn chuyên viên Groomer giữ chỗ cọc 30% cho Sen.',
     robots: 'index, follow',
     canonicalPath: '/services',
     jsonLd: servicesJsonLd,
@@ -58,7 +58,7 @@ export function ServicesPage() {
           </span>
           <div>
             <h1 className="text-2xl font-bold text-[#12303A] sm:text-3xl">
-              Dịch vụ Spa &amp; Chăm sóc thú cưng
+              Dịch vụ Spa &amp; Chăm sóc Boss
             </h1>
             <p className="mt-1 text-sm text-[#4A636C]">
               Bảng giá minh bạch theo loài và cân nặng. Đặt lịch trực tuyến giữ ca Groomer riêng

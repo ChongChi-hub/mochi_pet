@@ -95,7 +95,7 @@ describe('PetsPage', () => {
 
     renderPetsPage()
 
-    expect(screen.getByText(/Đang tải danh sách thú cưng/i)).toBeTruthy()
+    expect(screen.getByText(/Đang tải danh sách Boss/i)).toBeTruthy()
 
     resolvePets(SAMPLE_PETS)
 
@@ -112,7 +112,7 @@ describe('PetsPage', () => {
 
     renderPetsPage()
 
-    expect(await screen.findByText(/Bạn chưa có hồ sơ thú cưng nào/i)).toBeTruthy()
+    expect(await screen.findByText(/Sen chưa có hồ sơ Boss nào/i)).toBeTruthy()
   })
 
   it('shows error banner when listPets fails', async () => {
@@ -134,11 +134,11 @@ describe('PetsPage', () => {
 
     renderPetsPage()
 
-    await screen.findByText(/Bạn chưa có hồ sơ thú cưng nào/i)
+    await screen.findByText(/Sen chưa có hồ sơ Boss nào/i)
 
-    fireEvent.click(screen.getByRole('button', { name: /Thêm thú cưng/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Thêm Boss/i }))
 
-    fireEvent.change(screen.getByLabelText(/Tên thú cưng/i), { target: { value: 'Mochi' } })
+    fireEvent.change(screen.getByLabelText(/Tên Boss/i), { target: { value: 'Mochi' } })
     fireEvent.change(screen.getByLabelText(/Loài/i), { target: { value: 'DOG' } })
     fireEvent.change(screen.getByLabelText(/Giống/i), { target: { value: 'Corgi' } })
     fireEvent.change(screen.getByLabelText(/Cân nặng/i), { target: { value: '9.5' } })
@@ -146,7 +146,7 @@ describe('PetsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thịt gà' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sữa' }))
 
-    fireEvent.click(screen.getByRole('button', { name: /Lưu hồ sơ thú cưng/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Lưu hồ sơ Boss/i }))
 
     await waitFor(() => {
       expect(createSpy).toHaveBeenCalledTimes(1)
