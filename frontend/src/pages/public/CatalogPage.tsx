@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { getApiErrorMessage } from '../../lib/api'
 import { useWishlist } from '../../hooks/useWishlist'
+import { MochiMascot } from '../../components/MochiMascot'
 import { catalogApi } from '../../lib/catalogApi'
 import { optimizeCloudinaryImageUrl } from '../../lib/imageUrl'
 import { petApi } from '../../lib/petApi'
@@ -213,7 +214,8 @@ export function CatalogPage() {
           <section className="rounded-3xl border border-[var(--color-primary)]/20 bg-[var(--color-surface-alt)] p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-primary)] text-white">
+                <MochiMascot variant="ball" className="hidden h-12 w-10 shrink-0 sm:block" />
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--color-primary)] text-white sm:hidden">
                   <PawPrint className="h-4 w-4" />
                 </span>
                 <div>

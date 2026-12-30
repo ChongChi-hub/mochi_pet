@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CalendarPlus, ChevronDown, ChevronUp, Clock, Scissors } from 'lucide-react'
 import { bookingApi } from '../../lib/bookingApi'
+import { MochiMascot } from '../../components/MochiMascot'
 import { buildServicesJsonLd, useDocumentMeta } from '../../lib/seo'
 import {
   getBookingErrorMessage,
@@ -53,7 +54,8 @@ export function ServicesPage() {
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--color-primary)] text-white">
+          <MochiMascot variant="bath" className="float-gentle hidden h-14 w-12 shrink-0 sm:block" />
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--color-primary)] text-white sm:hidden">
             <Scissors className="h-5 w-5" />
           </span>
           <div>

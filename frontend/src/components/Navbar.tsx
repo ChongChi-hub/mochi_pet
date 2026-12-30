@@ -398,8 +398,8 @@ export function Navbar() {
             className="group relative hidden flex-1 max-w-xs lg:block xl:max-w-sm"
           >
             <MochiMascot
-              variant="peek"
-              className="float-gentle pointer-events-none absolute -top-[20px] right-10 z-10 h-7 w-12 drop-shadow-xs transition-transform duration-300 group-focus-within:-translate-y-1 group-focus-within:rotate-2"
+              variant="sleep"
+              className="float-gentle pointer-events-none absolute -top-[22px] right-10 z-10 h-8 w-11 drop-shadow-xs transition-transform duration-300 group-focus-within:-translate-y-1 group-focus-within:rotate-2"
             />
             <div className="relative flex items-center">
               <input

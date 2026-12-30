@@ -566,7 +566,7 @@ export function HomePage() {
           <div className="rounded-3xl border border-[#7C3A1D]/10 bg-[#FAF6F0] p-5 sm:p-6">
             <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
-                <MochiMascot variant="standing" className="float-gentle h-14 w-12 shrink-0" />
+                <MochiMascot variant="bone" className="float-gentle h-14 w-12 shrink-0" />
                 <div>
                   <h2 className="text-lg font-bold text-[#3D1E10] sm:text-xl">
                     Danh mục phổ biến
@@ -927,13 +927,16 @@ export function HomePage() {
       <section id="experience" className="border-b border-[#12303A]/8 py-14 sm:py-20">
         <div ref={ecosystemReveal.ref} className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 ${ecosystemReveal.className}`}>
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <div>
-              <h2 className="text-2xl font-bold text-[#12303A] sm:text-4xl">
-                Mọi tiện ích cho Boss trên một nền tảng
-              </h2>
-              <p className="mt-2 max-w-2xl text-base text-[#46616A]">
-                Từ bữa ăn hằng ngày phù hợp thể trạng, lịch Spa thư giãn đến giao hàng theo dõi trực tiếp — tất cả đều sẵn sàng phục vụ Sen và Boss.
-              </p>
+            <div className="flex items-center gap-3">
+              <MochiMascot variant="heart" className="float-gentle hidden h-16 w-12 shrink-0 sm:block" />
+              <div>
+                <h2 className="text-2xl font-bold text-[#12303A] sm:text-4xl">
+                  Mọi tiện ích cho Boss trên một nền tảng
+                </h2>
+                <p className="mt-2 max-w-2xl text-base text-[#46616A]">
+                  Từ bữa ăn hằng ngày phù hợp thể trạng, lịch Spa thư giãn đến giao hàng theo dõi trực tiếp — tất cả đều sẵn sàng phục vụ Sen và Boss.
+                </p>
+              </div>
             </div>
 
             {!isAuthenticated ? (
@@ -1012,7 +1015,8 @@ export function HomePage() {
       <section className="bg-[#FAFCFC] py-14 sm:py-20">
         <div ref={journeyReveal.ref} className={`mx-auto max-w-7xl space-y-14 px-4 sm:px-6 lg:px-8 ${journeyReveal.className}`}>
           <div>
-            <div className="max-w-2xl">
+            <div className="flex max-w-2xl items-center gap-3">
+              <MochiMascot variant="bath" className="float-gentle hidden h-16 w-14 shrink-0 sm:block" />
               <h2 className="text-2xl font-bold text-[#12303A] sm:text-3xl">
                 Chăm sóc Boss chuẩn Spa ngay tại nhà
               </h2>

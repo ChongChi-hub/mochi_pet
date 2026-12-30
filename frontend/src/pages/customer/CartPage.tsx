@@ -7,12 +7,12 @@ import {
   Minus,
   Plus,
   ShoppingBag,
-  ShoppingCart,
   Tag,
   Trash2,
   Truck,
 } from 'lucide-react'
 import { cartApi } from '../../lib/cartApi'
+import { MochiMascot } from '../../components/MochiMascot'
 import { optimizeCloudinaryImageUrl } from '../../lib/imageUrl'
 import { voucherApi } from '../../lib/voucherApi'
 import { formatVnd } from '../../types/catalog'
@@ -102,8 +102,8 @@ export function CartPage() {
     return (
       <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="rounded-3xl border border-[#12303A]/10 bg-white p-10 text-center shadow-xs">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-surface)] text-[var(--color-primary)]">
-            <ShoppingCart className="h-8 w-8" />
+          <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-3xl bg-[var(--color-surface)] p-2">
+            <MochiMascot variant="eat" className="h-20 w-16" />
           </div>
           <h1 className="mt-4 text-2xl font-bold text-[#12303A]">Giỏ hàng của Sen đang trống</h1>
           <p className="mt-2 text-sm text-[#4A636C]">
