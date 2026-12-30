@@ -10,21 +10,21 @@ const PAW_TRAIL: ReadonlyArray<{
   rotate: number
   delayMs: number
 }> = [
-  { id: 1, left: '14%', top: '88%', rotate: 38, delayMs: 80 },
-  { id: 2, left: '21%', top: '85%', rotate: 46, delayMs: 210 },
-  { id: 3, left: '23%', top: '76%', rotate: 36, delayMs: 340 },
-  { id: 4, left: '31%', top: '73%', rotate: 45, delayMs: 470 },
-  { id: 5, left: '34%', top: '64%', rotate: 35, delayMs: 600 },
-  { id: 6, left: '42%', top: '61%', rotate: 44, delayMs: 730 },
-  { id: 7, left: '46%', top: '52%', rotate: 38, delayMs: 860 },
-  { id: 8, left: '54%', top: '48%', rotate: 46, delayMs: 990 },
-  { id: 9, left: '57%', top: '39%', rotate: 36, delayMs: 1120 },
-  { id: 10, left: '65%', top: '35%', rotate: 45, delayMs: 1250 },
-  { id: 11, left: '69%', top: '26%', rotate: 38, delayMs: 1380 },
-  { id: 12, left: '77%', top: '22%', rotate: 46, delayMs: 1510 },
-  { id: 13, left: '80%', top: '13%', rotate: 36, delayMs: 1640 },
-  { id: 14, left: '87%', top: '9%', rotate: 44, delayMs: 1770 },
-]
+    { id: 1, left: '14%', top: '88%', rotate: 38, delayMs: 80 },
+    { id: 2, left: '21%', top: '85%', rotate: 46, delayMs: 210 },
+    { id: 3, left: '23%', top: '76%', rotate: 36, delayMs: 340 },
+    { id: 4, left: '31%', top: '73%', rotate: 45, delayMs: 470 },
+    { id: 5, left: '34%', top: '64%', rotate: 35, delayMs: 600 },
+    { id: 6, left: '42%', top: '61%', rotate: 44, delayMs: 730 },
+    { id: 7, left: '46%', top: '52%', rotate: 38, delayMs: 860 },
+    { id: 8, left: '54%', top: '48%', rotate: 46, delayMs: 990 },
+    { id: 9, left: '57%', top: '39%', rotate: 36, delayMs: 1120 },
+    { id: 10, left: '65%', top: '35%', rotate: 45, delayMs: 1250 },
+    { id: 11, left: '69%', top: '26%', rotate: 38, delayMs: 1380 },
+    { id: 12, left: '77%', top: '22%', rotate: 46, delayMs: 1510 },
+    { id: 13, left: '80%', top: '13%', rotate: 36, delayMs: 1640 },
+    { id: 14, left: '87%', top: '9%', rotate: 44, delayMs: 1770 },
+  ]
 
 function OutlinePawSvg() {
   return (
@@ -105,9 +105,8 @@ export function MochiIntroSplash() {
       role="status"
       aria-label="Đang mở cửa hàng Mochi Pet"
       onClick={dismissIntro}
-      className={`mochi-intro-bg fixed inset-0 z-[100] flex cursor-pointer items-center justify-center overflow-hidden transition-opacity duration-400 ${
-        phase === 'fading' ? 'pointer-events-none opacity-0' : 'opacity-100'
-      }`}
+      className={`mochi-intro-bg fixed inset-0 z-[100] flex cursor-pointer items-center justify-center overflow-hidden transition-opacity duration-400 ${phase === 'fading' ? 'pointer-events-none opacity-0' : 'opacity-100'
+        }`}
     >
       {/* Diagonal walking paw prints */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 text-[#4A1C24]">
@@ -145,16 +144,6 @@ export function MochiIntroSplash() {
         <p className="mt-4 text-sm font-semibold tracking-wide text-white drop-shadow-xs sm:text-base">
           Cửa hàng &amp; Spa Thú Cưng
         </p>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            dismissIntro()
-          }}
-          className="mt-5 rounded-full bg-white/20 px-4 py-1.5 text-xs font-semibold text-white ring-1 ring-white/45 backdrop-blur-xs transition-colors hover:bg-white/30"
-        >
-          Vào trang chủ ngay →
-        </button>
       </div>
     </div>
   )
