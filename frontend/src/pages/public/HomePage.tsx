@@ -1,12 +1,21 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   CalendarHeart,
+  Cat,
+  Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Dog,
+  Eye,
   Headset,
+  HeartHandshake,
   MapPin,
   PackageCheck,
   PawPrint,
@@ -140,6 +149,140 @@ const CARE_JOURNEY_STEPS = [
   },
 ] as const
 
+const HERO_SLIDES = [
+  {
+    imageBase: '/images/photo-f59315584',
+    defaultSrc: '/images/photo-f59315584-640.jpg',
+    srcSetJpg:
+      '/images/photo-f59315584-500.jpg 500w, /images/photo-f59315584-640.jpg 640w, /images/photo-f59315584-960.jpg 960w, /images/photo-f59315584-1280.jpg 1280w',
+    srcSetWebp:
+      '/images/photo-f59315584-500.webp 500w, /images/photo-f59315584-640.webp 640w, /images/photo-f59315584-960.webp 960w, /images/photo-f59315584-1280.webp 1280w',
+    alt: 'Chuyên viên Spa đang sấy và chăm sóc lông cho cún cưng tại cửa hàng đầy ánh sáng',
+    caption: 'Spa & Grooming 5 bước · Chọn chuyên viên riêng',
+  },
+  {
+    imageBase: '/images/photo-f31406612',
+    defaultSrc: '/images/photo-f31406612-960.jpg',
+    srcSetJpg: '/images/photo-f31406612-500.jpg 500w, /images/photo-f31406612-960.jpg 960w',
+    srcSetWebp: '/images/photo-f31406612-500.webp 500w, /images/photo-f31406612-960.webp 960w',
+    alt: 'Chuyên viên đang chải tỉa lông cho bé Poodle tại Spa',
+    caption: 'Đặt lịch 1 phút · Chống trùng khung giờ tự động',
+  },
+  {
+    imageBase: '/images/photo-f68608952',
+    defaultSrc: '/images/photo-f68608952-960.jpg',
+    srcSetJpg: '/images/photo-f68608952-500.jpg 500w, /images/photo-f68608952-960.jpg 960w',
+    srcSetWebp: '/images/photo-f68608952-500.webp 500w, /images/photo-f68608952-960.webp 960w',
+    alt: 'Mèo mướp mắt xanh đang thư giãn tại Mochi Pet',
+    caption: 'Dinh dưỡng chọn lọc · Lọc dị ứng theo từng bé',
+  },
+] as const
+
+const USP_HIGHLIGHTS = [
+  {
+    title: 'Lọc dị ứng 100%',
+    subtitle: 'Tự động cảnh báo theo hồ sơ bé',
+    icon: ShieldCheck,
+    tone: 'bg-[#E6F7F4] text-[#0B6B6A]',
+  },
+  {
+    title: 'Spa 5 bước trực tiếp',
+    subtitle: 'Theo dõi từng công đoạn từ xa',
+    icon: CalendarHeart,
+    tone: 'bg-[#FFF1EB] text-[#C2410C]',
+  },
+  {
+    title: 'Giao hàng theo bản đồ',
+    subtitle: 'Tính phí OSRM từ chi nhánh gần nhất',
+    icon: Truck,
+    tone: 'bg-[#EEF2FF] text-[#3730A3]',
+  },
+  {
+    title: 'Tích lũy thành viên',
+    subtitle: 'Lên hạng trọn đời giảm tới 10%',
+    icon: Award,
+    tone: 'bg-[#FEF3C7] text-[#92400E]',
+  },
+] as const
+
+const QUICK_CATEGORIES = [
+  {
+    label: 'Thức ăn & Hạt',
+    hint: 'Chó & Mèo',
+    icon: ShoppingBag,
+    to: '/products',
+    tone: 'bg-[#FFF5EE] text-[#C2410C]',
+  },
+  {
+    label: 'Spa & Tỉa lông',
+    hint: 'Đặt giữ chỗ',
+    icon: CalendarHeart,
+    to: '/services',
+    tone: 'bg-[#E8F8F5] text-[#0B6B6A]',
+  },
+  {
+    label: 'Hồ sơ thú cưng',
+    hint: 'Nhắc tiêm & dị ứng',
+    icon: PawPrint,
+    to: '/pets',
+    tone: 'bg-[#FEF6E0] text-[#92400E]',
+  },
+  {
+    label: 'Đơn & Lộ trình',
+    hint: 'Xem Shipper',
+    icon: Truck,
+    to: '/orders',
+    tone: 'bg-[#EEF2FF] text-[#3730A3]',
+  },
+  {
+    label: 'Giỏ & Coupon',
+    hint: 'Cộng dồn ưu đãi',
+    icon: Tag,
+    to: '/cart',
+    tone: 'bg-[#ECFDF5] text-[#047857]',
+  },
+  {
+    label: 'Chăm sóc tận tâm',
+    hint: 'Hỗ trợ 09:00–20:00',
+    icon: HeartHandshake,
+    to: '/services',
+    tone: 'bg-[#FDF2F8] text-[#9D174D]',
+  },
+] as const
+
+function useRevealOnScroll() {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const [visible, setVisible] = useState(() => {
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
+      return true
+    }
+    return false
+  })
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el || visible || typeof IntersectionObserver === 'undefined') {
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -24px 0px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [visible])
+
+  return {
+    ref,
+    className: `reveal-ready ${visible ? 'reveal-visible' : ''}`,
+  }
+}
+
 export function HomePage() {
   const { theme } = useSeasonalTheme()
   const accessToken = useAuthStore((state) => state.accessToken)
@@ -147,6 +290,33 @@ export function HomePage() {
   const setUser = useAuthStore((state) => state.setUser)
   const isAuthenticated = Boolean(accessToken && storedUser)
   const isCustomer = isAuthenticated && storedUser?.role === 'CUSTOMER'
+
+  const [heroSlideIdx, setHeroSlideIdx] = useState(0)
+  const [heroPaused, setHeroPaused] = useState(false)
+  const [speciesFilter, setSpeciesFilter] = useState<'ALL' | 'DOG' | 'CAT'>('ALL')
+  const [copiedCode, setCopiedCode] = useState<string | null>(null)
+
+  const productsReveal = useRevealOnScroll()
+  const ecosystemReveal = useRevealOnScroll()
+  const journeyReveal = useRevealOnScroll()
+
+  useEffect(() => {
+    if (heroPaused) return
+    const timer = window.setInterval(() => {
+      setHeroSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length)
+    }, 5200)
+    return () => window.clearInterval(timer)
+  }, [heroPaused])
+
+  const handleCopyVoucher = (code: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(code).catch(() => {})
+    }
+    setCopiedCode(code)
+    window.setTimeout(() => {
+      setCopiedCode((prev) => (prev === code ? null : prev))
+    }, 2000)
+  }
 
   const meQuery = useQuery({
     queryKey: ['users', 'me'],
@@ -183,6 +353,15 @@ export function HomePage() {
   const activeVouchers = vouchersQuery.data ?? []
   const activeBranches = branchesQuery.data ?? []
   const homeJsonLd = useMemo(() => buildHomeJsonLd(activeBranches), [activeBranches])
+  const activeHeroSlide = HERO_SLIDES[heroSlideIdx] ?? HERO_SLIDES[0]
+
+  const displayedProducts = useMemo(() => {
+    const items = featuredProductsQuery.data?.items ?? []
+    if (speciesFilter === 'ALL') return items
+    return items.filter(
+      (item) => item.targetSpecies === speciesFilter || item.targetSpecies === 'ALL',
+    )
+  }, [featuredProductsQuery.data?.items, speciesFilter])
 
   useDocumentMeta({
     title: 'Mochi Pet — Cửa hàng & Spa Thú Cưng',
@@ -263,37 +442,87 @@ export function HomePage() {
           </div>
 
           <div className="lg:col-span-5">
-            <div className="group relative overflow-hidden rounded-3xl bg-[var(--color-surface)] p-3 ring-1 ring-[#12303A]/10">
+            <div
+              onMouseEnter={() => setHeroPaused(true)}
+              onMouseLeave={() => setHeroPaused(false)}
+              className="group relative overflow-hidden rounded-[2rem] bg-[var(--color-surface)] p-3.5 shadow-lg shadow-[#12303A]/8 ring-1 ring-[#12303A]/10"
+            >
               <SeasonalPhotoBadge seasonId={theme.id} />
-              <div className="overflow-hidden rounded-2xl">
+
+              <div className="float-gentle pointer-events-none absolute bottom-16 left-6 z-20 hidden items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-bold text-[#12303A] shadow-md ring-1 ring-[#12303A]/10 backdrop-blur-xs sm:inline-flex">
+                <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+                <span>{activeHeroSlide.caption}</span>
+              </div>
+
+              <div className="relative overflow-hidden rounded-[1.4rem]">
                 <picture className="block w-full">
                   <source
                     type="image/webp"
-                    srcSet="/images/photo-f59315584-500.webp 500w, /images/photo-f59315584-640.webp 640w, /images/photo-f59315584-960.webp 960w, /images/photo-f59315584-1280.webp 1280w"
+                    srcSet={activeHeroSlide.srcSetWebp}
                     sizes="(max-width: 1024px) 100vw, 480px"
                   />
                   <img
-                    src="/images/photo-f59315584-640.jpg"
-                    srcSet="/images/photo-f59315584-500.jpg 500w, /images/photo-f59315584-640.jpg 640w, /images/photo-f59315584-960.jpg 960w, /images/photo-f59315584-1280.jpg 1280w"
+                    key={activeHeroSlide.imageBase}
+                    src={activeHeroSlide.defaultSrc}
+                    srcSet={activeHeroSlide.srcSetJpg}
                     sizes="(max-width: 1024px) 100vw, 480px"
                     width={640}
                     height={426}
-                    {...({ fetchpriority: 'high' } as Record<string, string>)}
+                    {...({ fetchpriority: heroSlideIdx === 0 ? 'high' : 'auto' } as Record<string, string>)}
                     decoding="async"
-                    alt="Chuyên viên Spa đang sấy và chăm sóc lông cho cún cưng tại cửa hàng đầy ánh sáng"
+                    alt={activeHeroSlide.alt}
                     className="photo-zoom aspect-[4/3] w-full object-cover"
                   />
                 </picture>
+
+                <button
+                  type="button"
+                  aria-label="Ảnh trước"
+                  onClick={() =>
+                    setHeroSlideIdx((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
+                  }
+                  className="btn-press absolute top-1/2 left-2.5 z-20 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#12303A] shadow-sm backdrop-blur-xs hover:bg-white"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Ảnh tiếp theo"
+                  onClick={() => setHeroSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length)}
+                  className="btn-press absolute top-1/2 right-2.5 z-20 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#12303A] shadow-sm backdrop-blur-xs hover:bg-white"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </div>
-              <div className="mt-3 flex items-center justify-between px-2 pb-1">
+
+              <div className="mt-3 flex items-center justify-between gap-2 px-2 pb-1">
                 <span className="text-sm font-semibold text-[#12303A]">
                   {theme.hero.frameTag}
                 </span>
-                {theme.hero.seasonPill && (
-                  <span className="rounded-full bg-[var(--color-badge)] px-3 py-1 text-xs font-bold text-[#12303A]">
-                    {theme.hero.seasonPill}
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1" role="tablist" aria-label="Chuyển ảnh nổi bật">
+                    {HERO_SLIDES.map((slide, idx) => (
+                      <button
+                        key={slide.imageBase}
+                        type="button"
+                        role="tab"
+                        aria-selected={idx === heroSlideIdx}
+                        aria-label={`Xem ảnh ${idx + 1}`}
+                        onClick={() => setHeroSlideIdx(idx)}
+                        className={`h-2 rounded-full transition-all ${
+                          idx === heroSlideIdx
+                            ? 'w-5 bg-[var(--color-primary)]'
+                            : 'w-2 bg-[#12303A]/20 hover:bg-[#12303A]/40'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  {theme.hero.seasonPill && (
+                    <span className="rounded-full bg-[var(--color-badge)] px-3 py-1 text-xs font-bold text-[#12303A]">
+                      {theme.hero.seasonPill}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -320,9 +549,57 @@ export function HomePage() {
         </div>
       )}
 
+      {/* WARM USP & QUICK CATEGORY BAR (INSPIRED BY MOZZI) */}
+      <section className="border-b border-[#12303A]/8 bg-white py-8">
+        <div className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-3 rounded-3xl border border-[#12303A]/8 bg-[#FDFBF7] p-4 sm:grid-cols-2 lg:grid-cols-4">
+            {USP_HIGHLIGHTS.map((usp) => {
+              const Icon = usp.icon
+              return (
+                <div
+                  key={usp.title}
+                  className="card-lift flex items-center gap-3 rounded-2xl bg-white/85 px-4 py-3 ring-1 ring-[#12303A]/6"
+                >
+                  <span
+                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${usp.tone}`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-[#12303A]">{usp.title}</p>
+                    <p className="truncate text-xs text-[#4A636C]">{usp.subtitle}</p>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {QUICK_CATEGORIES.map((cat) => {
+              const Icon = cat.icon
+              return (
+                <Link
+                  key={cat.label}
+                  to={cat.to}
+                  className="card-lift group flex flex-col items-center rounded-2xl border border-[#12303A]/8 bg-[#FAFCFC] px-3 py-4 text-center hover:border-[var(--color-primary)]/30 hover:bg-white"
+                >
+                  <span
+                    className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-110 ${cat.tone}`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="mt-2.5 text-xs font-bold text-[#12303A]">{cat.label}</span>
+                  <span className="mt-0.5 text-[11px] text-[#4A636C]">{cat.hint}</span>
+                </Link>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
       {/* FEATURED STOREFRONT PRODUCTS */}
       <section className="border-b border-[#12303A]/8 bg-[#FAFCFC] py-14 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div ref={productsReveal.ref} className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 ${productsReveal.className}`}>
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">
@@ -336,13 +613,62 @@ export function HomePage() {
                 Chọn lọc từ các thương hiệu uy tín, công khai thành phần dị ứng để bạn an tâm lựa chọn cho chó và mèo.
               </p>
             </div>
-            <Link
-              to="/products"
-              className="btn-press inline-flex h-10 items-center gap-2 self-start rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white sm:self-auto"
-            >
-              <span>Xem tất cả sản phẩm</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+              <div
+                role="tablist"
+                aria-label="Lọc nhanh sản phẩm theo thú cưng"
+                className="inline-flex rounded-full border border-[#12303A]/12 bg-white p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={speciesFilter === 'ALL'}
+                  onClick={() => setSpeciesFilter('ALL')}
+                  className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                    speciesFilter === 'ALL'
+                      ? 'bg-[var(--color-primary)] text-white'
+                      : 'text-[#4A636C] hover:text-[#12303A]'
+                  }`}
+                >
+                  Tất cả
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={speciesFilter === 'DOG'}
+                  onClick={() => setSpeciesFilter('DOG')}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                    speciesFilter === 'DOG'
+                      ? 'bg-[var(--color-primary)] text-white'
+                      : 'text-[#4A636C] hover:text-[#12303A]'
+                  }`}
+                >
+                  <Dog className="h-3.5 w-3.5" />
+                  <span>Chó</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={speciesFilter === 'CAT'}
+                  onClick={() => setSpeciesFilter('CAT')}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                    speciesFilter === 'CAT'
+                      ? 'bg-[var(--color-primary)] text-white'
+                      : 'text-[#4A636C] hover:text-[#12303A]'
+                  }`}
+                >
+                  <Cat className="h-3.5 w-3.5" />
+                  <span>Mèo</span>
+                </button>
+              </div>
+              <Link
+                to="/products"
+                className="btn-press inline-flex h-10 items-center gap-2 rounded-full bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
+              >
+                <span>Xem tất cả sản phẩm</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
 
           {featuredProductsQuery.isLoading && (
@@ -368,24 +694,26 @@ export function HomePage() {
 
           {!featuredProductsQuery.isLoading &&
             !featuredProductsQuery.isError &&
-            (featuredProductsQuery.data?.items.length ?? 0) === 0 && (
+            displayedProducts.length === 0 && (
               <div className="mt-8 rounded-3xl border border-dashed border-[#12303A]/20 bg-white p-10 text-center text-sm text-[#4A636C]">
-                Chưa có sản phẩm nào được mở bán trên cửa hàng.
+                {speciesFilter === 'ALL'
+                  ? 'Chưa có sản phẩm nào được mở bán trên cửa hàng.'
+                  : 'Chưa có sản phẩm nổi bật cho nhóm thú cưng này. Bạn có thể bấm "Xem tất cả sản phẩm" để khám phá thêm.'}
               </div>
             )}
 
           {!featuredProductsQuery.isLoading &&
             !featuredProductsQuery.isError &&
-            (featuredProductsQuery.data?.items.length ?? 0) > 0 && (
+            displayedProducts.length > 0 && (
               <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {featuredProductsQuery.data!.items.map((product) => (
+                {displayedProducts.map((product) => (
                   <article
                     key={product.id}
                     className="card-lift group flex flex-col overflow-hidden rounded-3xl border border-[#12303A]/10 bg-white"
                   >
                     <Link
                       to={`/products/${product.slug}`}
-                      className="block bg-[var(--color-surface-alt)]"
+                      className="relative block overflow-hidden bg-[var(--color-surface-alt)]"
                     >
                       {product.thumbnailUrl ? (
                         <img
@@ -402,6 +730,10 @@ export function HomePage() {
                           <ShoppingBag className="h-10 w-10 opacity-60" />
                         </div>
                       )}
+                      <span className="quick-pill-reveal pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-[#12303A] shadow-sm backdrop-blur-xs">
+                        <Eye className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                        <span>Xem nhanh</span>
+                      </span>
                     </Link>
 
                     <div className="flex flex-1 flex-col p-5">
@@ -486,26 +818,48 @@ export function HomePage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               {activeVouchers.slice(0, 3).map((v) => {
                 const valueLabel =
                   v.discountType === 'PERCENT'
                     ? `-${v.discountValue}%`
                     : `-${formatVnd(v.discountValue)}`
+                const isCopied = copiedCode === v.code
                 return (
-                  <Link
+                  <div
                     key={v.id}
-                    to={isCustomer ? `/checkout?voucher=${encodeURIComponent(v.code)}` : '/products'}
-                    className="inline-flex items-center gap-2 rounded-full border border-[#F59E0B]/40 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#12303A] shadow-2xs transition-colors hover:border-[#0B6B6A]"
+                    className="voucher-ticket inline-flex items-center gap-2 rounded-2xl border border-dashed border-[#F59E0B]/55 bg-white px-3.5 py-2 text-xs font-semibold text-[#12303A] shadow-2xs"
                   >
-                    <span className="font-mono font-bold text-[var(--color-primary)]">
-                      {v.code}
-                    </span>
-                    <span className="font-bold text-[#78350F]">{valueLabel}</span>
-                    <span className="text-[11px] text-[#4A636C]">
-                      (Số lượng: {v.remainingCount})
-                    </span>
-                  </Link>
+                    <Link
+                      to={isCustomer ? `/checkout?voucher=${encodeURIComponent(v.code)}` : '/products'}
+                      className="inline-flex items-center gap-1.5 hover:text-[var(--color-primary)]"
+                    >
+                      <span className="font-mono font-bold text-[var(--color-primary)]">
+                        {v.code}
+                      </span>
+                      <span className="font-bold text-[#78350F]">{valueLabel}</span>
+                      <span className="text-[11px] text-[#4A636C]">
+                        (Số lượng: {v.remainingCount})
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyVoucher(v.code)}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#92400E] hover:bg-[#FDE68A]"
+                    >
+                      {isCopied ? (
+                        <>
+                          <Check className="h-3 w-3" />
+                          <span>Đã chép</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          <span>Sao chép</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 )
               })}
             </div>
@@ -515,7 +869,7 @@ export function HomePage() {
 
       {/* COMPLETE MOCHI PET ECOSYSTEM SHOWCASE */}
       <section id="experience" className="border-b border-[#12303A]/8 py-14 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div ref={ecosystemReveal.ref} className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 ${ecosystemReveal.className}`}>
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">
@@ -600,7 +954,7 @@ export function HomePage() {
 
       {/* CARE JOURNEY + STORE BRANCHES */}
       <section className="bg-[#FAFCFC] py-14 sm:py-20">
-        <div className="mx-auto max-w-7xl space-y-14 px-4 sm:px-6 lg:px-8">
+        <div ref={journeyReveal.ref} className={`mx-auto max-w-7xl space-y-14 px-4 sm:px-6 lg:px-8 ${journeyReveal.className}`}>
           <div>
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">

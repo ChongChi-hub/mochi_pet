@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { branchApi } from '../../lib/branchApi'
@@ -118,5 +118,20 @@ describe('HomePage', () => {
 
     const pageText = container.textContent ?? ''
     expect(pageText).not.toMatch(/PostgreSQL|Sprint|Spring Boot|Foundation & Auth|AI RAG/i)
+
+    // Hero spotlight slider advances to next slide
+    expect(screen.getByText(/Spa & Grooming 5 bước/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Ảnh tiếp theo/i }))
+    expect(screen.getByText(/Đặt lịch 1 phút/i)).toBeTruthy()
+
+    // Voucher copy button shows feedback
+    fireEvent.click(screen.getByRole('button', { name: /Sao chép/i }))
+    expect(screen.getByText(/Đã chép/i)).toBeTruthy()
+
+    // Species filter tab filters featured products
+    fireEvent.click(screen.getByRole('tab', { name: /Mèo/i }))
+    expect(screen.queryByText('Hạt Royal Canin Poodle')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: /Chó/i }))
+    expect(screen.getByText('Hạt Royal Canin Poodle')).toBeTruthy()
   })
 })

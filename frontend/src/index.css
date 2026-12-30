@@ -33,13 +33,15 @@
 
 /* Micro-interactions nhất quán & nhẹ nhàng */
 .btn-press {
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 160ms ease,
-    box-shadow 160ms ease;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .btn-press:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px -10px rgba(18, 48, 58, 0.24);
 }
 
 .btn-press:active {
@@ -47,22 +49,83 @@
 }
 
 .card-lift {
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms ease,
+    border-color 260ms ease;
+}
+
+.card-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 34px -16px rgba(18, 48, 58, 0.16);
+}
+
+.photo-zoom {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .photo-zoom {
+  transform: scale(1.06);
+}
+
+.quick-pill-reveal {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 220ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .quick-pill-reveal,
+.group:focus-within .quick-pill-reveal {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@keyframes float-gentle {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.float-gentle {
+  animation: float-gentle 4.4s ease-in-out infinite;
+}
+
+@keyframes fade-up-soft {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal-ready {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-ready.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.voucher-ticket {
+  position: relative;
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 200ms ease,
     border-color 200ms ease;
 }
 
-.card-lift:hover {
+.voucher-ticket:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 28px -12px rgba(18, 48, 58, 0.14);
-}
-
-.photo-zoom {
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.group:hover .photo-zoom {
-  transform: scale(1.03);
+  box-shadow: 0 10px 22px -12px rgba(180, 83, 9, 0.28);
 }
 
 @keyframes bulb-twinkle {
@@ -88,9 +151,14 @@
   .btn-press,
   .card-lift,
   .photo-zoom,
+  .quick-pill-reveal,
+  .float-gentle,
+  .reveal-ready,
+  .voucher-ticket,
   .animate-bulb {
     animation: none !important;
     transition: none !important;
     transform: none !important;
+    opacity: 1 !important;
   }
 }
