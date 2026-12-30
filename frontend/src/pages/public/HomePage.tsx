@@ -356,38 +356,92 @@ export function HomePage() {
     <ClickSpark sparkColor="var(--color-accent)" className="bg-white text-[var(--color-ink)]">
       <MochiIntroSplash />
       <div id="top">
-        {/* HERO SECTION */}
+        {/* HERO SECTION — ZIGGY FULL-WIDTH EDGE-TO-EDGE SLIDER + BRUSH DIVIDER */}
         <section
-          className="relative overflow-hidden border-b border-[#12303A]/8 py-12 sm:py-16 lg:py-20"
-          style={{ backgroundColor: 'var(--color-hero-bg)' }}
+          onMouseEnter={() => setHeroPaused(true)}
+          onMouseLeave={() => setHeroPaused(false)}
+          className="relative flex min-h-[470px] items-center overflow-hidden bg-[var(--color-hero-bg)] pt-10 pb-20 sm:min-h-[540px] sm:pt-14 sm:pb-24"
         >
+          {/* Full-bleed background slide photo */}
+          <picture className="pointer-events-none absolute inset-0 h-full w-full">
+            <source
+              type="image/webp"
+              srcSet={activeHeroSlide.srcSetWebp}
+              sizes="100vw"
+            />
+            <img
+              key={activeHeroSlide.imageBase}
+              src={activeHeroSlide.defaultSrc}
+              srcSet={activeHeroSlide.srcSetJpg}
+              sizes="100vw"
+              width={1280}
+              height={720}
+              {...({ fetchpriority: heroSlideIdx === 0 ? 'high' : 'auto' } as Record<string, string>)}
+              decoding="async"
+              alt={activeHeroSlide.alt}
+              className="h-full w-full object-cover object-center transition-opacity duration-500"
+            />
+          </picture>
+
+          {/* Left editorial scrim so text is razor-sharp while pet photo shines on the right */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(95deg, rgba(255,251,246,0.96) 0%, rgba(255,251,246,0.88) 44%, rgba(255,251,246,0.22) 78%, rgba(255,251,246,0.05) 100%)',
+            }}
+          />
+
           <SeasonalHeroBackdrop seasonId={theme.id} />
           <TetFallingPetals />
-          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
-            <div className="lg:col-span-7">
-              <div className="inline-flex items-center gap-2 rounded-full bg-[var(--color-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/20">
-                <PawPrint className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+          <SeasonalPhotoBadge seasonId={theme.id} />
+
+          {/* Left / Right Circular Slider Arrows */}
+          <button
+            type="button"
+            aria-label="Ảnh trước"
+            onClick={() =>
+              setHeroSlideIdx((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
+            }
+            className="btn-press absolute top-1/2 left-3 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/92 text-[#3D1E10] shadow-md ring-1 ring-[#7C3A1D]/10 hover:bg-white sm:left-5"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Ảnh tiếp theo"
+            onClick={() => setHeroSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length)}
+            className="btn-press absolute top-1/2 right-3 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/92 text-[#3D1E10] shadow-md ring-1 ring-[#7C3A1D]/10 hover:bg-white sm:right-5"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+
+          <div className="relative z-10 mx-auto w-full max-w-7xl px-12 sm:px-14 lg:px-8">
+            <div className="max-w-xl">
+              <div className="inline-flex items-center gap-2 text-xs font-extrabold tracking-widest text-[var(--color-accent)] uppercase">
+                <PawPrint className="h-3.5 w-3.5" />
                 <ShinyText>{theme.hero.badge}</ShinyText>
               </div>
 
-              <h1 className="mt-5 text-3xl leading-[1.14] font-bold text-[var(--color-ink)] sm:text-5xl">
+              <h1 className="mt-3 text-3xl leading-[1.12] font-bold text-[#3D1E10] sm:text-5xl">
                 <BlurText text={theme.hero.headline} />
               </h1>
 
-              <p className="mt-5 max-w-2xl text-base leading-relaxed text-[var(--color-ink-muted)] sm:text-lg">
+              <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#5C3D2E] sm:text-base">
                 {theme.hero.subline}
               </p>
 
-              <p className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-ink)]">
+              <p className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-[#3D1E10] sm:text-sm">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
                 <span>{theme.hero.fact}</span>
               </p>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Magnet>
                   <Link
                     to="/services"
-                    className="btn-press inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] px-6 text-base font-semibold text-white shadow-sm"
+                    className="btn-press inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--color-primary)] px-6 text-sm font-semibold text-white shadow-md"
                   >
                     <CalendarHeart className="h-4 w-4" />
                     <span>Đặt lịch Spa cho bé</span>
@@ -396,7 +450,7 @@ export function HomePage() {
                 <Magnet strength={0.18}>
                   <Link
                     to="/products"
-                    className="btn-press inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[#7C3A1D]/20 bg-white px-6 text-base font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)]"
+                    className="btn-press inline-flex h-12 items-center justify-center gap-2 rounded-full border border-[#7C3A1D]/20 bg-white/95 px-6 text-sm font-semibold text-[#3D1E10] shadow-xs hover:bg-[var(--color-surface)]"
                   >
                     <ShoppingBag className="h-4 w-4 text-[var(--color-primary)]" />
                     <span>Khám phá cửa hàng</span>
@@ -405,130 +459,68 @@ export function HomePage() {
                 {!isAuthenticated && (
                   <Link
                     to="/register"
-                    className="inline-flex h-12 items-center justify-center rounded-xl px-4 text-sm font-semibold text-[var(--color-primary)] hover:underline"
+                    className="inline-flex h-10 items-center justify-center rounded-full px-3 text-xs font-bold text-[var(--color-primary)] hover:underline"
                   >
                     {theme.hero.primaryCta}
                   </Link>
                 )}
               </div>
 
-              <div className="mt-8 grid grid-cols-3 gap-3 border-t border-[#7C3A1D]/12 pt-6 sm:gap-5">
+              <div className="mt-7 flex flex-wrap items-center gap-6 border-t border-[#7C3A1D]/12 pt-5">
                 <div>
-                  <p className="text-lg font-bold text-[var(--color-ink)] sm:text-xl">
+                  <p className="text-lg font-bold text-[#3D1E10]">
                     <CountUp to={100} suffix="%" />
                   </p>
-                  <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
-                    Minh bạch nhãn dị ứng thú cưng
-                  </p>
+                  <p className="text-[11px] text-[#6B4E3D]">Minh bạch dị ứng</p>
                 </div>
                 <div>
-                  <p className="text-lg font-bold text-[var(--color-primary)] sm:text-xl">
+                  <p className="text-lg font-bold text-[var(--color-primary)]">
                     <CountUp to={5} suffix=" bước" />
                   </p>
-                  <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
-                    Theo dõi Spa &amp; giao hàng trực tiếp
-                  </p>
+                  <p className="text-[11px] text-[#6B4E3D]">Theo dõi Spa</p>
                 </div>
                 <div>
-                  <p className="text-lg font-bold text-[var(--color-accent)] sm:text-xl">
-                    09:00–20:00
-                  </p>
-                  <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
-                    Phục vụ xuyên suốt T2 – Chủ nhật
-                  </p>
+                  <p className="text-lg font-bold text-[var(--color-accent)]">09:00–20:00</p>
+                  <p className="text-[11px] text-[#6B4E3D]">Mở cửa mỗi ngày</p>
                 </div>
               </div>
-            </div>
 
-            <div className="lg:col-span-5">
-              <TiltedCard maxTiltDeg={5} scaleOnHover={1.015}>
-                <div
-                  onMouseEnter={() => setHeroPaused(true)}
-                  onMouseLeave={() => setHeroPaused(false)}
-                  className="group relative overflow-hidden rounded-[2rem] bg-[var(--color-surface)] p-3.5 shadow-lg shadow-[#7C3A1D]/10 ring-1 ring-[#7C3A1D]/12"
-                >
-              <SeasonalPhotoBadge seasonId={theme.id} />
-
-              <div className="float-gentle pointer-events-none absolute bottom-16 left-6 z-20 hidden items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-bold text-[#3D1E10] shadow-md ring-1 ring-[#7C3A1D]/12 backdrop-blur-xs sm:inline-flex">
-                <PawPrint className="h-3.5 w-3.5 text-[var(--color-accent)]" />
-                <span>{activeHeroSlide.caption}</span>
-              </div>
-
-              <div className="relative overflow-hidden rounded-[1.4rem]">
-                <picture className="block w-full">
-                  <source
-                    type="image/webp"
-                    srcSet={activeHeroSlide.srcSetWebp}
-                    sizes="(max-width: 1024px) 100vw, 480px"
-                  />
-                  <img
-                    key={activeHeroSlide.imageBase}
-                    src={activeHeroSlide.defaultSrc}
-                    srcSet={activeHeroSlide.srcSetJpg}
-                    sizes="(max-width: 1024px) 100vw, 480px"
-                    width={640}
-                    height={426}
-                    {...({ fetchpriority: heroSlideIdx === 0 ? 'high' : 'auto' } as Record<string, string>)}
-                    decoding="async"
-                    alt={activeHeroSlide.alt}
-                    className="photo-zoom aspect-[4/3] w-full object-cover"
-                  />
-                </picture>
-
-                <button
-                  type="button"
-                  aria-label="Ảnh trước"
-                  onClick={() =>
-                    setHeroSlideIdx((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
-                  }
-                  className="btn-press absolute top-1/2 left-2.5 z-20 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#12303A] shadow-sm backdrop-blur-xs hover:bg-white"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Ảnh tiếp theo"
-                  onClick={() => setHeroSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length)}
-                  className="btn-press absolute top-1/2 right-2.5 z-20 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#12303A] shadow-sm backdrop-blur-xs hover:bg-white"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="mt-3 flex items-center justify-between gap-2 px-2 pb-1">
-                <span className="text-sm font-semibold text-[#12303A]">
-                  {theme.hero.frameTag}
+              {/* Slide caption + dots */}
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-1.5" role="tablist" aria-label="Chuyển ảnh nổi bật">
+                  {HERO_SLIDES.map((slide, idx) => (
+                    <button
+                      key={slide.imageBase}
+                      type="button"
+                      role="tab"
+                      aria-selected={idx === heroSlideIdx}
+                      aria-label={`Xem ảnh ${idx + 1}`}
+                      onClick={() => setHeroSlideIdx(idx)}
+                      className={`h-2 rounded-full transition-all ${
+                        idx === heroSlideIdx
+                          ? 'w-6 bg-[var(--color-primary)]'
+                          : 'w-2 bg-[#7C3A1D]/25 hover:bg-[#7C3A1D]/45'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className="text-xs font-semibold text-[#5C3D2E]">
+                  {activeHeroSlide.caption}
                 </span>
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1" role="tablist" aria-label="Chuyển ảnh nổi bật">
-                    {HERO_SLIDES.map((slide, idx) => (
-                      <button
-                        key={slide.imageBase}
-                        type="button"
-                        role="tab"
-                        aria-selected={idx === heroSlideIdx}
-                        aria-label={`Xem ảnh ${idx + 1}`}
-                        onClick={() => setHeroSlideIdx(idx)}
-                        className={`h-2 rounded-full transition-all ${
-                          idx === heroSlideIdx
-                            ? 'w-5 bg-[var(--color-primary)]'
-                            : 'w-2 bg-[#12303A]/20 hover:bg-[#12303A]/40'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  {theme.hero.seasonPill && (
-                    <span className="rounded-full bg-[var(--color-badge)] px-3 py-1 text-xs font-bold text-[#3D1E10]">
-                      {theme.hero.seasonPill}
-                    </span>
-                  )}
-                </div>
               </div>
-                </div>
-              </TiltedCard>
             </div>
           </div>
-      </section>
+
+          {/* Ziggy-style White Organic Brush-Stroke Bottom Divider */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1440 54"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute right-0 -bottom-px left-0 z-20 h-8 w-full fill-white sm:h-12"
+          >
+            <path d="M0,26 C110,42 220,10 340,24 C470,39 590,14 720,28 C850,42 970,11 1100,25 C1220,38 1335,16 1440,26 L1440,54 L0,54 Z" />
+          </svg>
+        </section>
 
       {theme.announcement && (
         <div
@@ -550,20 +542,18 @@ export function HomePage() {
         </div>
       )}
 
-      {/* WARM USP & QUICK CATEGORY BAR (INSPIRED BY MOZZI) */}
-      <section className="border-b border-[#12303A]/8 bg-white py-8">
+      {/* ZIGGY-STYLE DASHED TRUST BAR + POPULAR CATEGORIES */}
+      <section className="border-b border-[#7C3A1D]/8 bg-white py-6">
         <div className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-3 rounded-3xl border border-[#7C3A1D]/10 bg-[#FDFBF7] p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid divide-y divide-dashed divide-[#7C3A1D]/15 rounded-2xl border border-dashed border-[#7C3A1D]/20 bg-white sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
             {USP_HIGHLIGHTS.map((usp, idx) => {
               const Icon = usp.icon
               return (
                 <AnimatedContent key={usp.title} delayMs={idx * 60}>
                   <GlareHover className="rounded-2xl">
-                    <div className="card-lift flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 ring-1 ring-[#7C3A1D]/8">
-                      <span
-                        className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${usp.tone}`}
-                      >
-                        <Icon className="h-5 w-5" />
+                    <div className="flex items-center gap-3 px-5 py-4">
+                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--color-accent)]">
+                        <Icon className="h-6 w-6 stroke-[1.75]" />
                       </span>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-bold text-[#3D1E10]">{usp.title}</p>

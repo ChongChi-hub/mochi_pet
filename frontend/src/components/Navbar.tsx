@@ -280,37 +280,107 @@ export function Navbar() {
       {showStorefrontLinks && !isAdminRoute && <TetTopRibbon />}
 
       <div
-        className={`mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 transition-all duration-300 sm:px-6 lg:px-8 ${
+        className={`mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 transition-all duration-300 sm:px-6 lg:px-8 ${
           isScrolled ? 'py-2' : 'py-2.5'
         }`}
       >
-        <BrandLogo to={brandTarget} />
+        {/* Left: Logo + Storefront Links (Ziggy single-row layout) */}
+        <div className="flex items-center gap-4 xl:gap-6">
+          <BrandLogo to={brandTarget} />
 
-        {/* Storefront Search Bar with Peeking Bull Terrier Mascot */}
+          {showStorefrontLinks && (
+            <nav aria-label="Điều hướng cửa hàng" className="hidden items-center gap-0.5 xl:flex">
+              <NavLink to="/" end className={navLinkClass}>
+                Trang chủ
+              </NavLink>
+              <NavLink to="/products" className={navLinkClass}>
+                Cửa hàng
+              </NavLink>
+
+              <div ref={categoriesRef} className="relative">
+                <button
+                  type="button"
+                  aria-expanded={categoriesMenuOpen}
+                  onClick={() => setCategoriesMenuOpen((prev) => !prev)}
+                  className={`nav-link-animated inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition-colors ${
+                    categoriesMenuOpen
+                      ? 'bg-[var(--color-surface)] text-[var(--color-primary)]'
+                      : 'text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-primary)]'
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                  <span>Danh mục</span>
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+
+                {categoriesMenuOpen && (
+                  <div className="rb-dropdown-enter absolute top-full left-0 z-40 mt-2 grid w-[420px] grid-cols-3 gap-1.5 rounded-2xl border border-[#7C3A1D]/15 bg-white p-2.5 shadow-xl">
+                    {POPULAR_PET_CATEGORIES.map((cat) => {
+                      const Icon = cat.icon
+                      return (
+                        <Link
+                          key={cat.slug}
+                          to={`/products?category=${encodeURIComponent(cat.slug)}`}
+                          onClick={() => setCategoriesMenuOpen(false)}
+                          className="group flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#3D1E10] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-primary)]"
+                        >
+                          <Icon className="h-5 w-5 shrink-0 text-[#5D2912] transition-transform duration-200 group-hover:scale-110" />
+                          <span className="truncate">{cat.label}</span>
+                        </Link>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <NavLink to="/services" className={navLinkClass}>
+                Dịch vụ Spa
+              </NavLink>
+
+              {isCustomer && (
+                <>
+                  <NavLink to="/pets" className={navLinkClass}>
+                    Thú cưng
+                  </NavLink>
+                  <NavLink to="/bookings" className={navLinkClass}>
+                    <span>Lịch Spa</span>
+                    <NavCountBadge count={badges?.customerBookings} label="Lịch Spa" />
+                  </NavLink>
+                  <NavLink to="/orders" className={navLinkClass}>
+                    <span>Đơn hàng</span>
+                    <NavCountBadge count={badges?.customerOrders} label="Đơn hàng" />
+                  </NavLink>
+                </>
+              )}
+            </nav>
+          )}
+        </div>
+
+        {/* Center-Right: Ziggy-style Rounded Pill Search Bar with Peeking Mascot */}
         {showStorefrontLinks && (
           <form
             onSubmit={handleNavSearchSubmit}
-            className="group relative hidden flex-1 max-w-md lg:block"
+            className="group relative hidden flex-1 max-w-xs lg:block xl:max-w-sm"
           >
             <MochiMascot
               variant="peek"
-              className="float-gentle pointer-events-none absolute -top-[22px] right-8 z-10 h-8 w-14 drop-shadow-xs transition-transform duration-300 group-focus-within:-translate-y-1 group-focus-within:rotate-2"
+              className="float-gentle pointer-events-none absolute -top-[20px] right-10 z-10 h-7 w-12 drop-shadow-xs transition-transform duration-300 group-focus-within:-translate-y-1 group-focus-within:rotate-2"
             />
             <div className="relative flex items-center">
-              <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#6B4E3D]" />
               <input
                 type="search"
                 aria-label="Tìm kiếm sản phẩm trên thanh điều hướng"
                 value={navSearch}
                 onChange={(e) => setNavSearch(e.target.value)}
-                placeholder="Tìm hạt, pate, thẻ tên, sữa tắm..."
-                className="h-10 w-full rounded-full border border-[#7C3A1D]/18 bg-[#FFFBF6] pr-20 pl-10 text-xs font-medium text-[#3D1E10] shadow-2xs transition-all placeholder:text-[#6B4E3D]/75 focus:border-[var(--color-primary)] focus:bg-white focus:ring-2 focus:ring-[var(--color-primary)]/15 focus:outline-none"
+                placeholder="Tìm sản phẩm..."
+                className="h-10 w-full rounded-full border border-[#7C3A1D]/15 bg-[#FAF6F0] pr-11 pl-4 text-xs font-medium text-[#3D1E10] transition-all placeholder:text-[#6B4E3D]/75 focus:border-[var(--color-primary)] focus:bg-white focus:ring-2 focus:ring-[var(--color-primary)]/15 focus:outline-none"
               />
               <button
                 type="submit"
-                className="btn-press absolute right-1 inline-flex h-8 items-center rounded-full bg-[var(--color-primary)] px-3.5 text-xs font-semibold text-white"
+                aria-label="Tìm"
+                className="btn-press absolute right-1 inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-primary)] text-white"
               >
-                Tìm
+                <Search className="h-3.5 w-3.5" />
               </button>
             </div>
           </form>
@@ -420,11 +490,13 @@ export function Navbar() {
           </nav>
         )}
 
+        {/* Right Icon & Action Cluster (Ziggy-style Account, Wishlist, Cart) */}
         <div className="flex shrink-0 items-center gap-2">
           {showStorefrontLinks && !isAuthenticated && (
             <a
               href="tel:0913444251"
-              className="hidden items-center gap-1.5 rounded-full bg-[#FAF6F0] px-3 py-1.5 text-xs font-semibold text-[#5D2912] ring-1 ring-[#12303A]/8 xl:inline-flex"
+              title="Hotline 0913444251"
+              className="hidden items-center gap-1 text-xs font-semibold text-[#5D2912] hover:text-[var(--color-primary)] 2xl:inline-flex"
             >
               <Phone className="h-3.5 w-3.5 text-[var(--color-accent)]" />
               <span>0913444251</span>
@@ -435,16 +507,16 @@ export function Navbar() {
             <Link
               to="/wishlist"
               aria-label={`Yêu thích (${wishlistCount})`}
-              className="relative inline-flex h-9 items-center gap-1.5 rounded-full border border-[#7C3A1D]/15 bg-white px-2.5 text-xs font-semibold text-[#3D1E10] transition-colors hover:bg-[var(--color-surface)]"
+              title="Sản phẩm yêu thích"
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#7C3A1D]/15 bg-white text-[#3D1E10] transition-colors hover:bg-[var(--color-surface)]"
             >
               <Heart
                 className={`h-4 w-4 ${
                   wishlistCount > 0 ? 'fill-[#E11D48] text-[#E11D48]' : 'text-[#5D2912]'
                 }`}
               />
-              <span className="hidden sm:inline">Yêu thích</span>
               {wishlistCount > 0 && (
-                <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--color-accent)] px-1 text-[10px] font-bold leading-none text-white">
+                <span className="absolute -top-1 -right-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--color-accent)] px-1 text-[10px] font-bold leading-none text-white">
                   {wishlistCount}
                 </span>
               )}
@@ -457,9 +529,10 @@ export function Navbar() {
             {isCustomer && (
               <Link
                 to="/cart"
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#12303A]/15 bg-white px-2.5 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+                aria-label={`Giỏ hàng (${cartTotalQty})`}
+                className="relative inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#7C3A1D]/15 bg-white px-3 text-xs font-semibold text-[#3D1E10] hover:bg-[var(--color-surface)]"
               >
-                <ShoppingCart className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" />
+                <ShoppingCart className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
                 <span>Giỏ hàng</span>
                 <span className="rounded-full bg-[var(--color-accent)] px-1.5 py-0.5 text-[10px] font-bold text-white">
                   {cartTotalQty}
@@ -472,16 +545,16 @@ export function Navbar() {
                 <Link
                   to="/profile"
                   title="Hồ sơ cá nhân"
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#12303A]/12 bg-[#F4FAF9] px-2.5 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#7C3A1D]/15 bg-[#FAF6F0] px-3 text-xs font-semibold text-[#3D1E10] hover:bg-[var(--color-surface)]"
                 >
                   {user.role === 'ADMIN' ? (
                     <Shield className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" />
                   ) : (
                     <User className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" />
                   )}
-                  <span className="max-w-[120px] truncate">{user.fullName}</span>
+                  <span className="max-w-[110px] truncate">{user.fullName}</span>
                   {user.role !== 'CUSTOMER' && (
-                    <span className="rounded-full bg-[var(--color-badge)] px-1.5 py-0.5 text-[10px] font-bold text-[#12303A]">
+                    <span className="rounded-full bg-[var(--color-badge)] px-1.5 py-0.5 text-[10px] font-bold text-[#3D1E10]">
                       {user.role}
                     </span>
                   )}
@@ -490,7 +563,7 @@ export function Navbar() {
                   type="button"
                   disabled={loggingOut}
                   onClick={handleLogout}
-                  className="btn-press inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#12303A]/15 bg-white px-2.5 text-xs font-semibold text-[#12303A] hover:bg-[#FFF3F0] hover:text-[var(--color-accent)] disabled:opacity-60"
+                  className="btn-press inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#7C3A1D]/15 bg-white px-3 text-xs font-semibold text-[#3D1E10] hover:bg-[#FFF3F0] hover:text-[var(--color-accent)] disabled:opacity-60"
                 >
                   <LogOut className="h-3.5 w-3.5 shrink-0" />
                   <span>Đăng xuất</span>
@@ -500,13 +573,13 @@ export function Navbar() {
               <>
                 <Link
                   to="/login"
-                  className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-[#12303A]/15 bg-white px-3.5 text-xs font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
+                  className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-[#7C3A1D]/15 bg-white px-3.5 text-xs font-semibold text-[#3D1E10] hover:bg-[var(--color-surface)]"
                 >
                   Đăng nhập
                 </Link>
                 <Link
                   to="/register"
-                  className="btn-press inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-[var(--color-primary)] px-3.5 text-xs font-semibold text-white"
+                  className="btn-press inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-primary)] px-3.5 text-xs font-semibold text-white"
                 >
                   Đăng ký
                 </Link>
@@ -518,104 +591,12 @@ export function Navbar() {
             type="button"
             aria-label="Mở menu điều hướng"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#12303A]/15 text-[#12303A] xl:hidden"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#7C3A1D]/15 text-[#3D1E10] xl:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
-
-      {/* Storefront Secondary Navigation Bar (Desktop) */}
-      {showStorefrontLinks && (
-        <div className="hidden border-t border-[#12303A]/8 bg-[#FAFCFC] xl:block">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5 sm:px-6 lg:px-8">
-            <nav aria-label="Điều hướng cửa hàng" className="flex items-center gap-1">
-              <NavLink to="/" end className={navLinkClass}>
-                Trang chủ
-              </NavLink>
-              <NavLink to="/products" className={navLinkClass}>
-                Cửa hàng
-              </NavLink>
-
-              <div ref={categoriesRef} className="relative">
-                <button
-                  type="button"
-                  aria-expanded={categoriesMenuOpen}
-                  onClick={() => setCategoriesMenuOpen((prev) => !prev)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition-colors ${
-                    categoriesMenuOpen
-                      ? 'bg-[var(--color-surface)] text-[var(--color-primary)]'
-                      : 'text-[#12303A] hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-primary)]'
-                  }`}
-                >
-                  <LayoutGrid className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                  <span>Danh mục</span>
-                  <ChevronDown className="h-3.5 w-3.5" />
-                </button>
-
-                {categoriesMenuOpen && (
-                  <div className="rb-dropdown-enter absolute top-full left-0 z-40 mt-2 grid w-[420px] grid-cols-3 gap-1.5 rounded-2xl border border-[#7C3A1D]/15 bg-white p-2.5 shadow-xl">
-                    {POPULAR_PET_CATEGORIES.map((cat) => {
-                      const Icon = cat.icon
-                      return (
-                        <Link
-                          key={cat.slug}
-                          to={`/products?category=${encodeURIComponent(cat.slug)}`}
-                          onClick={() => setCategoriesMenuOpen(false)}
-                          className="group flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#3D1E10] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-primary)]"
-                        >
-                          <Icon className="h-5 w-5 shrink-0 text-[#5D2912] transition-transform duration-200 group-hover:scale-110" />
-                          <span className="truncate">{cat.label}</span>
-                        </Link>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-
-              <NavLink to="/services" className={navLinkClass}>
-                Dịch vụ Spa
-              </NavLink>
-
-              {isCustomer && (
-                <>
-                  <NavLink to="/pets" className={navLinkClass}>
-                    Thú cưng
-                  </NavLink>
-                  <NavLink to="/bookings" className={navLinkClass}>
-                    <span>Lịch Spa</span>
-                    <NavCountBadge count={badges?.customerBookings} label="Lịch Spa" />
-                  </NavLink>
-                  <NavLink to="/orders" className={navLinkClass}>
-                    <span>Đơn hàng</span>
-                    <NavCountBadge count={badges?.customerOrders} label="Đơn hàng" />
-                  </NavLink>
-                </>
-              )}
-            </nav>
-
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#4A636C]">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0 text-[var(--color-accent)]"
-              >
-                <circle cx="5.5" cy="17.5" r="2.5" />
-                <circle cx="18.5" cy="17.5" r="2.5" />
-                <path d="M8 17.5h6l2.5-6.5H13l-1.5 3H8" />
-                <path d="M15.5 11 14 7h3" />
-                <rect x="3" y="8" width="6" height="5" rx="1" />
-              </svg>
-              <span>Giao nhanh theo bản đồ · Lọc dị ứng 100%</span>
-            </div>
-          </div>
-        </div>
-      )}
 
       {mobileOpen && (
         <div className="border-t border-[#12303A]/10 bg-white px-4 py-4 xl:hidden">
