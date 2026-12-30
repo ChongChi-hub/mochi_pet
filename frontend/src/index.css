@@ -27,7 +27,7 @@
   h1,
   h2,
   .font-display {
-    font-family: 'Fraunces', 'Be Vietnam Pro', Georgia, serif;
+    font-family: 'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
     letter-spacing: -0.02em;
   }
 }

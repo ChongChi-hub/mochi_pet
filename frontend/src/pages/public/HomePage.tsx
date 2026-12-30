@@ -616,11 +616,7 @@ export function HomePage() {
         <div ref={productsReveal.ref} className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 ${productsReveal.className}`}>
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">
-                <ShoppingBag className="h-3.5 w-3.5" />
-                Sản phẩm nổi bật Mochi Pet
-              </span>
-              <h2 className="mt-3 text-2xl font-bold text-[#12303A] sm:text-3xl">
+              <h2 className="text-2xl font-bold text-[#12303A] sm:text-3xl">
                 Dinh dưỡng &amp; phụ kiện được yêu thích nhất
               </h2>
               <p className="mt-1.5 max-w-2xl text-sm text-[#46616A]">
@@ -933,11 +929,7 @@ export function HomePage() {
         <div ref={ecosystemReveal.ref} className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 ${ecosystemReveal.className}`}>
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Hệ sinh thái chăm sóc toàn diện
-              </span>
-              <h2 className="mt-3 text-2xl font-bold text-[#12303A] sm:text-4xl">
+              <h2 className="text-2xl font-bold text-[#12303A] sm:text-4xl">
                 Mọi tiện ích cho thú cưng trên một nền tảng
               </h2>
               <p className="mt-2 max-w-2xl text-base text-[#46616A]">
@@ -1022,11 +1014,7 @@ export function HomePage() {
         <div ref={journeyReveal.ref} className={`mx-auto max-w-7xl space-y-14 px-4 sm:px-6 lg:px-8 ${journeyReveal.className}`}>
           <div>
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-surface)] px-3 py-1 text-xs font-bold text-[var(--color-primary)]">
-                <PawPrint className="h-3.5 w-3.5 text-[var(--color-accent)]" />
-                Trải nghiệm dễ dàng trong 3 bước
-              </span>
-              <h2 className="mt-3 text-2xl font-bold text-[#12303A] sm:text-3xl">
+              <h2 className="text-2xl font-bold text-[#12303A] sm:text-3xl">
                 Chăm sóc bé yêu chuẩn Spa ngay tại nhà
               </h2>
             </div>
