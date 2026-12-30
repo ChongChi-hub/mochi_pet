@@ -30,6 +30,18 @@ import {
 import { getApiErrorMessage, userApi } from '../../lib/api'
 import { MochiMascot } from '../../components/MochiMascot'
 import { POPULAR_PET_CATEGORIES } from '../../components/PetCategoryIcons'
+import {
+  AnimatedContent,
+  BlurText,
+  ClickSpark,
+  CountUp,
+  GlareHover,
+  Magnet,
+  ShinyText,
+  SpotlightCard,
+  StarBorder,
+  TiltedCard,
+} from '../../components/reactbits'
 import { SeasonalHeroBackdrop, SeasonalPhotoBadge } from '../../components/SeasonalHeroArt'
 import { branchApi } from '../../lib/branchApi'
 import { catalogApi } from '../../lib/catalogApi'
@@ -329,80 +341,98 @@ export function HomePage() {
   })
 
   return (
-    <div id="top" className="bg-white text-[var(--color-ink)]">
-      {/* HERO SECTION */}
-      <section
-        className="relative overflow-hidden border-b border-[#12303A]/8 py-12 sm:py-16 lg:py-20"
-        style={{ backgroundColor: 'var(--color-hero-bg)' }}
-      >
-        <SeasonalHeroBackdrop seasonId={theme.id} />
-        <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
-          <div className="lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[var(--color-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/20">
-              <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
-              <span>{theme.hero.badge}</span>
+    <ClickSpark sparkColor="var(--color-accent)" className="bg-white text-[var(--color-ink)]">
+      <div id="top">
+        {/* HERO SECTION */}
+        <section
+          className="relative overflow-hidden border-b border-[#12303A]/8 py-12 sm:py-16 lg:py-20"
+          style={{ backgroundColor: 'var(--color-hero-bg)' }}
+        >
+          <SeasonalHeroBackdrop seasonId={theme.id} />
+          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+            <div className="lg:col-span-7">
+              <div className="inline-flex items-center gap-2 rounded-full bg-[var(--color-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/20">
+                <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+                <ShinyText>{theme.hero.badge}</ShinyText>
+              </div>
+
+              <h1 className="mt-5 text-3xl leading-[1.14] font-bold text-[var(--color-ink)] sm:text-5xl">
+                <BlurText text={theme.hero.headline} />
+              </h1>
+
+              <p className="mt-5 max-w-2xl text-base leading-relaxed text-[var(--color-ink-muted)] sm:text-lg">
+                {theme.hero.subline}
+              </p>
+
+              <p className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-ink)]">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+                <span>{theme.hero.fact}</span>
+              </p>
+
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <Magnet>
+                  <Link
+                    to="/services"
+                    className="btn-press inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] px-6 text-base font-semibold text-white shadow-sm"
+                  >
+                    <CalendarHeart className="h-4 w-4" />
+                    <span>Đặt lịch Spa cho bé</span>
+                  </Link>
+                </Magnet>
+                <Magnet strength={0.18}>
+                  <Link
+                    to="/products"
+                    className="btn-press inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[#7C3A1D]/20 bg-white px-6 text-base font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface)]"
+                  >
+                    <ShoppingBag className="h-4 w-4 text-[var(--color-primary)]" />
+                    <span>Khám phá cửa hàng</span>
+                  </Link>
+                </Magnet>
+                {!isAuthenticated && (
+                  <Link
+                    to="/register"
+                    className="inline-flex h-12 items-center justify-center rounded-xl px-4 text-sm font-semibold text-[var(--color-primary)] hover:underline"
+                  >
+                    {theme.hero.primaryCta}
+                  </Link>
+                )}
+              </div>
+
+              <div className="mt-8 grid grid-cols-3 gap-3 border-t border-[#7C3A1D]/12 pt-6 sm:gap-5">
+                <div>
+                  <p className="text-lg font-bold text-[var(--color-ink)] sm:text-xl">
+                    <CountUp to={100} suffix="%" />
+                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
+                    Minh bạch nhãn dị ứng thú cưng
+                  </p>
+                </div>
+                <div>
+                  <p className="text-lg font-bold text-[var(--color-primary)] sm:text-xl">
+                    <CountUp to={5} suffix=" bước" />
+                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
+                    Theo dõi Spa &amp; giao hàng trực tiếp
+                  </p>
+                </div>
+                <div>
+                  <p className="text-lg font-bold text-[var(--color-accent)] sm:text-xl">
+                    09:00–20:00
+                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
+                    Phục vụ xuyên suốt T2 – Chủ nhật
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <h1 className="mt-5 text-3xl leading-[1.14] font-bold text-[#12303A] sm:text-5xl">
-              {theme.hero.headline}
-            </h1>
-
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#46616A] sm:text-lg">
-              {theme.hero.subline}
-            </p>
-
-            <p className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#12303A]">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
-              <span>{theme.hero.fact}</span>
-            </p>
-
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Link
-                to="/services"
-                className="btn-press inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] px-6 text-base font-semibold text-white shadow-sm"
-              >
-                <CalendarHeart className="h-4 w-4" />
-                <span>Đặt lịch Spa cho bé</span>
-              </Link>
-              <Link
-                to="/products"
-                className="btn-press inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[#12303A]/20 bg-white px-6 text-base font-semibold text-[#12303A] hover:bg-[var(--color-surface)]"
-              >
-                <ShoppingBag className="h-4 w-4 text-[var(--color-primary)]" />
-                <span>Khám phá cửa hàng</span>
-              </Link>
-              {!isAuthenticated && (
-                <Link
-                  to="/register"
-                  className="inline-flex h-12 items-center justify-center rounded-xl px-4 text-sm font-semibold text-[var(--color-primary)] hover:underline"
+            <div className="lg:col-span-5">
+              <TiltedCard maxTiltDeg={5} scaleOnHover={1.015}>
+                <div
+                  onMouseEnter={() => setHeroPaused(true)}
+                  onMouseLeave={() => setHeroPaused(false)}
+                  className="group relative overflow-hidden rounded-[2rem] bg-[var(--color-surface)] p-3.5 shadow-lg shadow-[#7C3A1D]/10 ring-1 ring-[#7C3A1D]/12"
                 >
-                  {theme.hero.primaryCta}
-                </Link>
-              )}
-            </div>
-
-            <div className="mt-8 grid grid-cols-3 gap-3 border-t border-[#12303A]/10 pt-6 sm:gap-5">
-              <div>
-                <p className="text-lg font-bold text-[#12303A] sm:text-xl">100%</p>
-                <p className="mt-0.5 text-xs text-[#46616A]">Minh bạch nhãn dị ứng thú cưng</p>
-              </div>
-              <div>
-                <p className="text-lg font-bold text-[var(--color-primary)] sm:text-xl">5 bước</p>
-                <p className="mt-0.5 text-xs text-[#46616A]">Theo dõi Spa &amp; giao hàng trực tiếp</p>
-              </div>
-              <div>
-                <p className="text-lg font-bold text-[#9A3412] sm:text-xl">09:00–20:00</p>
-                <p className="mt-0.5 text-xs text-[#46616A]">Phục vụ xuyên suốt T2 – Chủ nhật</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-5">
-            <div
-              onMouseEnter={() => setHeroPaused(true)}
-              onMouseLeave={() => setHeroPaused(false)}
-              className="group relative overflow-hidden rounded-[2rem] bg-[var(--color-surface)] p-3.5 shadow-lg shadow-[#12303A]/8 ring-1 ring-[#12303A]/10"
-            >
               <SeasonalPhotoBadge seasonId={theme.id} />
 
               <div className="float-gentle pointer-events-none absolute bottom-16 left-6 z-20 hidden items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-bold text-[#12303A] shadow-md ring-1 ring-[#12303A]/10 backdrop-blur-xs sm:inline-flex">
@@ -474,15 +504,16 @@ export function HomePage() {
                     ))}
                   </div>
                   {theme.hero.seasonPill && (
-                    <span className="rounded-full bg-[var(--color-badge)] px-3 py-1 text-xs font-bold text-[#12303A]">
+                    <span className="rounded-full bg-[var(--color-badge)] px-3 py-1 text-xs font-bold text-[#3D1E10]">
                       {theme.hero.seasonPill}
                     </span>
                   )}
                 </div>
               </div>
+                </div>
+              </TiltedCard>
             </div>
           </div>
-        </div>
       </section>
 
       {theme.announcement && (
@@ -508,37 +539,38 @@ export function HomePage() {
       {/* WARM USP & QUICK CATEGORY BAR (INSPIRED BY MOZZI) */}
       <section className="border-b border-[#12303A]/8 bg-white py-8">
         <div className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-3 rounded-3xl border border-[#12303A]/8 bg-[#FDFBF7] p-4 sm:grid-cols-2 lg:grid-cols-4">
-            {USP_HIGHLIGHTS.map((usp) => {
+          <div className="grid gap-3 rounded-3xl border border-[#7C3A1D]/10 bg-[#FDFBF7] p-4 sm:grid-cols-2 lg:grid-cols-4">
+            {USP_HIGHLIGHTS.map((usp, idx) => {
               const Icon = usp.icon
               return (
-                <div
-                  key={usp.title}
-                  className="card-lift flex items-center gap-3 rounded-2xl bg-white/85 px-4 py-3 ring-1 ring-[#12303A]/6"
-                >
-                  <span
-                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${usp.tone}`}
-                  >
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-[#12303A]">{usp.title}</p>
-                    <p className="truncate text-xs text-[#4A636C]">{usp.subtitle}</p>
-                  </div>
-                </div>
+                <AnimatedContent key={usp.title} delayMs={idx * 60}>
+                  <GlareHover className="rounded-2xl">
+                    <div className="card-lift flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 ring-1 ring-[#7C3A1D]/8">
+                      <span
+                        className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${usp.tone}`}
+                      >
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-[#3D1E10]">{usp.title}</p>
+                        <p className="truncate text-xs text-[#6B4E3D]">{usp.subtitle}</p>
+                      </div>
+                    </div>
+                  </GlareHover>
+                </AnimatedContent>
               )
             })}
           </div>
 
-          <div className="rounded-3xl border border-[#12303A]/8 bg-[#FAF6F0] p-5 sm:p-6">
+          <div className="rounded-3xl border border-[#7C3A1D]/10 bg-[#FAF6F0] p-5 sm:p-6">
             <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <MochiMascot variant="standing" className="float-gentle h-14 w-12 shrink-0" />
                 <div>
-                  <h2 className="text-lg font-bold text-[#12303A] sm:text-xl">
+                  <h2 className="text-lg font-bold text-[#3D1E10] sm:text-xl">
                     Danh mục phổ biến
                   </h2>
-                  <p className="text-xs text-[#4A636C]">
+                  <p className="text-xs text-[#6B4E3D]">
                     Bé Mochi Bull Terrier gợi ý 12 nhóm sản phẩm được tìm nhiều nhất
                   </p>
                 </div>
@@ -555,16 +587,21 @@ export function HomePage() {
               {POPULAR_PET_CATEGORIES.map((cat) => {
                 const Icon = cat.icon
                 return (
-                  <Link
+                  <SpotlightCard
                     key={cat.slug}
-                    to={`/products?category=${encodeURIComponent(cat.slug)}`}
-                    className="card-lift group flex flex-col items-center justify-center rounded-2xl bg-white px-3 py-5 text-center ring-1 ring-[#12303A]/6 hover:ring-[var(--color-primary)]/35"
+                    spotlightColor="rgba(180, 83, 9, 0.14)"
+                    className="rounded-2xl"
                   >
-                    <Icon className="h-12 w-12 text-[#5D2912] transition-transform duration-300 group-hover:scale-110" />
-                    <span className="mt-3 text-xs font-semibold text-[#12303A] group-hover:text-[var(--color-primary)]">
-                      {cat.label}
-                    </span>
-                  </Link>
+                    <Link
+                      to={`/products?category=${encodeURIComponent(cat.slug)}`}
+                      className="card-lift group flex flex-col items-center justify-center rounded-2xl bg-white px-3 py-5 text-center ring-1 ring-[#7C3A1D]/8 hover:ring-[var(--color-primary)]/40"
+                    >
+                      <Icon className="h-12 w-12 text-[#5D2912] transition-transform duration-300 group-hover:scale-110" />
+                      <span className="mt-3 text-xs font-semibold text-[#3D1E10] group-hover:text-[var(--color-primary)]">
+                        {cat.label}
+                      </span>
+                    </Link>
+                  </SpotlightCard>
                 )
               })}
             </div>
@@ -681,15 +718,14 @@ export function HomePage() {
             !featuredProductsQuery.isError &&
             displayedProducts.length > 0 && (
               <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {displayedProducts.map((product) => (
-                  <article
-                    key={product.id}
-                    className="card-lift group flex flex-col overflow-hidden rounded-3xl border border-[#12303A]/10 bg-white"
-                  >
-                    <Link
-                      to={`/products/${product.slug}`}
-                      className="relative block overflow-hidden bg-[var(--color-surface-alt)]"
-                    >
+                {displayedProducts.map((product, idx) => (
+                  <AnimatedContent key={product.id} delayMs={idx * 70}>
+                    <GlareHover className="h-full rounded-3xl">
+                      <article className="card-lift group flex h-full flex-col overflow-hidden rounded-3xl border border-[#7C3A1D]/12 bg-white">
+                        <Link
+                          to={`/products/${product.slug}`}
+                          className="relative block overflow-hidden bg-[var(--color-surface-alt)]"
+                        >
                       {product.thumbnailUrl ? (
                         <img
                           src={optimizeCloudinaryImageUrl(product.thumbnailUrl, 480) ?? product.thumbnailUrl}
@@ -761,7 +797,7 @@ export function HomePage() {
                           <span className="text-sm font-bold text-[var(--color-primary)]">
                             {formatPriceRange(product.minPrice, product.maxPrice)}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#4A636C]">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6B4E3D]">
                             <PackageCheck className="h-3.5 w-3.5 text-[var(--color-primary)]" />
                             {product.totalStock > 0 ? `Còn ${product.totalStock}` : 'Hết hàng'}
                           </span>
@@ -769,6 +805,8 @@ export function HomePage() {
                       </div>
                     </div>
                   </article>
+                    </GlareHover>
+                  </AnimatedContent>
                 ))}
               </div>
             )}
@@ -888,39 +926,43 @@ export function HomePage() {
           </div>
 
           <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {ECOSYSTEM_PILLARS.map((item) => {
+            {ECOSYSTEM_PILLARS.map((item, idx) => {
               const Icon = item.icon
               const targetRoute =
                 item.customerOnly && !isCustomer ? '/login' : item.to
               const targetCta =
                 item.customerOnly && !isCustomer ? 'Đăng nhập để trải nghiệm' : item.ctaLabel
               return (
-                <article
-                  key={item.title}
-                  className="card-lift flex flex-col rounded-3xl border border-[#12303A]/10 bg-white p-6"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl ${item.accentClass}`}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <span className="rounded-full bg-[#F3F6F7] px-3 py-1 text-xs font-bold text-[#12303A]">
-                      {item.badge}
-                    </span>
-                  </div>
-                  <h3 className="mt-5 text-lg font-bold text-[#12303A]">{item.title}</h3>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-[#4A636C]">
-                    {item.description}
-                  </p>
-                  <Link
-                    to={targetRoute}
-                    className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-primary)] hover:underline"
+                <AnimatedContent key={item.title} delayMs={idx * 60}>
+                  <SpotlightCard
+                    spotlightColor="rgba(180, 83, 9, 0.12)"
+                    className="h-full rounded-3xl"
                   >
-                    <span>{targetCta}</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </article>
+                    <article className="card-lift flex h-full flex-col rounded-3xl border border-[#7C3A1D]/12 bg-white p-6">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl ${item.accentClass}`}
+                        >
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <span className="rounded-full bg-[#FAF6F0] px-3 py-1 text-xs font-bold text-[#3D1E10]">
+                          {item.badge}
+                        </span>
+                      </div>
+                      <h3 className="mt-5 text-lg font-bold text-[#3D1E10]">{item.title}</h3>
+                      <p className="mt-2 flex-1 text-sm leading-relaxed text-[#6B4E3D]">
+                        {item.description}
+                      </p>
+                      <Link
+                        to={targetRoute}
+                        className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-primary)] hover:underline"
+                      >
+                        <span>{targetCta}</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </article>
+                  </SpotlightCard>
+                </AnimatedContent>
               )
             })}
           </div>
@@ -942,39 +984,40 @@ export function HomePage() {
             </div>
 
             <div className="mt-8 grid gap-6 md:grid-cols-3">
-              {CARE_JOURNEY_STEPS.map((item) => (
-                <article
-                  key={item.step}
-                  className="card-lift group overflow-hidden rounded-3xl border border-[#12303A]/10 bg-white"
-                >
-                  <div className="overflow-hidden bg-[var(--color-surface-alt)]">
-                    <picture className="block w-full">
-                      <source
-                        type="image/webp"
-                        srcSet={`${item.imageBase}-500.webp 500w, ${item.imageBase}-960.webp 960w`}
-                        sizes="(max-width: 768px) 100vw, 33vw"
-                      />
-                      <img
-                        src={`${item.imageBase}-960.jpg`}
-                        srcSet={`${item.imageBase}-500.jpg 500w, ${item.imageBase}-960.jpg 960w`}
-                        sizes="(max-width: 768px) 100vw, 33vw"
-                        width={960}
-                        height={600}
-                        loading="lazy"
-                        decoding="async"
-                        alt={item.alt}
-                        className="photo-zoom aspect-[16/10] w-full object-cover"
-                      />
-                    </picture>
-                  </div>
-                  <div className="p-6">
-                    <span className="inline-flex rounded-full bg-[var(--color-badge)] px-2.5 py-0.5 font-mono text-xs font-bold text-[#12303A]">
-                      Bước {item.step}
-                    </span>
-                    <h3 className="mt-3 text-lg font-bold text-[#12303A]">{item.title}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-[#4A636C]">{item.detail}</p>
-                  </div>
-                </article>
+              {CARE_JOURNEY_STEPS.map((item, idx) => (
+                <AnimatedContent key={item.step} delayMs={idx * 90}>
+                  <TiltedCard maxTiltDeg={4} scaleOnHover={1.01}>
+                    <article className="card-lift group overflow-hidden rounded-3xl border border-[#7C3A1D]/12 bg-white">
+                      <div className="overflow-hidden bg-[var(--color-surface-alt)]">
+                        <picture className="block w-full">
+                          <source
+                            type="image/webp"
+                            srcSet={`${item.imageBase}-500.webp 500w, ${item.imageBase}-960.webp 960w`}
+                            sizes="(max-width: 768px) 100vw, 33vw"
+                          />
+                          <img
+                            src={`${item.imageBase}-960.jpg`}
+                            srcSet={`${item.imageBase}-500.jpg 500w, ${item.imageBase}-960.jpg 960w`}
+                            sizes="(max-width: 768px) 100vw, 33vw"
+                            width={960}
+                            height={600}
+                            loading="lazy"
+                            decoding="async"
+                            alt={item.alt}
+                            className="photo-zoom aspect-[16/10] w-full object-cover"
+                          />
+                        </picture>
+                      </div>
+                      <div className="p-6">
+                        <span className="inline-flex rounded-full bg-[var(--color-badge)] px-2.5 py-0.5 font-mono text-xs font-bold text-[#3D1E10]">
+                          Bước {item.step}
+                        </span>
+                        <h3 className="mt-3 text-lg font-bold text-[#3D1E10]">{item.title}</h3>
+                        <p className="mt-2 text-sm leading-relaxed text-[#6B4E3D]">{item.detail}</p>
+                      </div>
+                    </article>
+                  </TiltedCard>
+                </AnimatedContent>
               ))}
             </div>
           </div>
@@ -1034,30 +1077,36 @@ export function HomePage() {
           )}
 
           {/* CLOSING CTA BAND */}
-          <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-[#7C3A1D]/15 bg-[#FAF3EA] p-8 text-[#3D1E10] sm:flex-row sm:items-center sm:p-10">
-            <div className="max-w-xl">
-              <h2 className="text-2xl font-bold sm:text-3xl">
-                Sẵn sàng dành điều tốt nhất cho bé cưng hôm nay?
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#6B4E3D]">
-                Mua sắm thực phẩm an toàn, đặt lịch Spa giữ chỗ chỉ trong 1 phút và nhận hỗ trợ tận tình từ đội ngũ Mochi Pet.
-              </p>
+          <StarBorder>
+            <div className="flex flex-col items-start justify-between gap-6 rounded-[calc(1.5rem-1.5px)] bg-[#FAF3EA] p-8 text-[#3D1E10] sm:flex-row sm:items-center sm:p-10">
+              <div className="max-w-xl">
+                <h2 className="text-2xl font-bold sm:text-3xl">
+                  Sẵn sàng dành điều tốt nhất cho bé cưng hôm nay?
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-[#6B4E3D]">
+                  Mua sắm thực phẩm an toàn, đặt lịch Spa giữ chỗ chỉ trong 1 phút và nhận hỗ trợ tận tình từ đội ngũ Mochi Pet.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Magnet>
+                  <Link
+                    to="/products"
+                    className="btn-press inline-flex h-11 items-center justify-center rounded-xl bg-[var(--color-accent)] px-5 text-sm font-semibold text-white"
+                  >
+                    Mua sắm ngay
+                  </Link>
+                </Magnet>
+                <Magnet strength={0.18}>
+                  <Link
+                    to="/services"
+                    className="btn-press inline-flex h-11 items-center justify-center rounded-xl border border-[#7C3A1D]/20 bg-white px-5 text-sm font-semibold text-[#3D1E10] hover:bg-[var(--color-surface)]"
+                  >
+                    Đặt lịch Spa
+                  </Link>
+                </Magnet>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                to="/products"
-                className="btn-press inline-flex h-11 items-center justify-center rounded-xl bg-[var(--color-accent)] px-5 text-sm font-semibold text-white"
-              >
-                Mua sắm ngay
-              </Link>
-              <Link
-                to="/services"
-                className="btn-press inline-flex h-11 items-center justify-center rounded-xl border border-[#7C3A1D]/20 bg-white px-5 text-sm font-semibold text-[#3D1E10] hover:bg-[var(--color-surface)]"
-              >
-                Đặt lịch Spa
-              </Link>
-            </div>
-          </div>
+          </StarBorder>
         </div>
       </section>
 
@@ -1173,6 +1222,7 @@ export function HomePage() {
           </div>
         </div>
       </footer>
-    </div>
+      </div>
+    </ClickSpark>
   )
 }
