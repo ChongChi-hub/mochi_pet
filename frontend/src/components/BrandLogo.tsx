@@ -45,12 +45,14 @@ export function BrandLogo({ to = '/' }: { to?: string }) {
         )}
       </div>
       <div className="flex flex-col leading-tight whitespace-nowrap">
-        <span className="text-base font-bold tracking-tight text-[var(--color-ink)]">
+        <span className="font-display text-xl font-bold tracking-tight text-[var(--color-ink)] sm:text-[22px]">
           Mochi Pet
         </span>
-        <span className="text-[11px] font-medium text-[var(--color-primary)]">
-          {theme.label}
-        </span>
+        {theme.id !== 'default' && (
+          <span className="text-[11px] font-medium text-[var(--color-primary)]">
+            {theme.label}
+          </span>
+        )}
       </div>
     </Link>
   )
