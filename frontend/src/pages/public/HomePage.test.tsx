@@ -133,5 +133,14 @@ describe('HomePage', () => {
     expect(screen.queryByText('Hạt Royal Canin Poodle')).toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: /Chó/i }))
     expect(screen.getByText('Hạt Royal Canin Poodle')).toBeTruthy()
+
+    // Popular 12-category icon grid links to category filter
+    expect(screen.getByText('Danh mục phổ biến')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Thẻ Tên' }).getAttribute('href')).toBe(
+      '/products?category=the-ten',
+    )
+    expect(screen.getByRole('link', { name: 'Cát Vệ Sinh' }).getAttribute('href')).toBe(
+      '/products?category=cat-ve-sinh',
+    )
   })
 })

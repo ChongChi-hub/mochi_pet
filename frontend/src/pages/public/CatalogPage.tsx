@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   AlertTriangle,
@@ -36,6 +36,9 @@ export function CatalogPage() {
   const user = useAuthStore((state) => state.user)
   const accessToken = useAuthStore((state) => state.accessToken)
   const isCustomer = Boolean(accessToken && user?.role === 'CUSTOMER')
+
+  const [searchParams] = useSearchParams()
+  const initialCategorySlug = searchParams.get('category') ?? ''
 
   const [q, setQ] = useState('')
   const [categoryId, setCategoryId] = useState<string>('')
@@ -78,6 +81,15 @@ export function CatalogPage() {
     () => flattenCategories(categoriesQuery.data ?? []),
     [categoriesQuery.data],
   )
+
+  useEffect(() => {
+    if (!initialCategorySlug || flatCategories.length === 0) return
+    const matched = flatCategories.find((c) => c.slug === initialCategorySlug)
+    if (matched) {
+      setCategoryId(String(matched.id))
+      setPage(0)
+    }
+  }, [initialCategorySlug, flatCategories])
 
   const parsedMinPrice = minPrice.trim() ? Number(minPrice) : undefined
   const parsedMaxPrice = maxPrice.trim() ? Number(maxPrice) : undefined

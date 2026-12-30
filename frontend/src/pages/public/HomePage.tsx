@@ -15,7 +15,6 @@ import {
   Dog,
   Eye,
   Headset,
-  HeartHandshake,
   MapPin,
   PackageCheck,
   PawPrint,
@@ -29,6 +28,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { getApiErrorMessage, userApi } from '../../lib/api'
+import { POPULAR_PET_CATEGORIES } from '../../components/PetCategoryIcons'
 import { SeasonalHeroBackdrop, SeasonalPhotoBadge } from '../../components/SeasonalHeroArt'
 import { branchApi } from '../../lib/branchApi'
 import { catalogApi } from '../../lib/catalogApi'
@@ -202,51 +202,6 @@ const USP_HIGHLIGHTS = [
     subtitle: 'Lên hạng trọn đời giảm tới 10%',
     icon: Award,
     tone: 'bg-[#FEF3C7] text-[#92400E]',
-  },
-] as const
-
-const QUICK_CATEGORIES = [
-  {
-    label: 'Thức ăn & Hạt',
-    hint: 'Chó & Mèo',
-    icon: ShoppingBag,
-    to: '/products',
-    tone: 'bg-[#FFF5EE] text-[#C2410C]',
-  },
-  {
-    label: 'Spa & Tỉa lông',
-    hint: 'Đặt giữ chỗ',
-    icon: CalendarHeart,
-    to: '/services',
-    tone: 'bg-[#E8F8F5] text-[#0B6B6A]',
-  },
-  {
-    label: 'Hồ sơ thú cưng',
-    hint: 'Nhắc tiêm & dị ứng',
-    icon: PawPrint,
-    to: '/pets',
-    tone: 'bg-[#FEF6E0] text-[#92400E]',
-  },
-  {
-    label: 'Đơn & Lộ trình',
-    hint: 'Xem Shipper',
-    icon: Truck,
-    to: '/orders',
-    tone: 'bg-[#EEF2FF] text-[#3730A3]',
-  },
-  {
-    label: 'Giỏ & Coupon',
-    hint: 'Cộng dồn ưu đãi',
-    icon: Tag,
-    to: '/cart',
-    tone: 'bg-[#ECFDF5] text-[#047857]',
-  },
-  {
-    label: 'Chăm sóc tận tâm',
-    hint: 'Hỗ trợ 09:00–20:00',
-    icon: HeartHandshake,
-    to: '/services',
-    tone: 'bg-[#FDF2F8] text-[#9D174D]',
   },
 ] as const
 
@@ -574,25 +529,36 @@ export function HomePage() {
             })}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {QUICK_CATEGORIES.map((cat) => {
-              const Icon = cat.icon
-              return (
-                <Link
-                  key={cat.label}
-                  to={cat.to}
-                  className="card-lift group flex flex-col items-center rounded-2xl border border-[#12303A]/8 bg-[#FAFCFC] px-3 py-4 text-center hover:border-[var(--color-primary)]/30 hover:bg-white"
-                >
-                  <span
-                    className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-110 ${cat.tone}`}
+          <div className="rounded-3xl border border-[#12303A]/8 bg-[#FAF6F0] p-5 sm:p-6">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-[#12303A] sm:text-xl">
+                Danh mục phổ biến
+              </h2>
+              <Link
+                to="/products"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[var(--color-primary)] hover:underline"
+              >
+                <span>Xem tất cả</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              {POPULAR_PET_CATEGORIES.map((cat) => {
+                const Icon = cat.icon
+                return (
+                  <Link
+                    key={cat.slug}
+                    to={`/products?category=${encodeURIComponent(cat.slug)}`}
+                    className="card-lift group flex flex-col items-center justify-center rounded-2xl bg-white px-3 py-5 text-center ring-1 ring-[#12303A]/6 hover:ring-[var(--color-primary)]/35"
                   >
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <span className="mt-2.5 text-xs font-bold text-[#12303A]">{cat.label}</span>
-                  <span className="mt-0.5 text-[11px] text-[#4A636C]">{cat.hint}</span>
-                </Link>
-              )
-            })}
+                    <Icon className="h-12 w-12 text-[#5D2912] transition-transform duration-300 group-hover:scale-110" />
+                    <span className="mt-3 text-xs font-semibold text-[#12303A] group-hover:text-[var(--color-primary)]">
+                      {cat.label}
+                    </span>
+                  </Link>
+                )
+              })}
+            </div>
           </div>
         </div>
       </section>
