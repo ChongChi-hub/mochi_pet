@@ -39,8 +39,9 @@ export function CatalogPage() {
 
   const [searchParams] = useSearchParams()
   const initialCategorySlug = searchParams.get('category') ?? ''
+  const initialQuery = searchParams.get('q') ?? ''
 
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(initialQuery)
   const [categoryId, setCategoryId] = useState<string>('')
   const [brandId, setBrandId] = useState<string>('')
   const [species, setSpecies] = useState<TargetSpecies | ''>('')
@@ -81,6 +82,11 @@ export function CatalogPage() {
     () => flattenCategories(categoriesQuery.data ?? []),
     [categoriesQuery.data],
   )
+
+  useEffect(() => {
+    setQ(initialQuery)
+    setPage(0)
+  }, [initialQuery])
 
   useEffect(() => {
     if (!initialCategorySlug || flatCategories.length === 0) return

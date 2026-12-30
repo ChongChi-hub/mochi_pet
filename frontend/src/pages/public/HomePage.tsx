@@ -28,6 +28,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { getApiErrorMessage, userApi } from '../../lib/api'
+import { MochiMascot } from '../../components/MochiMascot'
 import { POPULAR_PET_CATEGORIES } from '../../components/PetCategoryIcons'
 import { SeasonalHeroBackdrop, SeasonalPhotoBadge } from '../../components/SeasonalHeroArt'
 import { branchApi } from '../../lib/branchApi'
@@ -531,9 +532,17 @@ export function HomePage() {
 
           <div className="rounded-3xl border border-[#12303A]/8 bg-[#FAF6F0] p-5 sm:p-6">
             <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="text-lg font-bold text-[#12303A] sm:text-xl">
-                Danh mục phổ biến
-              </h2>
+              <div className="flex items-center gap-3">
+                <MochiMascot variant="standing" className="float-gentle h-14 w-12 shrink-0" />
+                <div>
+                  <h2 className="text-lg font-bold text-[#12303A] sm:text-xl">
+                    Danh mục phổ biến
+                  </h2>
+                  <p className="text-xs text-[#4A636C]">
+                    Bé Mochi Bull Terrier gợi ý 12 nhóm sản phẩm được tìm nhiều nhất
+                  </p>
+                </div>
+              </div>
               <Link
                 to="/products"
                 className="inline-flex items-center gap-1 text-xs font-bold text-[var(--color-primary)] hover:underline"
