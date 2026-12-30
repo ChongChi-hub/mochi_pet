@@ -320,6 +320,50 @@
   transform: scaleX(1);
 }
 
+/* Mochi Intro Splash (Video-inspired diagonal paw walk + color shift) */
+@keyframes mochi-intro-bg {
+  0% {
+    background-color: #d94648;
+  }
+  33% {
+    background-color: #e38da3;
+  }
+  66% {
+    background-color: #d4c1df;
+  }
+  100% {
+    background-color: #b7ddf0;
+  }
+}
+
+.mochi-intro-bg {
+  animation: mochi-intro-bg 2.6s ease-in-out forwards;
+}
+
+@keyframes mochi-paw-step {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  20% {
+    opacity: 0.38;
+    transform: scale(1);
+  }
+  55% {
+    opacity: 0.24;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+.mochi-paw-step {
+  opacity: 0;
+  animation: mochi-paw-step 1.35s ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -337,9 +381,13 @@
   .rb-spark-ray,
   .rb-star-border,
   .tet-lantern-sway,
+  .tet-candle-glow,
+  .tet-petal-drop,
   .rb-dropdown-enter,
   .nav-link-animated,
-  .nav-link-animated::after {
+  .nav-link-animated::after,
+  .mochi-intro-bg,
+  .mochi-paw-step {
     animation: none !important;
     transition: none !important;
     transform: none !important;

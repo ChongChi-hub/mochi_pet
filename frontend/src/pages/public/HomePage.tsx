@@ -27,6 +27,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { getApiErrorMessage, userApi } from '../../lib/api'
+import { MochiIntroSplash } from '../../components/MochiIntroSplash'
 import { MochiMascot } from '../../components/MochiMascot'
 import { POPULAR_PET_CATEGORIES } from '../../components/PetCategoryIcons'
 import {
@@ -342,6 +343,7 @@ export function HomePage() {
 
   return (
     <ClickSpark sparkColor="var(--color-accent)" className="bg-white text-[var(--color-ink)]">
+      <MochiIntroSplash />
       <div id="top">
         {/* HERO SECTION */}
         <section
