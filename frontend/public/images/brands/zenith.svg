@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 96" fill="none">
+  <rect width="220" height="96" rx="16" fill="#F0FDFA"/>
+  <g transform="translate(14, 24)" color="#0F766E">
+    <circle cx="24" cy="22" r="20" fill="#0F766E" fill-opacity="0.12"/>
+    <path d="M12 22h24l-3 8H15l-3-8Zm5-4c2-3 12-3 14 0" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  </g>
+  <text x="68" y="46" font-family="Plus Jakarta Sans, Be Vietnam Pro, system-ui, sans-serif" font-size="17" font-weight="800" fill="#0F766E">ZENITH</text>
+  <text x="68" y="65" font-family="Be Vietnam Pro, system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#4A636C">Hạt mềm cho Chó</text>
+</svg>

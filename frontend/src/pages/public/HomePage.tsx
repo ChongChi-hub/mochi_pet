@@ -32,6 +32,11 @@ import { getApiErrorMessage, userApi } from '../../lib/api'
 import { useWishlist } from '../../hooks/useWishlist'
 import { MochiIntroSplash } from '../../components/MochiIntroSplash'
 import { MochiMascot } from '../../components/MochiMascot'
+import {
+  BRAND_CATEGORY_TABS,
+  PARTNER_BRANDS,
+  type BrandCategoryGroup,
+} from '../../data/partnerBrands'
 import { POPULAR_PET_CATEGORIES } from '../../components/PetCategoryIcons'
 import {
   AnimatedContent,
@@ -263,6 +268,7 @@ export function HomePage() {
 
   const [heroSlideIdx, setHeroSlideIdx] = useState(0)
   const [heroPaused, setHeroPaused] = useState(false)
+  const [brandCategory, setBrandCategory] = useState<BrandCategoryGroup>('ALL')
   const [speciesFilter, setSpeciesFilter] = useState<'ALL' | 'DOG' | 'CAT'>('ALL')
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
   const [showScrollTop, setShowScrollTop] = useState(false)
@@ -1115,12 +1121,17 @@ export function HomePage() {
             </div>
           )}
 
-          {/* BRAND PARTNER STRIP (ZIGGY-INSPIRED GRAYSCALE-TO-COLOR HOVER) */}
+          {/* BRAND PARTNER STRIP (18 BRANDS WITH LOGO IMAGES BY CATEGORY) */}
           <div className="rounded-3xl border border-[#7C3A1D]/10 bg-white p-6">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-bold text-[#3D1E10]">
-                Thương hiệu đồng hành chính hãng
-              </h3>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-[#3D1E10]">
+                  Thương hiệu đồng hành chính hãng
+                </h3>
+                <p className="mt-0.5 text-xs text-[#6B4E3D]">
+                  18 thương hiệu thức ăn, sữa tắm, đồ chơi &amp; phụ kiện cho Boss phân theo danh mục
+                </p>
+              </div>
               <Link
                 to="/products"
                 className="inline-flex items-center gap-1 text-xs font-bold text-[var(--color-primary)] hover:underline"
@@ -1129,18 +1140,53 @@ export function HomePage() {
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {['Royal Canin', 'SmartHeart', 'Whiskas', 'Me-O', 'SOS Pet', 'Mochi Studio'].map(
-                (brand) => (
-                  <Link
-                    key={brand}
-                    to={`/products?q=${encodeURIComponent(brand.replace(' Pet', '').replace(' Studio', ''))}`}
-                    className="flex h-14 items-center justify-center rounded-2xl border border-[#7C3A1D]/10 bg-[#FAF6F0] px-3 text-center text-xs font-extrabold tracking-wide text-[#5D2912] grayscale opacity-75 transition-all duration-300 hover:border-[var(--color-primary)]/40 hover:bg-white hover:text-[var(--color-primary)] hover:grayscale-0 hover:opacity-100"
+
+            <div className="mb-4 flex flex-wrap gap-2">
+              {BRAND_CATEGORY_TABS.map((tab) => {
+                const active = brandCategory === tab.key
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setBrandCategory(tab.key)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                      active
+                        ? 'bg-[var(--color-primary)] text-white shadow-xs'
+                        : 'border border-[#7C3A1D]/15 bg-[#FAF6F0] text-[#5D2912] hover:border-[var(--color-primary)]/40'
+                    }`}
                   >
-                    {brand}
-                  </Link>
-                ),
-              )}
+                    {tab.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              {PARTNER_BRANDS.filter(
+                (brand) => brandCategory === 'ALL' || brand.categoryGroup === brandCategory,
+              ).map((brand) => (
+                <Link
+                  key={brand.slug}
+                  to={`/products?category=${encodeURIComponent(brand.targetCategorySlug)}&q=${encodeURIComponent(brand.query)}`}
+                  className="group flex flex-col items-center justify-between gap-2 rounded-2xl border border-[#7C3A1D]/10 bg-[#FAF6F0] p-2.5 text-center transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--color-primary)]/45 hover:bg-white hover:shadow-md"
+                >
+                  <img
+                    src={brand.logoUrl}
+                    alt={`Logo thương hiệu ${brand.name}`}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-14 w-full rounded-xl object-cover grayscale transition-all duration-300 group-hover:grayscale-0"
+                  />
+                  <div className="w-full">
+                    <p className="truncate text-xs font-extrabold text-[#3D1E10] group-hover:text-[var(--color-primary)]">
+                      {brand.name}
+                    </p>
+                    <p className="truncate text-[10px] font-medium text-[#6B4E3D]">
+                      {brand.categoryLabel}
+                    </p>
+                  </div>
+                </Link>
+              ))}
             </div>
           </div>
 
@@ -1149,7 +1195,7 @@ export function HomePage() {
             <div className="flex flex-col items-start justify-between gap-6 rounded-[calc(1.5rem-1.5px)] bg-[#FAF3EA] p-8 text-[#3D1E10] sm:flex-row sm:items-center sm:p-10">
               <div className="max-w-xl">
                 <h2 className="text-2xl font-bold sm:text-3xl">
-                  Sẵn sàng dành điều tốt nhất cho bé cưng hôm nay?
+                  Sẵn sàng dành điều tốt nhất cho Boss hôm nay?
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-[#6B4E3D]">
                   Mua sắm thực phẩm an toàn, đặt lịch Spa giữ chỗ chỉ trong 1 phút và nhận hỗ trợ tận tình từ đội ngũ Mochi Pet.

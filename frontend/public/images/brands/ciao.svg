@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 96" fill="none">
+  <rect width="220" height="96" rx="16" fill="#FFF1F2"/>
+  <g transform="translate(14, 24)" color="#E11D48">
+    <circle cx="24" cy="22" r="20" fill="#E11D48" fill-opacity="0.12"/>
+    <path d="M13 21c5-5 13-5 18 0-5 5-13 5-18 0Zm18 0 5-4v8l-5-4Z" fill="currentColor"/>
+  </g>
+  <text x="68" y="46" font-family="Plus Jakarta Sans, Be Vietnam Pro, system-ui, sans-serif" font-size="17" font-weight="800" fill="#E11D48">CIAO</text>
+  <text x="68" y="65" font-family="Be Vietnam Pro, system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#4A636C">Súp thưởng & Pate</text>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 96" fill="none">
+  <rect width="220" height="96" rx="16" fill="#FAF6F0"/>
+  <g transform="translate(14, 24)" color="#7C3A1D">
+    <circle cx="24" cy="22" r="20" fill="#7C3A1D" fill-opacity="0.12"/>
+    <rect x="13" y="15" width="22" height="13" rx="6.5" fill="currentColor"/><circle cx="18" cy="21.5" r="2" fill="#fff"/>
+  </g>
+  <text x="68" y="46" font-family="Plus Jakarta Sans, Be Vietnam Pro, system-ui, sans-serif" font-size="17" font-weight="800" fill="#7C3A1D">Mochi Studio</text>
+  <text x="68" y="65" font-family="Be Vietnam Pro, system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#4A636C">Thẻ tên & Quần áo</text>
+</svg>

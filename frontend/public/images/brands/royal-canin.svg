@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 96" fill="none">
+  <rect width="220" height="96" rx="16" fill="#FFF5F6"/>
+  <g transform="translate(14, 24)" color="#C8102E">
+    <circle cx="24" cy="22" r="20" fill="#C8102E" fill-opacity="0.12"/>
+    <path d="M12 18h24l-2-10-6 5-4-7-4 7-6-5-2 10Z" fill="currentColor"/>
+  </g>
+  <text x="68" y="46" font-family="Plus Jakarta Sans, Be Vietnam Pro, system-ui, sans-serif" font-size="17" font-weight="800" fill="#C8102E">ROYAL CANIN</text>
+  <text x="68" y="65" font-family="Be Vietnam Pro, system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#4A636C">Dinh dưỡng chuyên biệt</text>
+</svg>
