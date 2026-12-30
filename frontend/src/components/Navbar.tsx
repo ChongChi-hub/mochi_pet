@@ -10,7 +10,6 @@ import {
   Search,
   Shield,
   ShoppingCart,
-  Sparkles,
   User,
   X,
 } from 'lucide-react'
@@ -554,8 +553,23 @@ export function Navbar() {
             </nav>
 
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[#4A636C]">
-              <Sparkles className="h-3.5 w-3.5 text-[var(--color-accent)]" />
-              <span>Giao nhanh theo bản đồ OSRM · Lọc dị ứng 100%</span>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 text-[var(--color-accent)]"
+              >
+                <circle cx="5.5" cy="17.5" r="2.5" />
+                <circle cx="18.5" cy="17.5" r="2.5" />
+                <path d="M8 17.5h6l2.5-6.5H13l-1.5 3H8" />
+                <path d="M15.5 11 14 7h3" />
+                <rect x="3" y="8" width="6" height="5" rx="1" />
+              </svg>
+              <span>Giao nhanh theo bản đồ · Lọc dị ứng 100%</span>
             </div>
           </div>
         </div>

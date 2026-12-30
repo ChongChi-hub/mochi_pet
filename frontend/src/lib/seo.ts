@@ -109,7 +109,7 @@ const PRIVATE_ROUTE_META: Array<{
   { match: (p) => p === '/admin/orders', title: 'Quản lý đơn hàng — Mochi Pet', description: 'Xử lý đơn hàng, chuẩn bị hàng và xác nhận hoàn tiền VietQR.' },
   { match: (p) => p === '/admin/bookings', title: 'Quản lý lịch đặt Spa — Mochi Pet', description: 'Theo dõi lịch Spa, thu tiền 70% tại quầy và hoàn cọc.' },
   { match: (p) => p === '/staff/bookings', title: 'Lịch Groomer — Mochi Pet', description: 'Quản lý ca chăm sóc và cập nhật tiến trình Spa 5 bước.' },
-  { match: (p) => p === '/shipper/orders', title: 'Đơn giao hàng (Shipper) — Mochi Pet', description: 'Nhận đơn giao hàng, dẫn đường OSRM và chia sẻ GPS trực tiếp.' },
+  { match: (p) => p === '/shipper/orders', title: 'Đơn giao hàng (Shipper) — Mochi Pet', description: 'Nhận đơn giao hàng, dẫn đường bản đồ và chia sẻ GPS trực tiếp.' },
 ]
 
 /**

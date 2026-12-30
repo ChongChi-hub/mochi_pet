@@ -194,7 +194,7 @@ const USP_HIGHLIGHTS = [
   },
   {
     title: 'Giao hàng theo bản đồ',
-    subtitle: 'Tính phí OSRM từ chi nhánh gần nhất',
+    subtitle: 'Tính phí từ chi nhánh gần nhất',
     icon: Truck,
     tone: 'bg-[#EEF2FF] text-[#3730A3]',
   },
