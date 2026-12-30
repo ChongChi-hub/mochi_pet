@@ -643,17 +643,27 @@ export function HomePage() {
               <div
                 role="tablist"
                 aria-label="Lọc nhanh sản phẩm theo thú cưng"
-                className="inline-flex rounded-full border border-[#12303A]/12 bg-white p-1"
+                className="relative grid grid-cols-3 rounded-full border border-[#7C3A1D]/15 bg-white p-1"
               >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-full bg-[var(--color-primary)] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                  style={{
+                    width: 'calc((100% - 8px) / 3)',
+                    transform: `translateX(${
+                      speciesFilter === 'ALL' ? 0 : speciesFilter === 'DOG' ? 100 : 200
+                    }%)`,
+                  }}
+                />
                 <button
                   type="button"
                   role="tab"
                   aria-selected={speciesFilter === 'ALL'}
                   onClick={() => setSpeciesFilter('ALL')}
-                  className={`rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                  className={`relative z-10 inline-flex items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${
                     speciesFilter === 'ALL'
-                      ? 'bg-[var(--color-primary)] text-white'
-                      : 'text-[#4A636C] hover:text-[#12303A]'
+                      ? 'text-white'
+                      : 'text-[#6B4E3D] hover:text-[#3D1E10]'
                   }`}
                 >
                   Tất cả
@@ -663,10 +673,10 @@ export function HomePage() {
                   role="tab"
                   aria-selected={speciesFilter === 'DOG'}
                   onClick={() => setSpeciesFilter('DOG')}
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                  className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${
                     speciesFilter === 'DOG'
-                      ? 'bg-[var(--color-primary)] text-white'
-                      : 'text-[#4A636C] hover:text-[#12303A]'
+                      ? 'text-white'
+                      : 'text-[#6B4E3D] hover:text-[#3D1E10]'
                   }`}
                 >
                   <Dog className="h-3.5 w-3.5" />
@@ -677,10 +687,10 @@ export function HomePage() {
                   role="tab"
                   aria-selected={speciesFilter === 'CAT'}
                   onClick={() => setSpeciesFilter('CAT')}
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                  className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 ${
                     speciesFilter === 'CAT'
-                      ? 'bg-[var(--color-primary)] text-white'
-                      : 'text-[#4A636C] hover:text-[#12303A]'
+                      ? 'text-white'
+                      : 'text-[#6B4E3D] hover:text-[#3D1E10]'
                   }`}
                 >
                   <Cat className="h-3.5 w-3.5" />
