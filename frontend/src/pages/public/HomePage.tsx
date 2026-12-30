@@ -1151,6 +1151,15 @@ export function HomePage() {
               <p className="font-bold text-white">Liên hệ &amp; Giờ mở cửa</p>
               <p>Giờ hoạt động: 09:00 – 20:00 (Thứ 2 – Chủ nhật)</p>
               <p>
+                Hotline:{' '}
+                <a
+                  href="tel:0913444251"
+                  className="font-medium text-[#FFC857] hover:underline"
+                >
+                  0913444251
+                </a>
+              </p>
+              <p>
                 Email hỗ trợ:{' '}
                 <a
                   href="mailto:mochipet.support@gmail.com"

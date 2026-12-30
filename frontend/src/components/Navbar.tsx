@@ -402,11 +402,11 @@ export function Navbar() {
         <div className="flex shrink-0 items-center gap-2">
           {showStorefrontLinks && !isAuthenticated && (
             <a
-              href="tel:02838221100"
+              href="tel:0913444251"
               className="hidden items-center gap-1.5 rounded-full bg-[#FAF6F0] px-3 py-1.5 text-xs font-semibold text-[#5D2912] ring-1 ring-[#12303A]/8 xl:inline-flex"
             >
               <Phone className="h-3.5 w-3.5 text-[var(--color-accent)]" />
-              <span>028 3822 1100</span>
+              <span>0913444251</span>
             </a>
           )}
 

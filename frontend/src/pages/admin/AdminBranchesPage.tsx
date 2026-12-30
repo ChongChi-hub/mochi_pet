@@ -312,7 +312,7 @@ export function AdminBranchesPage() {
                 required
                 value={form.phone}
                 onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
-                placeholder="VD: 02838221100"
+                placeholder="VD: 0913444251"
                 className="w-full rounded-xl border border-[#12303A]/15 px-3 py-2 text-sm outline-none focus:border-[var(--color-primary)]"
               />
             </div>
