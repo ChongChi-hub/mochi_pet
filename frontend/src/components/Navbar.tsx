@@ -75,6 +75,33 @@ export function Navbar() {
   const [loggingOut, setLoggingOut] = useState(false)
   const adminNavRef = useRef<HTMLDivElement>(null)
   const categoriesRef = useRef<HTMLDivElement>(null)
+  const categoriesHoverTimerRef = useRef<number | null>(null)
+
+  const openCategoriesOnHover = () => {
+    if (categoriesHoverTimerRef.current !== null) {
+      window.clearTimeout(categoriesHoverTimerRef.current)
+      categoriesHoverTimerRef.current = null
+    }
+    setCategoriesMenuOpen(true)
+  }
+
+  const closeCategoriesOnLeave = () => {
+    if (categoriesHoverTimerRef.current !== null) {
+      window.clearTimeout(categoriesHoverTimerRef.current)
+    }
+    categoriesHoverTimerRef.current = window.setTimeout(() => {
+      setCategoriesMenuOpen(false)
+      categoriesHoverTimerRef.current = null
+    }, 140)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (categoriesHoverTimerRef.current !== null) {
+        window.clearTimeout(categoriesHoverTimerRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     const onScroll = () => {
@@ -294,7 +321,12 @@ export function Navbar() {
                 Cửa hàng
               </NavLink>
 
-              <div ref={categoriesRef} className="relative">
+              <div
+                ref={categoriesRef}
+                className="relative"
+                onMouseEnter={openCategoriesOnHover}
+                onMouseLeave={closeCategoriesOnLeave}
+              >
                 <button
                   type="button"
                   aria-expanded={categoriesMenuOpen}
@@ -307,25 +339,31 @@ export function Navbar() {
                 >
                   <LayoutGrid className="h-3.5 w-3.5 text-[var(--color-primary)]" />
                   <span>Danh mục</span>
-                  <ChevronDown className="h-3.5 w-3.5" />
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      categoriesMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
                 </button>
 
                 {categoriesMenuOpen && (
-                  <div className="rb-dropdown-enter absolute top-full left-0 z-40 mt-2 grid w-[420px] grid-cols-3 gap-1.5 rounded-2xl border border-[#7C3A1D]/15 bg-white p-2.5 shadow-xl">
-                    {POPULAR_PET_CATEGORIES.map((cat) => {
-                      const Icon = cat.icon
-                      return (
-                        <Link
-                          key={cat.slug}
-                          to={`/products?category=${encodeURIComponent(cat.slug)}`}
-                          onClick={() => setCategoriesMenuOpen(false)}
-                          className="group flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#3D1E10] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-primary)]"
-                        >
-                          <Icon className="h-5 w-5 shrink-0 text-[#5D2912] transition-transform duration-200 group-hover:scale-110" />
-                          <span className="truncate">{cat.label}</span>
-                        </Link>
-                      )
-                    })}
+                  <div className="absolute top-full left-0 z-40 pt-2">
+                    <div className="rb-dropdown-enter grid w-[420px] grid-cols-3 gap-1.5 rounded-2xl border border-[#7C3A1D]/15 bg-white p-2.5 shadow-xl">
+                      {POPULAR_PET_CATEGORIES.map((cat) => {
+                        const Icon = cat.icon
+                        return (
+                          <Link
+                            key={cat.slug}
+                            to={`/products?category=${encodeURIComponent(cat.slug)}`}
+                            onClick={() => setCategoriesMenuOpen(false)}
+                            className="group flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#3D1E10] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-primary)]"
+                          >
+                            <Icon className="h-5 w-5 shrink-0 text-[#5D2912] transition-transform duration-200 group-hover:scale-110" />
+                            <span className="truncate">{cat.label}</span>
+                          </Link>
+                        )
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
