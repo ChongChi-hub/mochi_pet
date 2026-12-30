@@ -104,6 +104,9 @@ const ResetPasswordPage = lazy(() =>
 const ServicesPage = lazy(() =>
   import('./pages/public/ServicesPage').then((m) => ({ default: m.ServicesPage })),
 )
+const WishlistPage = lazy(() =>
+  import('./pages/public/WishlistPage').then((m) => ({ default: m.WishlistPage })),
+)
 const ShipperOrdersPage = lazy(() =>
   import('./pages/staff/ShipperOrdersPage').then((m) => ({ default: m.ShipperOrdersPage })),
 )
@@ -189,6 +192,14 @@ export function AppShell() {
             element={
               <StorefrontRoute>
                 <ServicesPage />
+              </StorefrontRoute>
+            }
+          />
+          <Route
+            path="/wishlist"
+            element={
+              <StorefrontRoute>
+                <WishlistPage />
               </StorefrontRoute>
             }
           />

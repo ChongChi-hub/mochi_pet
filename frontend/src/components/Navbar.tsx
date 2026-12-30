@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ChevronDown,
+  Heart,
   LayoutGrid,
   LogOut,
   Menu,
@@ -14,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { authApi } from '../lib/api'
+import { useWishlist } from '../hooks/useWishlist'
 import { cartApi } from '../lib/cartApi'
 import { navigationApi } from '../lib/navigationApi'
 import { useAuthStore } from '../stores/authStore'
@@ -138,6 +140,7 @@ export function Navbar() {
     enabled: isCustomer,
   })
   const cartTotalQty = isCustomer ? (cartQuery.data?.totalQuantity ?? 0) : 0
+  const { wishlistCount } = useWishlist()
 
   const badgesQuery = useQuery({
     queryKey: ['navigation', 'badges'],
@@ -426,6 +429,26 @@ export function Navbar() {
               <Phone className="h-3.5 w-3.5 text-[var(--color-accent)]" />
               <span>0913444251</span>
             </a>
+          )}
+
+          {showStorefrontLinks && (
+            <Link
+              to="/wishlist"
+              aria-label={`Yêu thích (${wishlistCount})`}
+              className="relative inline-flex h-9 items-center gap-1.5 rounded-full border border-[#7C3A1D]/15 bg-white px-2.5 text-xs font-semibold text-[#3D1E10] transition-colors hover:bg-[var(--color-surface)]"
+            >
+              <Heart
+                className={`h-4 w-4 ${
+                  wishlistCount > 0 ? 'fill-[#E11D48] text-[#E11D48]' : 'text-[#5D2912]'
+                }`}
+              />
+              <span className="hidden sm:inline">Yêu thích</span>
+              {wishlistCount > 0 && (
+                <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--color-accent)] px-1 text-[10px] font-bold leading-none text-white">
+                  {wishlistCount}
+                </span>
+              )}
+            </Link>
           )}
 
           {isAuthenticated && <NotificationBell />}

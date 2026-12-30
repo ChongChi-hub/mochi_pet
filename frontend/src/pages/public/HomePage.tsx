@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowUp,
   Award,
   CalendarHeart,
   Cat,
@@ -15,6 +16,7 @@ import {
   Dog,
   Eye,
   Headset,
+  Heart,
   MapPin,
   PackageCheck,
   PawPrint,
@@ -27,6 +29,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { getApiErrorMessage, userApi } from '../../lib/api'
+import { useWishlist } from '../../hooks/useWishlist'
 import { MochiIntroSplash } from '../../components/MochiIntroSplash'
 import { MochiMascot } from '../../components/MochiMascot'
 import { POPULAR_PET_CATEGORIES } from '../../components/PetCategoryIcons'
@@ -264,6 +267,14 @@ export function HomePage() {
   const [heroPaused, setHeroPaused] = useState(false)
   const [speciesFilter, setSpeciesFilter] = useState<'ALL' | 'DOG' | 'CAT'>('ALL')
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
+  const [showScrollTop, setShowScrollTop] = useState(false)
+  const { isWishlisted, toggleWishlist } = useWishlist()
+
+  useEffect(() => {
+    const onScroll = () => setShowScrollTop(window.scrollY > 420)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   const productsReveal = useRevealOnScroll()
   const ecosystemReveal = useRevealOnScroll()
@@ -721,34 +732,69 @@ export function HomePage() {
             !featuredProductsQuery.isError &&
             displayedProducts.length > 0 && (
               <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {displayedProducts.map((product, idx) => (
-                  <AnimatedContent key={product.id} delayMs={idx * 70}>
-                    <GlareHover className="h-full rounded-3xl">
-                      <article className="card-lift group flex h-full flex-col overflow-hidden rounded-3xl border border-[#7C3A1D]/12 bg-white">
-                        <Link
-                          to={`/products/${product.slug}`}
-                          className="relative block overflow-hidden bg-[var(--color-surface-alt)]"
-                        >
-                      {product.thumbnailUrl ? (
-                        <img
-                          src={optimizeCloudinaryImageUrl(product.thumbnailUrl, 480) ?? product.thumbnailUrl}
-                          alt={product.name}
-                          width={400}
-                          height={300}
-                          loading="lazy"
-                          decoding="async"
-                          className="photo-zoom aspect-[4/3] w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex aspect-[4/3] w-full items-center justify-center bg-[var(--color-surface)] text-[var(--color-primary)]">
-                          <ShoppingBag className="h-10 w-10 opacity-60" />
-                        </div>
-                      )}
-                      <span className="quick-pill-reveal pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-[#12303A] shadow-sm backdrop-blur-xs">
-                        <Eye className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                        <span>Xem nhanh</span>
-                      </span>
-                    </Link>
+                {displayedProducts.map((product, idx) => {
+                  const saved = isWishlisted(product.id)
+                  return (
+                    <AnimatedContent key={product.id} delayMs={idx * 70}>
+                      <GlareHover className="h-full rounded-3xl">
+                        <article className="card-lift group flex h-full flex-col overflow-hidden rounded-3xl border border-[#7C3A1D]/12 bg-white transition-all hover:border-dashed hover:border-[var(--color-accent)]">
+                          <div className="relative overflow-hidden bg-[var(--color-surface-alt)]">
+                            <Link
+                              to={`/products/${product.slug}`}
+                              className="block"
+                            >
+                              {product.thumbnailUrl ? (
+                                <img
+                                  src={optimizeCloudinaryImageUrl(product.thumbnailUrl, 480) ?? product.thumbnailUrl}
+                                  alt={product.name}
+                                  width={400}
+                                  height={300}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="photo-zoom aspect-[4/3] w-full object-cover"
+                                />
+                              ) : (
+                                <div className="flex aspect-[4/3] w-full items-center justify-center bg-[var(--color-surface)] text-[var(--color-primary)]">
+                                  <ShoppingBag className="h-10 w-10 opacity-60" />
+                                </div>
+                              )}
+                            </Link>
+
+                            {/* Ziggy-style floating action buttons on hover */}
+                            <div className="absolute top-3 right-3 z-20 flex flex-col gap-1.5">
+                              <button
+                                type="button"
+                                aria-label={
+                                  saved
+                                    ? `Bỏ ${product.name} khỏi yêu thích`
+                                    : `Lưu ${product.name} vào yêu thích`
+                                }
+                                onClick={() => toggleWishlist(product.id)}
+                                className={`inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/95 shadow-md ring-1 ring-[#12303A]/10 transition-all duration-200 hover:scale-110 ${
+                                  saved
+                                    ? 'opacity-100 text-[#E11D48]'
+                                    : 'opacity-0 translate-x-2 text-[#5D2912] group-hover:opacity-100 group-hover:translate-x-0'
+                                }`}
+                              >
+                                <Heart className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} />
+                              </button>
+                              <Link
+                                to={`/products/${product.slug}`}
+                                aria-label={`Xem nhanh ${product.name}`}
+                                className="inline-flex h-8 w-8 translate-x-2 items-center justify-center rounded-full bg-white/95 text-[#5D2912] opacity-0 shadow-md ring-1 ring-[#12303A]/10 transition-all duration-200 delay-75 hover:scale-110 group-hover:translate-x-0 group-hover:opacity-100"
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Link>
+                            </div>
+
+                            <Link
+                              to={`/products/${product.slug}`}
+                              className="quick-pill-reveal absolute right-3 bottom-3 left-3 z-20 inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[var(--color-primary)] px-4 text-xs font-semibold text-white shadow-md"
+                            >
+                              <ShoppingBag className="h-3.5 w-3.5" />
+                              <span>Xem &amp; Mua ngay</span>
+                            </Link>
+                          </div>
 
                     <div className="flex flex-1 flex-col p-5">
                       <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
@@ -810,7 +856,8 @@ export function HomePage() {
                   </article>
                     </GlareHover>
                   </AnimatedContent>
-                ))}
+                  )
+                })}
               </div>
             )}
         </div>
@@ -1079,6 +1126,35 @@ export function HomePage() {
             </div>
           )}
 
+          {/* BRAND PARTNER STRIP (ZIGGY-INSPIRED GRAYSCALE-TO-COLOR HOVER) */}
+          <div className="rounded-3xl border border-[#7C3A1D]/10 bg-white p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-[#3D1E10]">
+                Thương hiệu đồng hành chính hãng
+              </h3>
+              <Link
+                to="/products"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[var(--color-primary)] hover:underline"
+              >
+                <span>Xem tất cả sản phẩm</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              {['Royal Canin', 'SmartHeart', 'Whiskas', 'Me-O', 'SOS Pet', 'Mochi Studio'].map(
+                (brand) => (
+                  <Link
+                    key={brand}
+                    to={`/products?q=${encodeURIComponent(brand.replace(' Pet', '').replace(' Studio', ''))}`}
+                    className="flex h-14 items-center justify-center rounded-2xl border border-[#7C3A1D]/10 bg-[#FAF6F0] px-3 text-center text-xs font-extrabold tracking-wide text-[#5D2912] grayscale opacity-75 transition-all duration-300 hover:border-[var(--color-primary)]/40 hover:bg-white hover:text-[var(--color-primary)] hover:grayscale-0 hover:opacity-100"
+                  >
+                    {brand}
+                  </Link>
+                ),
+              )}
+            </div>
+          </div>
+
           {/* CLOSING CTA BAND */}
           <StarBorder>
             <div className="flex flex-col items-start justify-between gap-6 rounded-[calc(1.5rem-1.5px)] bg-[#FAF3EA] p-8 text-[#3D1E10] sm:flex-row sm:items-center sm:p-10">
@@ -1224,6 +1300,17 @@ export function HomePage() {
           </div>
         </div>
       </footer>
+      {/* Scroll-to-top floating button */}
+      {showScrollTop && (
+        <button
+          type="button"
+          aria-label="Lên đầu trang"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          className="btn-press fixed bottom-24 left-5 z-30 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#3D1E10] text-white shadow-lg ring-2 ring-white/80 hover:bg-[var(--color-primary)]"
+        >
+          <ArrowUp className="h-4 w-4" />
+        </button>
+      )}
       </div>
     </ClickSpark>
   )

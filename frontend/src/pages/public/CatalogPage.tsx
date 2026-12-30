@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   AlertTriangle,
+  Heart,
   PackageCheck,
   PawPrint,
   RotateCcw,
@@ -12,6 +13,7 @@ import {
   Star,
 } from 'lucide-react'
 import { getApiErrorMessage } from '../../lib/api'
+import { useWishlist } from '../../hooks/useWishlist'
 import { catalogApi } from '../../lib/catalogApi'
 import { optimizeCloudinaryImageUrl } from '../../lib/imageUrl'
 import { petApi } from '../../lib/petApi'
@@ -51,6 +53,7 @@ export function CatalogPage() {
   const [selectedPetId, setSelectedPetId] = useState<number | null>(null)
   const [excludeAllergens, setExcludeAllergens] = useState<AllergenTag[]>([])
   const [page, setPage] = useState(0)
+  const { isWishlisted, toggleWishlist } = useWishlist()
 
   useDocumentMeta({
     title: 'Cửa hàng sản phẩm thú cưng — Mochi Pet',
@@ -555,29 +558,48 @@ export function CatalogPage() {
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {products.map((product, idx) => {
                 const inStock = product.totalStock > 0
+                const saved = isWishlisted(product.id)
                 return (
                   <article
                     key={product.id}
-                    className="card-lift group flex flex-col overflow-hidden rounded-3xl border border-[#12303A]/10 bg-white"
+                    className="card-lift group flex flex-col overflow-hidden rounded-3xl border border-[#12303A]/10 bg-white transition-all hover:border-dashed hover:border-[var(--color-accent)]"
                   >
-                    <Link to={`/products/${product.slug}`} className="block bg-[var(--color-surface-alt)]">
-                      {product.thumbnailUrl ? (
-                        <img
-                          src={optimizeCloudinaryImageUrl(product.thumbnailUrl, 480) ?? product.thumbnailUrl}
-                          alt={product.name}
-                          width={400}
-                          height={300}
-                          loading={idx < 4 ? 'eager' : 'lazy'}
-                          {...(idx === 0 ? ({ fetchpriority: 'high' } as Record<string, string>) : {})}
-                          decoding="async"
-                          className="photo-zoom aspect-[4/3] w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex aspect-[4/3] w-full items-center justify-center bg-[var(--color-surface)] text-[var(--color-primary)]">
-                          <ShoppingBag className="h-12 w-12 opacity-60" />
-                        </div>
-                      )}
-                    </Link>
+                    <div className="relative overflow-hidden bg-[var(--color-surface-alt)]">
+                      <Link to={`/products/${product.slug}`} className="block">
+                        {product.thumbnailUrl ? (
+                          <img
+                            src={optimizeCloudinaryImageUrl(product.thumbnailUrl, 480) ?? product.thumbnailUrl}
+                            alt={product.name}
+                            width={400}
+                            height={300}
+                            loading={idx < 4 ? 'eager' : 'lazy'}
+                            {...(idx === 0 ? ({ fetchpriority: 'high' } as Record<string, string>) : {})}
+                            decoding="async"
+                            className="photo-zoom aspect-[4/3] w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex aspect-[4/3] w-full items-center justify-center bg-[var(--color-surface)] text-[var(--color-primary)]">
+                            <ShoppingBag className="h-12 w-12 opacity-60" />
+                          </div>
+                        )}
+                      </Link>
+                      <button
+                        type="button"
+                        aria-label={
+                          saved
+                            ? `Bỏ ${product.name} khỏi yêu thích`
+                            : `Lưu ${product.name} vào yêu thích`
+                        }
+                        onClick={() => toggleWishlist(product.id)}
+                        className={`btn-press absolute top-3 right-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/95 shadow-md ring-1 ring-[#12303A]/10 ${
+                          saved
+                            ? 'text-[#E11D48] opacity-100'
+                            : 'text-[#5D2912] opacity-85 hover:opacity-100'
+                        }`}
+                      >
+                        <Heart className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} />
+                      </button>
+                    </div>
 
                     <div className="flex flex-1 flex-col p-5">
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">

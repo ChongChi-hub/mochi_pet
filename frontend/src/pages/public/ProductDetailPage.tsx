@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Heart,
   Minus,
   Package,
   Plus,
@@ -14,6 +15,7 @@ import {
   Star,
 } from 'lucide-react'
 import { getApiErrorMessage } from '../../lib/api'
+import { useWishlist } from '../../hooks/useWishlist'
 import { cartApi } from '../../lib/cartApi'
 import { catalogApi } from '../../lib/catalogApi'
 import { optimizeCloudinaryImageUrl } from '../../lib/imageUrl'
@@ -49,6 +51,7 @@ export function ProductDetailPage() {
   const [replyingReviewId, setReplyingReviewId] = useState<number | null>(null)
   const [adminReplyText, setAdminReplyText] = useState('')
   const [adminReplyErr, setAdminReplyErr] = useState<string | null>(null)
+  const { isWishlisted, toggleWishlist } = useWishlist()
 
   const productQuery = useQuery({
     queryKey: ['catalog', 'product', slug],
@@ -287,11 +290,27 @@ export function ProductDetailPage() {
               </span>
             </div>
 
-            <p className="mt-3 text-2xl font-bold text-[var(--color-primary)]">
-              {activeVariant
-                ? formatVnd(activeVariant.price)
-                : formatPriceRange(product.minPrice, product.maxPrice)}
-            </p>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-2xl font-bold text-[var(--color-primary)]">
+                {activeVariant
+                  ? formatVnd(activeVariant.price)
+                  : formatPriceRange(product.minPrice, product.maxPrice)}
+              </p>
+              <button
+                type="button"
+                onClick={() => toggleWishlist(product.id)}
+                className={`btn-press inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold ${
+                  isWishlisted(product.id)
+                    ? 'border-[#E11D48]/30 bg-[#FFF0EB] text-[#E11D48]'
+                    : 'border-[#7C3A1D]/15 bg-white text-[#3D1E10] hover:bg-[var(--color-surface)]'
+                }`}
+              >
+                <Heart
+                  className={`h-4 w-4 ${isWishlisted(product.id) ? 'fill-current' : ''}`}
+                />
+                <span>{isWishlisted(product.id) ? 'Đã thích' : 'Yêu thích'}</span>
+              </button>
+            </div>
           </div>
 
           {/* Interactive Variant Selector */}
