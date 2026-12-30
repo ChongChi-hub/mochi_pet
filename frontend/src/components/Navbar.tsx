@@ -24,7 +24,6 @@ import { MochiMascot } from './MochiMascot'
 import { NotificationBell } from './NotificationBell'
 import { POPULAR_PET_CATEGORIES } from './PetCategoryIcons'
 import { SeasonalHeaderDecor } from './SeasonalHeaderDecor'
-import { TetLanternGarland, TetTopRibbon } from './TetHeaderBanner'
 
 function NavCountBadge({ count, label }: { count?: number; label?: string }) {
   if (!count || count <= 0) {
@@ -277,8 +276,6 @@ export function Navbar() {
       }`}
       style={{ borderColor: 'var(--header-accent-border)' }}
     >
-      {showStorefrontLinks && !isAdminRoute && <TetTopRibbon />}
-
       <div
         className={`mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 transition-all duration-300 sm:px-6 lg:px-8 ${
           isScrolled ? 'py-2' : 'py-2.5'
@@ -790,17 +787,8 @@ export function Navbar() {
         </div>
       )}
 
-      {showStorefrontLinks && !isAdminRoute && <TetLanternGarland />}
-
       <SeasonalHeaderDecor
-        hidden={
-          showStorefrontLinks ||
-          isAdminRoute ||
-          isShipperOnly ||
-          isGroomerOnly ||
-          isSalesStaff ||
-          isAdmin
-        }
+        hidden={isAdminRoute || isShipperOnly || isGroomerOnly || isSalesStaff || isAdmin}
       />
     </header>
   )

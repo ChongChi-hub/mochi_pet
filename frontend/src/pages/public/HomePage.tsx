@@ -46,7 +46,6 @@ import {
   TiltedCard,
 } from '../../components/reactbits'
 import { SeasonalHeroBackdrop, SeasonalPhotoBadge } from '../../components/SeasonalHeroArt'
-import { TetFallingPetals } from '../../components/TetHeaderBanner'
 import { branchApi } from '../../lib/branchApi'
 import { catalogApi } from '../../lib/catalogApi'
 import { optimizeCloudinaryImageUrl } from '../../lib/imageUrl'
@@ -394,7 +393,6 @@ export function HomePage() {
           />
 
           <SeasonalHeroBackdrop seasonId={theme.id} />
-          <TetFallingPetals />
           <SeasonalPhotoBadge seasonId={theme.id} />
 
           {/* Left / Right Circular Slider Arrows */}
